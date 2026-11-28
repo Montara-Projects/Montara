@@ -89,6 +89,10 @@ async function main() {
       return new Response(new Uint8Array([255,216,255,217]),
         {status:200,headers:{'Content-Type':'image/jpeg'}});
     }
+    if (/^\/urano\/v1\/native\/rpc\/api\/v1\/wizard\/(result|compose-base)(\?|$)/.test(url)) {
+      return new Response(new Uint8Array([0,0,0,1]), {
+        status:200,headers:{'Content-Type':'video/mp4'}});
+    }
     if(url==='/montara/companion/version') {
       return new Response(JSON.stringify({version:'0.6.5'}),{status:200});
     }
@@ -103,6 +107,7 @@ async function main() {
   Object.defineProperty(FakeMediaElement.prototype,'src',{
     configurable:true,get(){return this._src;},set(v){this._src=v;}
   });
+  class FakeVideoElement extends FakeMediaElement {}
   class FakeAudioElement extends FakeMediaElement {}
   class FakeImageElement extends FakeMediaElement {}
   Object.defineProperty(FakeImageElement.prototype,'src',{
@@ -114,10 +119,11 @@ async function main() {
       origin:'https://montara.test',
       href:'https://montara.test/urano/v1/native/'
     },
-    document:{getElementById:id => id==='footage'?footage:null},
+    document:{addEventListener(){},getElementById:id => id==='footage'?footage:null},
     MutationObserver:FakeObserver,URL,Response,Headers,
     XMLHttpRequest:undefined,
     HTMLMediaElement:FakeMediaElement,HTMLAudioElement:FakeAudioElement,
+    HTMLVideoElement:FakeVideoElement,
     HTMLImageElement:FakeImageElement,
   };
   vm.runInNewContext(source,context,{filename:'native_owner_browser_bridge.js'});
@@ -220,6 +226,21 @@ async function main() {
   assert.ok(sound._src.startsWith('blob:'),'Audio bytes must use a browser-local blob');
   assert.equal(calls.at(-1).url,'/urano/v1/native/rpc/montara/audio?path='+encodeURIComponent('/private/WizardUploads/song.wav'));
   assert.equal(calls.at(-1).options.headers.get('X-Urano-CSRF'),csrf);
+  for (const endpoint of ['compose-base','result']) {
+    const video=new FakeVideoElement();
+    video.src='/api/v1/wizard/'+endpoint+'?t=123';
+    await new Promise(resolve=>setTimeout(resolve,30));
+    assert.ok(video._src.startsWith('blob:'),'Rendered MP4 must use authenticated private bytes');
+    assert.ok(video.loaded);
+    assert.equal(calls.at(-1).options.headers.get('X-Urano-CSRF'),csrf);
+    assert.equal(calls.at(-1).options.headers.get('X-Montara-Engine-Generation'),'4');
+  }
+  for (const bad of ['/api/v1/wizard/result?source=/etc/passwd',
+      '/api/v1/wizard/result?download_name=../escape.mp4',
+      '/api/v1/wizard/result?t=1&t=2']) {
+    await assert.rejects(()=>window.fetch(bad),/not enabled/);
+  }
+  assert.equal((await window.fetch('/api/v1/wizard/result?t=123&download_name=R%C3%A9el.mp4')).status,200);
   console.log('H3_NATIVE_BROWSER_BRIDGE_PASS startup-lazy, csrf, owner-worker, new, secured-thumbnail-blob, blocked-routes');
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});

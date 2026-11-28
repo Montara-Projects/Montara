@@ -13,6 +13,7 @@
     'api/v1/wizard/projects/open', 'api/v1/wizard/projects/delete',
     'api/v1/wizard/draft', 'api/v1/wizard/prepare', 'api/v1/wizard/start',
     'api/v1/wizard/cancel', 'api/v1/wizard/status',
+    'api/v1/wizard/compose-base', 'api/v1/wizard/result',
     'api/v1/wizard/spherical-source-frame',
     'api/v1/wizard/spherical-preview',
     'api/v1/project', 'montara/recovery/latest',
@@ -691,6 +692,13 @@
       return {kind:'blocked'};
     if (operation==='montara/logo' && !((method==='GET') || (method==='POST' && !address.search)))
       return {kind:'blocked'};
+    const renderMedia = ['api/v1/wizard/compose-base','api/v1/wizard/result'].includes(operation);
+    const renderQuery = renderMedia && method==='GET' &&
+      [...params.keys()].every(k=>k==='t' || (k==='download_name' && operation.endsWith('/result'))) &&
+      [...params.keys()].every(k=>params.getAll(k).length===1) &&
+      (!params.has('t') || /^[0-9]{1,16}$/.test(params.get('t'))) &&
+      (!params.has('download_name') || /^[^/\\\x00-\x1f\x7f]{1,100}\.mp4$/.test(params.get('download_name')));
+    if (renderMedia && !renderQuery) return {kind:'blocked'};
     const isStatus = operation === 'api/v1/wizard/status' &&
       params.size === 1 && params.has('project_id') &&
       (params.get('project_id')||'').length <= 4096;
@@ -741,7 +749,7 @@
       params.has('path') && !!params.get('path') &&
       params.get('path').startsWith('/') && params.get('path').length <= 1800;
     if (audioRoute && !audioQuery) return {kind:'blocked'};
-    if (address.search && !logoQuery && !isStatus && !review && !versionQuery && !audioQuery && !shotQuery && !shotFrame && !nativeExportQuery && !timelineQuery && !sessionRoute && !mixerRoute && !sphericalQuery && !spherePreview)
+    if (address.search && !renderQuery && !logoQuery && !isStatus && !review && !versionQuery && !audioQuery && !shotQuery && !shotFrame && !nativeExportQuery && !timelineQuery && !sessionRoute && !mixerRoute && !sphericalQuery && !spherePreview)
       return {kind:'blocked'};
     return {kind:'worker', path:nativePrefix + operation + address.search};
   };
@@ -1018,8 +1026,8 @@
           const original=String(value);
           const selected=route(original,'GET');
           if (!selected || selected.kind!=='worker' ||
-              !selected.path.startsWith(
-                nativePrefix+'api/v1/wizard/review/preview/')) {
+              !(selected.path.startsWith(nativePrefix+'api/v1/wizard/review/preview/') ||
+                /^api\/v1\/wizard\/(?:compose-base|result)(?:\?|$)/.test(selected.path.slice(nativePrefix.length)))) {
             pending.delete(this);
             return descriptor.set.call(this,value);
           }
@@ -1133,7 +1141,9 @@
       const anchor = event.target?.closest?.('a[href]');
       if (!anchor) return;
       const original = anchor.getAttribute('href') || '';
-      if (!/^\/montara\/session\/[a-f0-9]{12}\/(?:results\.zip|result\/[1-9][0-9]{0,3}(?:\?download=1)?)$/.test(original))
+      const renderResult = new URL(original,location.href);
+      const isRender = renderResult.origin===location.origin && renderResult.pathname==='/api/v1/wizard/result';
+      if (!isRender && !/^\/montara\/session\/[a-f0-9]{12}\/(?:results\.zip|result\/[1-9][0-9]{0,3}(?:\?download=1)?)$/.test(original))
         return;
       const selected = route(original, 'GET');
       if (!selected || selected.kind !== 'worker') return;
@@ -1149,10 +1159,13 @@
         const url = URL.createObjectURL(blob);
         const link = document.createElement('a');
         link.href = url;
-        link.download = original.includes('results.zip') ? 'Montara-session.zip' : 'Montara-song.mp3';
+        link.download = isRender ? (renderResult.searchParams.get('download_name') || 'Montara-reel.mp4') : original.includes('results.zip') ? 'Montara-session.zip' : 'Montara-song.mp3';
         link.click();
         setTimeout(() => URL.revokeObjectURL(url), 60000);
-      })().catch(err => console.error('Montara session download:', err.message));
+      })().catch(err => {
+        console.error('Montara private download:', err.message);
+        window.alert?.('The download could not be completed. Your video is still saved. Please retry.');
+      });
     });
   }
 

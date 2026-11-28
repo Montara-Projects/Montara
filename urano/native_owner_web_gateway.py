@@ -389,7 +389,7 @@ def native_owner_gateway_blueprint(
                     conn.timeout=95.0
                     if conn.sock is not None:
                         conn.sock.settimeout(95.0)
-                if kind=="review-media" and request.headers.get("Range"):
+                if kind in ("review-media","render-media") and request.headers.get("Range"):
                     ranged=request.headers["Range"]
                     if (len(ranged)>80 or
                             re.fullmatch(r"bytes=[0-9]{1,12}-[0-9]{0,12}",
@@ -399,7 +399,7 @@ def native_owner_gateway_blueprint(
                 conn.request(upstream_method,target,body=body,headers=headers)
                 upstream=conn.getresponse()
                 read_limit=(_MAX_PREVIEW if kind in (
-                    "review-media","audio-media","shot-frame","native-master",
+                    "render-media","review-media","audio-media","shot-frame","native-master",
                     "native-source","session-media","mix-media") else
                     _MAX_SESSION_JSON if kind=="session-json" else _MAX_REPLY)
                 reply=upstream.read(read_limit+1)
@@ -434,13 +434,13 @@ def native_owner_gateway_blueprint(
             request.method=="DELETE" and 200<=code<300 and not reply)
         media_type=content_type.split(";",1)[0].lower().strip()
         binary_media=(
-            kind in ("review-media","audio-media","shot-frame","native-master",
+            kind in ("render-media","review-media","audio-media","shot-frame","native-master",
                      "native-source","session-media","mix-media") and 200<=code<300 and
             media_type in (("audio/webm","audio/ogg","audio/mpeg",
                             "application/zip","audio/wav","audio/x-wav",
                             "audio/wave") if kind in ("session-media","mix-media") else
                            ("image/jpeg",) if kind=="shot-frame" else
-                           ("video/mp4","application/octet-stream") if kind=="native-source" else
+                           ("video/mp4","application/octet-stream") if kind in ("native-source","render-media") else
                            ("audio/mpeg","audio/mp4","audio/wav","audio/x-wav",
                             "audio/wave","audio/aiff","audio/x-aiff",
                             "audio/flac","audio/ogg","audio/opus",
@@ -450,7 +450,7 @@ def native_owner_gateway_blueprint(
                            else ("audio/wav","audio/x-wav","audio/wave","audio/mpeg",
                                  "audio/mp4","audio/aiff","audio/x-aiff","audio/flac",
                                  "audio/ogg","audio/opus","application/octet-stream")))
-        limit=(_MAX_PREVIEW if kind in ("review-media","audio-media",
+        limit=(_MAX_PREVIEW if kind in ("render-media","review-media","audio-media",
                 "shot-frame","native-master","native-source","session-media",
                 "mix-media") else
                _MAX_SESSION_JSON if kind=="session-json" else _MAX_REPLY)

@@ -199,6 +199,13 @@ class NativeOwnerH3AuthenticatedGatewayTests(unittest.TestCase):
                 }
             return b"mp4-preview",200,{"Content-Type":"video/mp4"}
 
+        @worker.get("/api/v1/wizard/result")
+        @worker.get("/api/v1/wizard/compose-base")
+        def render_media():
+            output = home / "render-test.mp4"
+            output.write_bytes(("mp4-" + owner).encode())
+            return send_file(output, mimetype="video/mp4", conditional=True)
+
         @worker.get("/api/v1/edit/native-recipe")
         def native_recipe():
             self.native_calls.append((owner,"native-recipe"))
@@ -684,6 +691,29 @@ class NativeOwnerH3AuthenticatedGatewayTests(unittest.TestCase):
             {**scope,"Range":"bytes=0-1,2-3"}).status_code,416)
         self.assertEqual(self.rpc("GET","api/v1/wizard/review/preview/0",
             scope,query_string={"source":"/etc/passwd"}).status_code,404)
+
+    def test_private_render_media_is_owner_scoped_and_csrf_protected(self):
+        for identity, owner in ((self.a, "owner-a"), (self.b, "owner-b")):
+            headers = self.user(identity)
+            self.assertEqual(self.ensure(headers).status_code, 200)
+            scope = {**headers, "X-Montara-Engine-Generation": "1"}
+            for operation in ("result", "compose-base"):
+                path = "api/v1/wizard/" + operation
+                response = self.rpc("GET", path, scope, query_string={"t": "123"})
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.data, ("mp4-" + owner).encode())
+                self.assertEqual(response.headers["Cache-Control"], "no-store")
+                ranged = self.rpc("GET", path, {**scope, "Range": "bytes=0-2"})
+                self.assertEqual(ranged.status_code, 206)
+                self.assertEqual(ranged.data, b"mp4")
+                self.assertTrue(ranged.headers["Content-Range"].startswith("bytes 0-2/"))
+                self.assertEqual(self.rpc("GET", path, {"Origin": ORIGIN}).status_code, 403)
+                self.assertEqual(self.rpc("GET", path, {**scope, "Range": "bytes=0-1,3-4"}).status_code, 416)
+                self.assertEqual(self.rpc("GET", path, scope, query_string={"source": "/etc/passwd"}).status_code, 404)
+                self.assertEqual(self.rpc("POST", path, scope, json={}).status_code, 404)
+                self.assertEqual(self.rpc("GET", path, {**scope, "X-Montara-Engine-Generation": "99"}).status_code, 409)
+        self.client.delete_cookie(SESSION_COOKIE, domain="montara.test")
+        self.assertEqual(self.rpc("GET", "api/v1/wizard/result", scope).status_code, 401)
 
     def test_stage_settings_reject_other_users_camera_paths(self):
         headers=self.user(self.a)

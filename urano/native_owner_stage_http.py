@@ -39,6 +39,24 @@ def native_stage_route(method: str, path: str, query: str = "") -> NativeStageTa
     if (not isinstance(method,str) or not isinstance(path,str)
             or not isinstance(query,str) or len(query)>_MAX_QUERY):
         return None
+    if path in ("/api/v1/wizard/compose-base", "/api/v1/wizard/result"):
+        if method != "GET":
+            return None
+        try:
+            params = parse_qs(query, keep_blank_values=True,
+                              strict_parsing=True, max_num_fields=2)
+        except ValueError:
+            return None
+        allowed = {"t", "download_name"} if path.endswith("/result") else {"t"}
+        if set(params) - allowed or any(len(v) != 1 for v in params.values()):
+            return None
+        if "t" in params and not re.fullmatch(r"[0-9]{1,16}", params["t"][0]):
+            return None
+        if "download_name" in params and not re.fullmatch(
+                r"[^/\\\x00-\x1f\x7f]{1,100}\.mp4", params["download_name"][0]):
+            return None
+        return NativeStageTarget(path + ("?" + urlencode(
+            {k: v[0] for k, v in params.items()}) if params else ""), "render-media")
     if path=="/api/v1/wizard/spherical-source-frame":
         if method!="GET" or not query:
             return None
