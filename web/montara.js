@@ -542,10 +542,11 @@ let expectedCompanionEngine = null;
 let companionVersionRequest = null;
 // Proactive and read-only. The browser cannot execute an installer; the
 // downloadable .command is explicitly opened by the Mac owner in Terminal.
-async function checkCompanionUpdate({force=false}={}) {
+async function checkCompanionUpdate({force=false,userInitiated=false}={}) {
   if (!isDesktopMac) return;
   const notice=$("#companionUpdateNotice");
   try {
+    const explicitProbe = userInitiated ? montaraCompanion.detect({userInitiated:true}) : null;
     if (!expectedCompanionEngine || force) {
       if (!companionVersionRequest || force) companionVersionRequest=fetch("/montara/companion/version",{cache:"no-store"}).then(async response=>{
         if (!response.ok) throw new Error("Montara Companion version unavailable");
@@ -554,15 +555,15 @@ async function checkCompanionUpdate({force=false}={}) {
       const expected=await companionVersionRequest;
       expectedCompanionEngine=expected.engine;
     }
-    const info=montaraCompanion.info || await montaraCompanion.detect({userInitiated:false});
+    const info=explicitProbe ? await explicitProbe : (montaraCompanion.info || await montaraCompanion.detect({userInitiated:false}));
     const installed=info?.local_video?.engine;
     const needsUpdate=installed!==expectedCompanionEngine;
     notice.hidden=!needsUpdate;
     if(needsUpdate){
       const title=$("#companionUpdateTitle"),message=$("#companionUpdateMessage");
-      title.textContent=!info?"Companion is not running":!installed?"Companion needs the video renderer":"Companion update available";
+      title.textContent=!info?(montaraCompanion.detection === "blocked" ? "Browser blocked Companion" : "Cannot reach Companion"):!installed?"Companion needs the video renderer":"Companion update available";
       message.textContent=!info
-        ? "Open Montara Companion on your Mac, or download it if it is not installed."
+        ? "Check that Companion is open and local network access is allowed, then press Check again."
         : !installed
           ? "This Companion cannot render original-quality video yet. Install the video update."
           : "The installed video renderer is older or incompatible with this Montara version. Update it before exporting.";
@@ -575,7 +576,7 @@ async function checkCompanionUpdate({force=false}={}) {
 }
 $("#companionUpdateRecheck").addEventListener("click",()=>{
   const b=$("#companionUpdateRecheck");b.disabled=true;
-  checkCompanionUpdate({force:true}).finally(()=>{b.disabled=false;});
+  checkCompanionUpdate({force:true,userInitiated:true}).then(()=>watchCompanion()).finally(()=>{b.disabled=false;});
 });
 window.addEventListener("focus",()=>{if(!$("#companionUpdateNotice").hidden)checkCompanionUpdate();});
 function ensureCompanionConnectButton() {

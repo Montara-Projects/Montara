@@ -11,6 +11,7 @@ const montaraCompanion = (() => {
   const loopback = options => ({...options, targetAddressSpace:'loopback'});
   const EDGE = 65536;
   let info = null;
+  let detection = "unchecked";
   async function call(path, options = {}, timeout = 0) {
     // A mix returns its bytes after the headers: keep the caller's signal
     // attached for the entire body transfer, not just until fetch resolves.
@@ -86,19 +87,21 @@ const montaraCompanion = (() => {
   const json = (body) => ({method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
   return {
     get info() { return info; },
+    get detection() { return detection; },
     async permissionState() { return loopbackPermissionState(); },
     async detect({userInitiated=false}={}) {
       // Do not probe localhost silently while permission is prompt/denied. A
       // real user gesture is allowed to trigger the browser's permission UI.
       if (!userInitiated) {
         const state = await loopbackPermissionState();
-        if (state !== 'granted') { info = null; return null; }
+        if (state !== 'granted') { detection = state === 'denied' ? 'blocked' : 'permission_unknown'; return info; }
       }
       try {
         const response = await call('/health', {cache: 'no-store'}, 2500);
         const data = await response.json();
         info = response.ok && data.app === 'montara-companion' && data.ffmpeg ? data : null;
-      } catch { info = null; }
+        detection = info ? 'connected' : 'invalid_response';
+      } catch { info = null; detection = (await loopbackPermissionState()) === 'denied' ? 'blocked' : 'unreachable'; }
       return info;
     },
     isVideo(file) { return !!file && (/^video\//.test(file.type || "") || /\.(mp4|mov|m4v|mts|mkv|avi|webm)$/i.test(file.name || "")); },
