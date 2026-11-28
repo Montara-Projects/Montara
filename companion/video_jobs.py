@@ -51,25 +51,46 @@ class VideoJobs:
         temporary.write_text(json.dumps(dict(list(rows.items())[-30:])))
         temporary.replace(self.home/'completed-jobs.json')
 
-    def renderer_python(self, *, platform=None):
+    def renderer_python(self, *, platform=None, home=None):
         # The renderer is installed independently from the native MSIX tray.
         # Preserve POSIX runtimes while using the Windows venv convention.
+        root=self.home if home is None else Path(home)
         if (os.name if platform is None else platform) == 'nt':
-            return self.home / 'venv' / 'Scripts' / 'python.exe'
-        return self.home / 'venv' / 'bin' / 'python'
+            return root / 'venv' / 'Scripts' / 'python.exe'
+        return root / 'venv' / 'bin' / 'python'
 
-    def runtime(self):
-        python=self.renderer_python();marker=self.home/'ENGINE_COMMIT'
-        if (self.home/'INSTALLING').exists():return None
-        if not os.access(python, os.X_OK) or not (self.home/'local_video.py').is_file():return None
-        if not (self.home/'engine/core/stages/export.py').is_file():return None
+    def runtime_home(self, origin=None):
+        # Operator-installed profiles isolate a lab's renderer without replacing
+        # the default used by MAIN. The browser never supplies a path or SHA.
+        try:
+            profiles=json.loads((self.home.parent/'video-renderer-profiles.json').read_text())
+        except (OSError,ValueError,UnicodeError):
+            profiles={}
+        sha=profiles.get(origin) if isinstance(profiles,dict) and origin else None
+        if sha is None:return self.home
+        if not isinstance(sha,str) or not re.fullmatch('[a-f0-9]{40}',sha):return None
+        root=self.home.parent/'video-runtimes'/sha
+        if root.is_symlink() or root.parent.is_symlink():return None
+        return root
+
+    def runtime(self, *, origin=None):
+        root=self.runtime_home(origin)
+        if root is None:return None
+        python=self.renderer_python(home=root);marker=root/'ENGINE_COMMIT'
+        if (root/'INSTALLING').exists():return None
+        if not os.access(python, os.X_OK) or not (root/'local_video.py').is_file():return None
+        if not (root/'engine/core/stages/export.py').is_file():return None
         try:sha=marker.read_text().strip()
         except (OSError, UnicodeError):return None
+        if root!=self.home and sha!=root.name:return None
         return {'engine':sha} if re.fullmatch('[a-f0-9]{40}',sha) else None
 
-    def start(self,body,projects,find_original):
+    def start(self,body,projects,find_original, *, origin=None):
         locate_started=time.monotonic()
-        runtime=self.runtime()
+        runtime=self.runtime() if origin is None else self.runtime(origin=origin)
+        renderer_home=self.runtime_home(origin)
+        if renderer_home is None or (renderer_home!=self.home and (not runtime or runtime['engine']!=renderer_home.name)):
+            raise ValueError('The lab video renderer is unavailable; the default renderer was not changed')
         if not runtime:raise ValueError('Install the companion video renderer before exporting originals')
         recipe=validate(body.get('recipe'))
         if recipe['engine']!=runtime['engine']:raise ValueError('Update the companion to the editor version on this page')
@@ -130,7 +151,7 @@ class VideoJobs:
                       'spherical_cache':str(self.home/'spherical-cache'/runtime['engine'])}
             (work/'render.json').write_text(json.dumps(manifest))
             for key in [k for k,j in self.jobs.items() if j['status'] in ('ready','failed','cancelled')][:-30]:self.jobs.pop(key)
-            self.jobs[token]={'diagnostics':recipe.get('diagnostics',[]),'status':'queued','progress':0,'path':output,'work':work,'snapshot':progress,'download_name':name+'.mp4',
+            self.jobs[token]={'renderer_home':renderer_home,'diagnostics':recipe.get('diagnostics',[]),'status':'queued','progress':0,'path':output,'work':work,'snapshot':progress,'download_name':name+'.mp4',
                               'tasks':[{'id':f'segment-{i+1}','label':f'Shot {i+1}/{len(recipe["segments"])}','percent':0} for i in range(len(recipe['segments']))]}
         threading.Thread(target=self._run,args=(token,),daemon=True).start()
         return token
@@ -146,7 +167,8 @@ class VideoJobs:
                 with (job['work']/'render.log').open('wb') as log:
                     with self.lock:
                         if job['status']=='cancelled':return
-                        process=subprocess.Popen([str(self.renderer_python()),str(self.home/'local_video.py'),str(job['work']/'render.json')],stdout=log,stderr=subprocess.STDOUT,start_new_session=True)
+                        renderer_home=job.get('renderer_home',self.home)
+                        process=subprocess.Popen([str(self.renderer_python(home=renderer_home)),str(renderer_home/'local_video.py'),str(job['work']/'render.json')],stdout=log,stderr=subprocess.STDOUT,start_new_session=True)
                         job['process']=process
                     try:code=process.wait(timeout=21600)
                     except subprocess.TimeoutExpired:

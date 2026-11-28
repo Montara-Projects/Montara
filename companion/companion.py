@@ -707,7 +707,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, {"app": "montara-companion", "version": VERSION, "ffmpeg": bool(FFMPEG and FFPROBE),
                                     "hardware_encoder": HW_H264, "tonemap": TONEMAP, "lossless_audio": True,
                                     "audio_preview": OPUS, "segment_formats": ["lossless"] + (["opus"] if OPUS else []),
-                                    "local_mix": local_mixer(), "mix_progress": True, "local_video": video_jobs.runtime(),
+                                    "local_mix": local_mixer(), "mix_progress": True, "local_video": video_jobs.runtime(origin=self.origin_ok()),
                                     "video_diagnostics": True, "repair_remux": True,
                                     "busy": any(
                                         row.get("status") not in {"ready", "done", "failed", "cancelled", "skipped", "recovered"}
@@ -795,7 +795,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200,{'cancelled':True})
         if self.path == '/video-renders':
             try:
-                token=video_jobs.start(body,projects,find_original)
+                token=video_jobs.start(body,projects,find_original,origin=self.origin_ok())
                 return self.reply(202,{'id':token})
             except (ValueError,OSError) as exc:return self.reply(400,{'error':str(exc)})
         if self.path == '/resolve-recovery':
