@@ -711,7 +711,7 @@ class NativeOwnerH3AuthenticatedGatewayTests(unittest.TestCase):
                 self.assertEqual(self.rpc("GET", path, {**scope, "Range": "bytes=0-1,3-4"}).status_code, 416)
                 self.assertEqual(self.rpc("GET", path, scope, query_string={"source": "/etc/passwd"}).status_code, 404)
                 self.assertEqual(self.rpc("POST", path, scope, json={}).status_code, 404)
-                self.assertEqual(self.rpc("GET", path, {**scope, "X-Montara-Engine-Generation": "99"}).status_code, 409)
+                self.assertEqual(self.rpc("GET", path, {**scope, "X-Montara-Engine-Generation": "99"}).status_code, 503)
         self.client.delete_cookie(SESSION_COOKIE, domain="montara.test")
         self.assertEqual(self.rpc("GET", "api/v1/wizard/result", scope).status_code, 401)
 
