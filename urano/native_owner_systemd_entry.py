@@ -26,7 +26,7 @@ _WORKSPACE = re.compile(
     r"[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\Z")
 # Operator-pinned read-only Engine. Must match the reviewed Engine gitlink
 # of this release; mismatch silently mislabels native workers.
-_H4_ENGINE_REVISION = "9af275b18535005e36bd289a68ceb4a1d2f6c506"
+_H4_ENGINE_REVISION = "a3e04655c98e9ce6ebee709c0d5ebf58aa344749"
 _REQUIRED_SITE = (
     "numpy", "scipy", "numba", "librosa", "soundfile",
     "pyloudnorm", "matchering",
