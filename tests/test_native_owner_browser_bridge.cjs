@@ -93,6 +93,9 @@ async function main() {
       return new Response(new Uint8Array([0,0,0,1]), {
         status:200,headers:{'Content-Type':'video/mp4'}});
     }
+    if(url==='/urano/v1/native/rpc/api/v1/wizard/compose') {
+      return new Response(JSON.stringify(options.method==='POST'?{ok:true}:{cue_track:{cues:[]}}),{status:options.method==='POST'?202:200,headers:{'Content-Type':'application/json'}});
+    }
     if(url==='/montara/companion/version') {
       return new Response(JSON.stringify({version:'0.6.5'}),{status:200});
     }
@@ -241,6 +244,14 @@ async function main() {
     await assert.rejects(()=>window.fetch(bad),/not enabled/);
   }
   assert.equal((await window.fetch('/api/v1/wizard/result?t=123&download_name=R%C3%A9el.mp4')).status,200);
+  const composed=await window.fetch('/api/v1/wizard/compose',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cues:[]})});
+  assert.equal(composed.status,202);
+  assert.equal(calls.at(-1).url,'/urano/v1/native/rpc/api/v1/wizard/compose');
+  assert.equal(calls.at(-1).options.headers.get('X-Urano-CSRF'),csrf);
+  assert.equal(calls.at(-1).options.headers.get('X-Montara-Engine-Generation'),'4');
+  assert.equal((await window.fetch('/api/v1/wizard/compose')).status,200);
+  await assert.rejects(()=>window.fetch('/api/v1/wizard/compose?project_id=other'),/not enabled/);
+  await assert.rejects(()=>window.fetch('/api/v1/wizard/compose',{method:'DELETE'}),/not enabled/);
   console.log('H3_NATIVE_BROWSER_BRIDGE_PASS startup-lazy, csrf, owner-worker, new, secured-thumbnail-blob, blocked-routes');
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});

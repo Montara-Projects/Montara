@@ -25,6 +25,7 @@ from flask import Blueprint, Response, current_app, g, jsonify, request
 
 from urano.native_owner_new_latest_http import native_new_latest_target
 from urano.native_owner_stage_http import native_stage_route
+from urano.native_owner_captions import valid_caption_composition
 from urano.native_owner_full_session_http import full_session_target
 from urano.native_owner_mix_http import native_mix_target
 from urano.first_valid_upload_gate import valid_first_upload
@@ -254,6 +255,8 @@ def native_owner_gateway_blueprint(
                 return jsonify(error="Invalid native JSON"),400
             if not isinstance(value,dict):
                 return jsonify(error="Invalid native JSON object"),400
+            if kind=="captions-compose" and not valid_caption_composition(value):
+                return jsonify(error="Invalid private captions composition"),400
             if kind=="timeline-patch":
                 if (set(value)!={"kind","project_id","revision","index","at"} or
                         value.get("kind")!="music" or

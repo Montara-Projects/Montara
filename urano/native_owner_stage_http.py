@@ -94,6 +94,8 @@ def native_stage_route(method: str, path: str, query: str = "") -> NativeStageTa
         if key in _SETTINGS and method=="POST" and not query:
             return NativeStageTarget(path,"json")
         return None
+    if path=="/api/v1/wizard/compose":
+        return NativeStageTarget(path,"captions-compose") if method in ("GET","POST") and not query else None
     static={
         ("GET","/api/v1/artifacts/sync"):"json",
         ("GET","/montara/branding"):"json",
