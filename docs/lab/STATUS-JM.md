@@ -1,22 +1,24 @@
 # STATUS — laboratorio Chema / JM
 
-## Push Read lyrics / Whisper — 29/11/2026
-- Rama `fix/jm-push-whisper-20261129`; código desplegado portal+editor `ae504a1dd06947b90782c9a476087efc7e758b27`, conserva Captions `9a717df`.
-- Causa: faltaban POST auto-read y GET status en ambas allowlists privadas; small estaba en HOME técnico, inaccesible al worker ProtectHome=yes.
-- G04 f819e7d/9c989ad: se reutilizan AutoReadRunner/transcribe_sources y word timestamps; task=transcribe/vad_filter=False ya estaban activos. Sin rollback/cambio de Engine.
-- Backend existente: faster-whisper 1.2.1, ctranslate2 4.8.4; no se instaló torch ni dependencias globales.
-- Rutas exactas con sesión Owner, CSRF, workspace, generación y socket; payload solo modelo instalado, sin ruta arbitraria. Status informa modelos aprobados.
-- Small raíz protegida: 486,212,372 bytes, una copia compartida de solo lectura y enlaces privados para los dos Owner roots JM existentes; ProtectHome intacto.
-- Solo small habilitado; medium/large rechazados antes de descarga. Una identidad JM nueva necesita el mismo aprovisionamiento de caché antes de habilitarle reconocimiento; no certificar altas nuevas.
-- Frontend conserva captions ante salida vacía/1–2 palabras/marcadores/repetición o tiempos inválidos; filtra word timestamps inválidos antes de Apply. La guarda no mide exactitud lingüística.
-- Prueba REAL: fragmento autorizado de canción, original s9–29, 20 s; sin voz sintetizada. Engine→4 cues/38 palabras en 10.60 s iniciales.
-- Repetición vía gateway autenticado real y socket: PASS, 7.33 s; intervalos 0–5.10 / 5.98–10.82 / 10.82–14.26 / 15.02–19.64, word timestamps válidos.
-- cue_track previo intacto; otro Owner recibe idle, no resultados ajenos; CSRF/rutas/generación/modelos no instalados rechazados. Texto completo solo en evidencia privada.
-- Linux regresiones: 30 PASS + 10 subtests PASS, 11.49 s. Node bridge PASS; 9 casos de calidad mínima + preservación/selección de modelos PASS.
-- Despliegue solo portal/editor JM 8130; worker/broker sin reiniciar, worker bundle 8ee1413, Engine 2afcb03, Mixer f15ff91, Companions intactos.
-- Postflight: health PASS, rutas privadas sin sesión 401; PIDs protegidos y 44 JSON de edición iguales. Libre final observado 2.32 GiB.
-- Rollback preparado: restaurar copia privada de drop-in portal + release.env previos y reiniciar solo portal JM tras comprobar inactividad; caché small reutilizable puede conservarse.
-- Informe: docs/lab/JM_WHISPER_PUSH_20261129.md; evidencia privada de fuente, timestamps y rechazo de accesos conservada. No publicar letra/audio.
-- No se ha certificado cada palabra contra una letra de referencia ni realizado nueva aceptación humana Brave; no prometer precisión en cualquier canción/mezcla.
-- Continuación: hard refresh JM → Push → Captions → Read lyrics, revisar palabras/timestamps antes de Apply. Si insuficiente: Text/Spread; captions previos intactos.
-- Fuera de alcance: Whisper avanzado/separación vocal, zoom, Mixer, arquitectura, MAIN/FER/Core y otros módulos. No repetir auditoría histórica.
+## Auditoría transversal API — 29/11/2026
+- Rama `fix/jm-api-route-parity-20261129`; código portal+editor desplegado `c5e1e58ad8ecec0f6ac3c06502562591ec574049`.
+- Conserva Captions `9a717df` y Whisper `ae504a1`; small instalado. No nueva inferencia ni render en esta fase.
+- Inventario AST: 308 puntos (225 servidor, 22 Companion, 61 dinámicos); 151 combinaciones únicas método/patrón servidor.
+- Ejemplos: 68 admitidos, 78 bloqueados/pendientes, 2 metadatos, 3 expresiones auxiliares. No son 151 endpoints funcionales certificados.
+- Corregidos 7 GET JSON Show y timeline kind show/podcast/story, sin rutas arbitrarias ni inicio de renders Show.
+- Corregidos reproductor/descarga de Mixer: adjuntan sesión+CSRF+generación mediante bridge, sin exponer medios directamente.
+- Bridge ahora rechaza métodos estáticos incorrectos y query keys duplicadas igual que gateway. PATCH timeline sigue limitado a music.
+- Prueba nueva compara inventario vivo con ledger revisado, bridge real y clasificadores Python; nuevas rutas no revisadas fallan.
+- Workflow pequeño de correspondencia preparado para PR; no se afirma un resultado GitHub Actions no ejecutado.
+- Linux aislado: 50 PASS + 503 subtests PASS, 14.34 s; incluye dos Owners, sesión, CSRF, generación, métodos/query y Unix FD reales.
+- Handlers Show en fuente REAL del worker: 8/8 GET registrados, sin arrancar aplicaciones ni renders.
+- Node bridge PASS, incluidos blobs autenticados de Mixer con espacios/Unicode. No aceptación visual nueva en navegador.
+- Mac: 33 PASS + 473 subtests con TMPDIR=/private/tmp; bridge PASS. Primer intento con /var temporal tuvo 6 fallos de alias /private/var; no se debilitó la guardia.
+- Despliegue solo portal JM 8130; broker/worker intactos. Worker Montara `8ee1413`, Engine `2afcb03`, Mixer `f15ff91`.
+- Postflight health PASS y rutas privadas sin sesión 401; servicios/PIDs protegidos y 44 JSON del proyecto idénticos.
+- Libre observado tras despliegue: 2.14 GiB; no ampliaciones ni recursos nuevos.
+- Rollback: restaurar copia privada de portal.conf + release.env anterior, daemon-reload y reiniciar solo portal JM tras comprobar inactividad.
+- Pendiente ALTA: Show scenes/medios/escrituras, Mastering con validación propia de fuentes, multipart reference del Mixer.
+- Pendiente MEDIA: Push packs, Music biblioteca/import/fuentes externas, productores de URLs dinámicas y pruebas UI por módulo.
+- No abrir estas familias por comodín. Ver contratos y motivos por patrón en `docs/lab/JM_API_ROUTES_20261129.md` y ledger de tests.
+- MAIN/FER/Core, infraestructura, Companions y medios de usuario no modificados. No se certifica auditoría funcional completa.
