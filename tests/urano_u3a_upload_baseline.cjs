@@ -21,7 +21,7 @@ const actualUploadCode = source.slice(start, end);
 async function scenario(name, config) {
   const recorded = [];
   const prompts = [];
-  const state = {uploads: 0, platform: "reel", files: []};
+  const state = {uploads: 0, platform: "reel", audioTask:config.task, files: []};
   const fileName = config.name || "original.mov";
   const file = {name: fileName, size: config.mb * 1024 * 1024,
     type: /\.(wav|aiff?|mp3)$/i.test(fileName) ? "audio/wav" : "video/quicktime"};
@@ -107,6 +107,8 @@ async function scenario(name, config) {
   await scenario("manual_no_companion_2MiB",{companion:false,mb:2,approveOriginal:true,expectedPrompt:1,expected:"original",route:"/api/v1/wizard/upload"});
   await scenario("manual_no_companion_300MiB_rejected",{companion:false,mb:300,approveOriginal:true,expectedPrompt:0,expected:"none"});
   await scenario("manual_failed_proxy_300MiB_rejected",{companion:true,mb:300,result:"throw",approveOriginal:true,expectedPrompt:0,expected:"none"});
+  await scenario("small_master_uses_registered_upload",{task:"master",companion:false,name:"mix.mp3",mb:1,expected:"original",route:"/montara/uploads"});
+  await scenario("small_stage_audio_unchanged",{companion:false,name:"song.mp3",mb:1,expected:"original",route:"/api/v1/wizard/upload"});
   // Stage audio routing remains unchanged; removing that path needs its own review.
   await scenario("legacy_stage_audio_10MiB",{companion:false,name:"session.wav",mb:10,expected:"original",route:"/montara/uploads"});
   console.log("URANO_U3C_MANUAL_FALLBACK_PASS: 17 mocked cases; silent original uploads blocked, explicit test consent retains upload.");
