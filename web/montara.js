@@ -3854,14 +3854,14 @@ if(savedEdit?.project){
     const current=await status(null);
     if(current.project_path!==savedEdit.project){
       try { sessionStorage.removeItem('montara-open-edit'); } catch {}
-      state.projectId=null; show('home'); return;
+      recovery.restoring=false;state.projectId=null; show('home'); return;
     }
     state.projectId=current.project_path;
     if(!resumeFootage && savedEdit.nativeJob && ['making','result'].includes(savedEdit.step)){
       await montaraCompanion.detect({userInitiated:false});
       if(!montaraCompanion.info?.local_video)throw new Error('Open your Montara companion to resume this local video.');
       const job={id:savedEdit.nativeJob,cancelled:false};state.nativeExport=job;
-      await watchNativeVideo(job);return;
+      recovery.restoring=false;await watchNativeVideo(job);return;
     }
     const project=await api('/project');
     const recovered=await api('/wizard/editor-state');

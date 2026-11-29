@@ -21,6 +21,7 @@ test('reopening does not save loading phase or overwrite saved captions',async()
  const h=harness();h.run("recovery.restoring=true;recovery.step='result'");await h.run('flushRecovery()');assert.equal(h.requests.length,0);
  assert.ok(source.includes("if(phase==='captions'){openCaptions();return;}"));
  assert.ok(source.includes("showResult(current,{restored:true})"));
+ assert.ok(source.includes("recovery.restoring=false;state.projectId=null; show('home')"));
  assert.ok(source.includes('async function openMixer(sessionTracks = null, restoredProject = null)'));
  const bridge=fs.readFileSync('urano/native_owner_browser_bridge.js','utf8');assert.ok(bridge.includes("?resume=saved"));assert.ok(!bridge.includes("step:'footage',name:loaded.name"));
 });
