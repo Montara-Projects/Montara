@@ -49,3 +49,5 @@ Se abortó antes de cambiar los pines de portal/broker. El portal anterior volvi
 Para continuar: cerrar la sesión JM mediante la ruta Owner existente `POST /urano/v1/projects/<workspace-id>/close`, usando una sesión Google/CSRF válida de su propietario; confirmar stopped/cgroup vacío con el broker. No usar cookies inventadas ni reparar el ledger. Alternativamente, coordinar con el responsable del broker una vía de operador realmente utilizable. Después repetir preflight y activar únicamente JM con ambos pines del candidato, verificar nuevo worker y hashes antes de declarar despliegue PASS.
 
 Rollback preparado: configuraciones anteriores de portal, broker y release.env; servicios JM únicamente. No mover alias compartidos de Engine ni eliminar bundles o backups por espacio.
+
+Postflight final: portal y broker activos; HTTPS público health 200; manifiesto servido e80bf09. Libre observado 2.07 GiB, tras preparar copias de código inmutables; no se borraron medios ni proyectos.

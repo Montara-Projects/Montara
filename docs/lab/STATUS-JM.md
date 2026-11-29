@@ -17,5 +17,6 @@
 - Intento de cierre por broker falló con PermissionError; no systemctl stop de worker, SQL write ni cambios de permisos/grupos/capacidades.
 - Portal anterior reanudado; conserva e80bf09 y Engine 2afcb03. Bundles candidatos inmutables preparados, no publicados.
 - Desbloqueo: cierre Owner autenticado de esa sesión mediante API existente y confirmación stopped/cgroup vacío; después repetir preflight y activar solo JM.
+- Postflight: portal/broker activos, HTTPS público 200, e80bf09 confirmado; libre observado 2.07 GiB.
 - Backup/rollback portal+broker+env preparado. No retirar copias necesarias ni cambiar alias compartidos.
 - MAIN/FER, Companion, Mixer y proyectos intactos. Informe: docs/lab/JM_FRAMING_20261129.md.
