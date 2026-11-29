@@ -28,3 +28,9 @@ Scope: Captions only. No Whisper, camera/zoom, Mixer, architecture or MAIN chang
 - Before activation require no active render/ingest or request, back up exact portal drop-in, compare protected service state/PIDs and current project JSON hashes.
 - Health must pass; unauthenticated bridge/compose remain inaccessible. On failure restore the backed-up portal drop-in and restart ONLY JM portal.
 - Record the installed code SHA and activation evidence in STATUS-JM. Browser needs a hard refresh for the new private bridge; no reimport, reassociation or Companion installation.
+
+## Installed outcome
+- Portal code `9a717df63edf2eba48776ff975f77d8950e85103` activated only on LAB-JM 8130; existing editor/worker bundle 8ee1413, Engine 2afcb039 and Mixer f15ff91 retained.
+- Health PASS; unauthenticated private bridge and compose return 401. All protected service and worker PIDs unchanged during activation; 44 active-project JSON hashes unchanged.
+- Existing VM had been TERMINATED and was started without infrastructure changes; idle shutdown retained. Final observed free disk 2.96 GiB.
+- The focused integration uses synthetic Owner sessions, not a new human Google/Brave acceptance. Next check is Apply and Download on the owner's existing base render after a browser hard refresh.
