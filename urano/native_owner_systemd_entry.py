@@ -136,7 +136,7 @@ def prepare_native_owner_runtime(*, engine_root: Path, jm_root: Path,
 
 
 def install_reviewed_main_mix_source_access(
-        overlay_root: Path = Path("/opt/montara/broker-h4-jmlab-mix-final-20261121/main-mix-overlay-20261120")
+        overlay_root: Path = Path(__file__).resolve().parent.parent / "mix-source-verified"
 ) -> None:
     """MAIN worker-only, exact-hash source fix for Owner Session WAV previews.
 
@@ -156,7 +156,7 @@ def install_reviewed_main_mix_source_access(
             module.stat().st_mode & 0o022 or
             (package / "__init__.py").exists()):
         raise NativeSystemdOwnerError("Untrusted MAIN-only Mixer source overlay")
-    if hashlib.sha256(module.read_bytes()).hexdigest() != "d7a3f4416d9f91fe2a314ac178c4835607c1635fe39ef84d00267436a2fc1564":
+    if hashlib.sha256(module.read_bytes()).hexdigest() != "2fc1121b52367ec7497062f9671f64e954295ba2b02cdfb210b48f3cdebcc22c":
         raise NativeSystemdOwnerError("MAIN Mixer source digest mismatch")
     if "mixer_adapter.source_access" in sys.modules:
         raise NativeSystemdOwnerError("Mixer source already imported before trusted override")

@@ -85,3 +85,26 @@ def test_invalid_track_payload_is_rejected(tmp_path):
     for payload in (None, [], ["missing.wav"], [4], [""]):
         with pytest.raises(ValueError):
             _resolve(payload, tmp_path)
+
+
+def test_completed_lossless_upload_uses_exact_server_restored_name(tmp_path):
+    import json
+    from mixer_adapter.source_access import resolve_mix_sources
+    root=tmp_path/'owner';folder=root/'Uploads'/('a'*32);folder.mkdir(parents=True)
+    restored=folder/'Kick.wav';restored.write_bytes(b'valid restored PCM fixture')
+    record={'name':'Kick.wav.wv','restored':'Kick.wav','complete':True}
+    (folder/'upload.json').write_text(json.dumps(record))
+    assert resolve_mix_sources([str(restored)],root,tmp_path/'fixtures',remote=True)==[restored]
+    record['restored']='Other.wav';(folder/'upload.json').write_text(json.dumps(record))
+    import pytest
+    with pytest.raises(ValueError):resolve_mix_sources([str(restored)],root,tmp_path/'fixtures',remote=True)
+    record.update(restored='Kick.wav',complete=False);(folder/'upload.json').write_text(json.dumps(record))
+    with pytest.raises(ValueError):resolve_mix_sources([str(restored)],root,tmp_path/'fixtures',remote=True)
+
+
+def test_reviewed_owner_session_preview_contract_is_preserved(tmp_path):
+    root=tmp_path/'owner';work=root/'Sessions'/('b'*12)
+    audio=work/'preview/1/tracks/Kick.wav';audio.parent.mkdir(parents=True);audio.write_bytes(b'private preview')
+    (work/'session.json').write_text(json.dumps({'id':'b'*12,'status':'ready','preview_song':1,'preview_tracks':[str(audio)]}))
+    assert resolve_mix_sources([str(audio)],root,tmp_path/'fixtures',remote=True)==[audio]
+    with pytest.raises(ValueError):resolve_mix_sources([str(audio)],tmp_path/'foreign',tmp_path/'fixtures',remote=True)
