@@ -255,6 +255,12 @@ def native_owner_gateway_blueprint(
                 return jsonify(error="Invalid native JSON"),400
             if not isinstance(value,dict):
                 return jsonify(error="Invalid native JSON object"),400
+            if kind=="caption-read":
+                if set(value)!={"model"} or not isinstance(value.get("model"),str):
+                    return jsonify(error="Choose an installed Whisper model"),400
+                available=sorted(set(os.environ.get("MONTARA_JM_WHISPER_MODELS","small").split(",")) & {"small","medium"})
+                if value["model"] not in available:
+                    return jsonify(error="That Whisper model is not installed for LAB-JM; no download was started"),409
             if kind=="captions-compose" and not valid_caption_composition(value):
                 return jsonify(error="Invalid private captions composition"),400
             if kind=="timeline-patch":
@@ -487,6 +493,14 @@ def native_owner_gateway_blueprint(
                 reply=json.dumps(payload,separators=(",",":")).encode()
             except (ValueError,TypeError):
                 return jsonify(error="Invalid native upload negotiation"),503
+        if kind=="caption-read-status" and 200<=code<300 and media_type=="application/json":
+            try:
+                result=json.loads(reply)
+                if not isinstance(result,dict):raise ValueError("Invalid read status")
+                result["available_models"]=sorted(set(os.environ.get("MONTARA_JM_WHISPER_MODELS","small").split(",")) & {"small","medium"})
+                reply=json.dumps(result,separators=(",",":")).encode()
+            except (ValueError,TypeError):
+                return jsonify(error="Invalid Whisper status"),503
         response=Response(reply,status=code,content_type=content_type)
         response.headers["Cache-Control"]="no-store"
         response.headers["X-Content-Type-Options"]="nosniff"

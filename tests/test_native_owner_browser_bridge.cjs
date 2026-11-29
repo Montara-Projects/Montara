@@ -96,6 +96,9 @@ async function main() {
     if(url==='/urano/v1/native/rpc/api/v1/wizard/compose') {
       return new Response(JSON.stringify(options.method==='POST'?{ok:true}:{cue_track:{cues:[]}}),{status:options.method==='POST'?202:200,headers:{'Content-Type':'application/json'}});
     }
+    if(url==='/urano/v1/native/rpc/api/v1/captions/auto-read' || url==='/urano/v1/native/rpc/api/v1/captions/auto-read/status') {
+      return new Response(JSON.stringify({status:'idle',available_models:['small']}),{status:options.method==='POST'?202:200,headers:{'Content-Type':'application/json'}});
+    }
     if(url==='/montara/companion/version') {
       return new Response(JSON.stringify({version:'0.6.5'}),{status:200});
     }
@@ -252,6 +255,10 @@ async function main() {
   assert.equal((await window.fetch('/api/v1/wizard/compose')).status,200);
   await assert.rejects(()=>window.fetch('/api/v1/wizard/compose?project_id=other'),/not enabled/);
   await assert.rejects(()=>window.fetch('/api/v1/wizard/compose',{method:'DELETE'}),/not enabled/);
+  assert.equal((await window.fetch('/api/v1/captions/auto-read',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'small'})})).status,202);
+  assert.equal(calls.at(-1).options.headers.get('X-Urano-CSRF'),csrf);
+  assert.equal((await window.fetch('/api/v1/captions/auto-read/status')).status,200);
+  await assert.rejects(()=>window.fetch('/api/v1/captions/auto-read?path=foreign',{method:'POST'}),/not enabled/);
   console.log('H3_NATIVE_BROWSER_BRIDGE_PASS startup-lazy, csrf, owner-worker, new, secured-thumbnail-blob, blocked-routes');
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});

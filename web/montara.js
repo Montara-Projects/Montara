@@ -3151,6 +3151,14 @@ function isLyricCue(cue) {
   const bare = text.replace(/[♪♫♬♩🎵🎶\s.,!?:;()[\]{}—_-]/gu, "");
   return /[\p{L}\p{N}]/u.test(bare) && !/^(music|instrumental|música|musica|musique|applause|silence)$/iu.test(bare);
 }
+function usableLyricCues(cues, duration) {
+  const usable=(Array.isArray(cues)?cues:[]).filter(c=>isLyricCue(c) &&
+    Number.isFinite(c.start) && Number.isFinite(c.end) && c.start>=0 && c.end>c.start && c.end<=duration+.25);
+  const words=usable.flatMap(c=>(c.lines||[]).join(" ").trim().split(/\s+/u)).filter(Boolean);
+  if(words.length<6 || new Set(words.map(w=>w.toLowerCase())).size<3)return [];
+  const span=usable.length?Math.max(...usable.map(c=>c.end))-Math.min(...usable.map(c=>c.start)):0;
+  return span>=Math.min(3,duration*.2)?usable:[];
+}
 function lyricReadProgress(value) {
   const percent = Math.max(0, Math.min(100, Math.round(Number(value) || 0)));
   return percent > 0 ? `Listening to your song… ${percent}%` : "Listening to your song…";
@@ -3161,7 +3169,10 @@ $("#capRead").addEventListener("click", async () => {
   const statusText = $("#capReadStatus");
   try {
     let cues = [];
-    for (const model of ["small", "medium"]) {
+    const readiness=await api("/captions/auto-read/status");
+    const models=(readiness.available_models || ["small", "medium"]).filter(m=>["small","medium"].includes(m));
+    if (!models.length) throw new Error("Whisper has no installed model in LAB-JM");
+    for (const model of models) {
       statusText.textContent = "Listening to your song…";
       await api("/captions/auto-read", { model });
       for (;;) {
@@ -3170,7 +3181,7 @@ $("#capRead").addEventListener("click", async () => {
         if (job.status === "failed") throw new Error(job.error || "Could not read the lyrics");
         statusText.textContent = lyricReadProgress(job.progress);
         if (job.status === "done") {
-          cues = (job.result?.cues || []).filter(isLyricCue);
+          cues = usableLyricCues(job.result?.cues, capDuration());
           break;
         }
 
@@ -3183,7 +3194,8 @@ $("#capRead").addEventListener("click", async () => {
     }
     const base = cap.list[0] || newCaption();
     cap.list = cues.map(c => ({ ...base, text: (c.lines || []).join(" "), start: c.start, end: c.end,
-      words: (c.words || []).map(w => ({ ...w, start: w.start ?? w.start_sec, end: w.end ?? w.end_sec })) }));
+      words: (c.words || []).map(w => ({ ...w, start: w.start ?? w.start_sec, end: w.end ?? w.end_sec }))
+        .filter(w => Number.isFinite(w.start) && Number.isFinite(w.end) && w.end>w.start && w.start>=c.start && w.end<=c.end) }));
     cap.timed = true;
     cap.selected = -1;
     syncText();

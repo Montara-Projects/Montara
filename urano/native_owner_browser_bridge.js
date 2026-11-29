@@ -13,6 +13,7 @@
     'api/v1/wizard/projects/open', 'api/v1/wizard/projects/delete',
     'api/v1/wizard/draft', 'api/v1/wizard/prepare', 'api/v1/wizard/start',
     'api/v1/wizard/cancel', 'api/v1/wizard/status',
+    'api/v1/captions/auto-read', 'api/v1/captions/auto-read/status',
     'api/v1/wizard/compose-base', 'api/v1/wizard/result', 'api/v1/wizard/compose',
     'api/v1/wizard/spherical-source-frame',
     'api/v1/wizard/spherical-preview',
@@ -692,6 +693,8 @@
       return {kind:'blocked'};
     if (operation==='montara/logo' && !((method==='GET') || (method==='POST' && !address.search)))
       return {kind:'blocked'};
+    if (operation==='api/v1/captions/auto-read' && (method!=='POST' || address.search)) return {kind:'blocked'};
+    if (operation==='api/v1/captions/auto-read/status' && (method!=='GET' || address.search)) return {kind:'blocked'};
     if (operation==='api/v1/wizard/compose' && (!['GET','POST'].includes(method) || address.search)) return {kind:'blocked'};
     const renderMedia = ['api/v1/wizard/compose-base','api/v1/wizard/result'].includes(operation);
     const renderQuery = renderMedia && method==='GET' &&
