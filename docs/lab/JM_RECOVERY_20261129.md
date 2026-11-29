@@ -31,3 +31,32 @@ Hechos comprobados:
 3. Tarea 4: extender contrato de creación para conflicto explícito; UI Replace/Rename/Cancel. Replace requiere preparar y guardar nuevo proyecto antes de sustituir la referencia anterior, comprobar actividad y recuperación ante fallo. No invocar delete antiguo antes del commit nuevo ni reutilizar sufijos silenciosos. Probar carreras y cancelación con datos sintéticos.
 
 No hubo cambios de implementación en tareas 2–4 durante este bloque: despliegue seguro consumió la mayor parte del límite de 20 min. No renders completos ni cambios MAIN/Companion. Mantener autorización y broker existentes.
+
+
+## Segunda intervención: persistencia y fase (implementado y validado focalmente)
+
+- Montara candidato `c510aa5`, Engine `f4054e9` (descendiente de 2ce8b0a; encuadres conservados). Sin cambios Companion, Mixer, MAIN, nombres duplicados o arquitectura.
+- `server/editor_state.py` conserva estado de UI y borrador de captions por proyecto con atomic_write_json existente, bloqueo y revisión optimista. No reescribe edit_plan.json, project.json ni cue_track.json aplicado.
+- Contrato cerrado GET/POST `/api/v1/wizard/editor-state`: sesión/CSRF/workspace/generación en gateway, project_id exacto en Engine, esquema y tamaño acotados, sin selector de archivo. Conflictos 409 conservan el estado previo.
+- Captions: autosave de texto, tiempos, palabras, posición, tamaño, color, fuente, efecto, estilo y título; flush al abrir otro proyecto y aviso al cerrar con cambios pendientes. Fallos de guardado visibles; no dependencia exclusiva del cierre de pestaña.
+- Si un proyecto anterior carece de borrador, recupera los captions aplicados desde GET compose existente. Un borrador nuevo no reemplaza el vídeo ni los captions aplicados.
+- Projects consulta la fase guardada y abre resume=saved. Bootstrap restaura Frames/Edit, Captions, Mix y Result cuando son válidos; un trabajo realmente activo sigue en progreso. Una fase sin artefacto válido cae a la fase anterior disponible.
+- Result restaurado no inicia otra exportación de originales. Reabrir no llama Make/reimport ni crea otro proyecto.
+- G08: recuperados parámetro restoredProject, sources, track_types y rama audioProject que faltaban en el frontend activo; mantiene controles/almacén audio y revisión existentes. Se guardan también controles del Mixer de vídeo en el estado del proyecto.
+
+### Evidencias y límites
+
+- Linux 21 PASS + 30 subtests (13.19 s): gateway real con sesiones SQLite temporales, Owner/broker admission y Unix socket; handler de recuperación real de Engine, dos propietarios, CSRF inválido, proyecto ajeno, conflictos, symlinks, estado inválido y reapertura de archivo.
+- Mac Node 3 PASS: controlador real de guardado extraído del frontend, revisiones, separación de proyectos, fase válida y guardia durante restauración; no navegador humano.
+- Correspondencia API: 3 PASS. Nuevas llamadas GET/POST editor-state y lectura compose revisadas explícitamente; matriz incluye métodos no admitidos. Bridge existente PASS.
+- Engine Linux real empaquetado: `tests/jm_recovery_http_check.py` PASS. Crear proyecto sintético -> guardar borrador por HTTP -> nueva app sin estado anterior -> abrir proyecto por HTTP -> recuperar borrador/fase. project.json, edit_plan y cue_track aplicado quedaron byte-idénticos. Datos de cortes/cámara/duración/zoom/HV/movimiento/velocidad/ajuste de audio comprobados sin render.
+- No prueba visual nueva en Brave ni E2E audiovisual completo; no se afirma aceptación humana o todo Mixer Full Session. El test HTTP utiliza el mismo Engine/runtime desplegado, en carpeta temporal aislada, no un worker de usuario.
+- Dos fallos iniciales de harness: faltaba generación en las cabeceras; copia de fixture del bundle no registraba configure_worker. Corregido el montaje de prueba sin quitar comprobaciones. Primera correspondencia detectó llamadas nuevas sin inventario; revisadas y registradas explícitamente.
+- Los borradores perdidos antes de este cambio no pueden recuperarse si nunca se guardaron; cue_track aplicado sí se conserva. Las pestañas antiguas deben recargar para usar el guardado nuevo.
+
+### Despliegue y rollback
+
+Activación limitada a portal/broker JM tras verificar cero workers y cero leases activos. Bundles inmutables, backup privado de portal/broker/env y postflight de salud/hash/PID. No se detuvo ningún worker ni se tocó el ledger. La revisión final y espacio medido se registran en STATUS-JM.
+Rollback: si no hay actividad, restaurar las tres configuraciones JM anteriores desde el backup privado, daemon-reload y reiniciar solo portal/broker JM. Si existe worker, cerrarlo mediante Owner y confirmar stopped primero. Conservar bundles/metadata y no borrar editor_state.json: una versión antigua simplemente no lo usa.
+
+Postflight final: bundle c510aa5 / Engine f4054e9 activos, portal/broker saludables, HTTPS health 200 y ruta privada sin sesión 401. 52 JSON reales idénticos; demás servicios con el mismo estado/PID. Espacio libre medido 1.34 GiB. No se declara validación nativa Windows ni Full Session completo en este bloque.
