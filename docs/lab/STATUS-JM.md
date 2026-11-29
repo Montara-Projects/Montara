@@ -1,20 +1,22 @@
 # STATUS — laboratorio Chema / JM
 
-## Captions privado restaurado — 29/11/2026
-- Rama: `fix/jm-private-captions-compose-20261129`, desde portal JM `c0dfaca`; código probado/desplegado `9a717df63edf2eba48776ff975f77d8950e85103`.
-- Causa: faltaban GET/POST `/api/v1/wizard/compose` tanto en browser bridge como en clasificador HTTP privado; Apply no alcanzaba el renderer existente.
-- Comparación focal: bloque Captions JS idéntico a G01 `67f7f35`; model.py/burn.py actuales idénticos a G04 `f819e7d`. Controles procedentes de `7c4aca6` conservados, sin copiar una rama antigua.
-- Cambio: acceso explícito compose + esquema cerrado/acotado de texto, tiempos, estilos, fuentes y título; rechaza rutas/medios/proyectos arbitrarios. Owner/CSRF/workspace/generación/socket siguen obligatorios.
-- Mac: 14 pruebas contrato/negativos PASS; Node browser bridge PASS (GET/POST, CSRF, generación, consultas y métodos prohibidos).
-- Linux focal: **31 PASS + 10 subtests PASS**, 18.49 s; Engine real vía gateway Owner y socket Unix verificado, no renderer simulado.
-- MP4 descargado del gateway: 3.000 s, H.264 1080×1920 + AAC, 51,529 bytes, ffprobe y decode A/V completo PASS.
-- SHA-256: `04983666490c71f19bba61e3799f43e38bd4f0297d02866f333cc7ed7ca87883`.
-- Fotogramas revisados: 0.1 s sin texto, 0.8 s MONTARA CAPTIONS blanco, 2.1 s QA EXPORT naranja; píxeles/color/intervalos verificados. Datos de cues conservados al leer; segundo Owner aislado.
-- Evidencias sintéticas conservadas en VM y Mac; informe versionado `docs/lab/JM_CAPTIONS_COMPOSE_20261129.md`.
-- VM encontrada TERMINATED: arrancada la instancia existente sin cambiar configuración, IP ni recursos; montara-idle conservado.
-- Despliegue: solo portal JM 8130, nuevo bundle inmutable 9a717df; editor servido/worker conservan 8ee1413, Engine 2afcb03, Mixer f15ff91. Ningún submódulo modificado.
-- Postflight: salud PASS; bridge/compose sin sesión 401; servicios protegidos y PIDs de workers sin cambios durante activación; 44 JSON de edición intactos. Espacio final observado 2.96 GiB.
-- Rollback preparado: copia root-only del drop-in anterior c0dfaca; restaurar SOLO configuración del portal JM y reiniciar ese portal tras comprobar inactividad. No se ejecutó rollback innecesario.
-- Alcance: prueba autenticada con identidades sintéticas; no nueva aceptación humana Google/Brave ni concierto completo. Whisper, zoom, Mixer, arquitectura, MAIN/FER/Core y Companions fuera de alcance.
-- Para usar: hard refresh JM, volver a Captions, editar y Apply; sin reimportar ni reinstalar Companion.
-- Continuación exacta: verificar Apply/descarga con el proyecto del propietario en Brave. No reauditar historia ni repetir render de Stage; usar el base existente. No afirmar probadas visualmente todas las combinaciones de estilos/efectos.
+## Push Read lyrics / Whisper — 29/11/2026
+- Rama `fix/jm-push-whisper-20261129`; código desplegado portal+editor `ae504a1dd06947b90782c9a476087efc7e758b27`, conserva Captions `9a717df`.
+- Causa: faltaban POST auto-read y GET status en ambas allowlists privadas; small estaba en HOME técnico, inaccesible al worker ProtectHome=yes.
+- G04 f819e7d/9c989ad: se reutilizan AutoReadRunner/transcribe_sources y word timestamps; task=transcribe/vad_filter=False ya estaban activos. Sin rollback/cambio de Engine.
+- Backend existente: faster-whisper 1.2.1, ctranslate2 4.8.4; no se instaló torch ni dependencias globales.
+- Rutas exactas con sesión Owner, CSRF, workspace, generación y socket; payload solo modelo instalado, sin ruta arbitraria. Status informa modelos aprobados.
+- Small raíz protegida: 486,212,372 bytes, una copia compartida de solo lectura y enlaces privados para los dos Owner roots JM existentes; ProtectHome intacto.
+- Solo small habilitado; medium/large rechazados antes de descarga. Una identidad JM nueva necesita el mismo aprovisionamiento de caché antes de habilitarle reconocimiento; no certificar altas nuevas.
+- Frontend conserva captions ante salida vacía/1–2 palabras/marcadores/repetición o tiempos inválidos; filtra word timestamps inválidos antes de Apply. La guarda no mide exactitud lingüística.
+- Prueba REAL: fragmento autorizado de canción, original s9–29, 20 s; sin voz sintetizada. Engine→4 cues/38 palabras en 10.60 s iniciales.
+- Repetición vía gateway autenticado real y socket: PASS, 7.33 s; intervalos 0–5.10 / 5.98–10.82 / 10.82–14.26 / 15.02–19.64, word timestamps válidos.
+- cue_track previo intacto; otro Owner recibe idle, no resultados ajenos; CSRF/rutas/generación/modelos no instalados rechazados. Texto completo solo en evidencia privada.
+- Linux regresiones: 30 PASS + 10 subtests PASS, 11.49 s. Node bridge PASS; 9 casos de calidad mínima + preservación/selección de modelos PASS.
+- Despliegue solo portal/editor JM 8130; worker/broker sin reiniciar, worker bundle 8ee1413, Engine 2afcb03, Mixer f15ff91, Companions intactos.
+- Postflight: health PASS, rutas privadas sin sesión 401; PIDs protegidos y 44 JSON de edición iguales. Libre final observado 2.32 GiB.
+- Rollback preparado: restaurar copia privada de drop-in portal + release.env previos y reiniciar solo portal JM tras comprobar inactividad; caché small reutilizable puede conservarse.
+- Informe: docs/lab/JM_WHISPER_PUSH_20261129.md; evidencia privada de fuente, timestamps y rechazo de accesos conservada. No publicar letra/audio.
+- No se ha certificado cada palabra contra una letra de referencia ni realizado nueva aceptación humana Brave; no prometer precisión en cualquier canción/mezcla.
+- Continuación: hard refresh JM → Push → Captions → Read lyrics, revisar palabras/timestamps antes de Apply. Si insuficiente: Text/Spread; captions previos intactos.
+- Fuera de alcance: Whisper avanzado/separación vocal, zoom, Mixer, arquitectura, MAIN/FER/Core y otros módulos. No repetir auditoría histórica.

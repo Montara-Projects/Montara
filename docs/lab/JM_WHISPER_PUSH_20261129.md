@@ -28,3 +28,9 @@
 - Back up current JM portal drop-in and its release env; require idle workers and no active portal transfer; verify unchanged protected service/PIDs and project JSON hashes afterward.
 - Rollback restores those two JM configuration files and restarts only JM portal after idle checks; existing small-model cache can remain as reusable data.
 - Current project: hard refresh JM, open Push Captions and choose Read lyrics. Review automatic words/times before Apply. If insufficient, captions remain unchanged and manual Text/Spread stays available.
+
+## Installed outcome
+- Portal and frontend `ae504a1dd06947b90782c9a476087efc7e758b27` activated only in JM. Captions `9a717df` retained; existing worker bundle 8ee1413, Engine 2afcb039 and Mixer f15ff91 unchanged.
+- Small cache: 486,212,372 bytes, original cached model.bin SHA-256 verified; one root-owned read-only copy, private links for the two existing JM Owner data roots. Future Owner enrollment is not certified by this deployment.
+- Health and unauthenticated-denial checks PASS. Protected service/worker PIDs and 44 active-project JSON hashes unchanged. Free space observed 2.32 GiB.
+- Read lyrics after a hard refresh uses the deployed installed-model list and sufficiency guard. Human accuracy check remains the next step; no claim of perfect lyrics or complete-song transcription.
