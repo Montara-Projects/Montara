@@ -100,6 +100,15 @@ def native_stage_route(method: str, path: str, query: str = "") -> NativeStageTa
         return NativeStageTarget(path,"caption-read-status") if method=="GET" and not query else None
     if path=="/api/v1/wizard/compose":
         return NativeStageTarget(path,"captions-compose") if method in ("GET","POST") and not query else None
+    # Owner worker selects its current project; these JSON reads accept no
+    # caller-selected source, project, owner, or background-render action.
+    if path in {
+        "/montara/show/editor", "/api/v1/show/narrator",
+        "/api/v1/show/podcast/plan", "/api/v1/show/story/plan",
+        "/api/v1/show/decisions", "/api/v1/show/podcast/program-preview",
+        "/api/v1/show/story/program-preview",
+    }:
+        return NativeStageTarget(path,"json") if method=="GET" and not query else None
     static={
         ("GET","/api/v1/artifacts/sync"):"json",
         ("GET","/montara/branding"):"json",
@@ -146,8 +155,8 @@ def native_stage_route(method: str, path: str, query: str = "") -> NativeStageTa
         except ValueError:
             return None
         if (set(args)=={"kind"} and len(args["kind"])==1
-                and args["kind"][0]=="music"):
-            return NativeStageTarget(path+"?kind=music","json")
+                and args["kind"][0] in ("music","show","podcast","story")):
+            return NativeStageTarget(path+"?kind="+args["kind"][0],"json")
         return None
     # Original Chema local-quality export contract. URLs may carry only an
     # owner-scoped saved project path and the signed edit revision.

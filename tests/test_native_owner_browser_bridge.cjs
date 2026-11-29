@@ -26,6 +26,7 @@ async function main() {
 
   async function network(url,options={}) {
     calls.push({url,options});
+    if (/^\/urano\/v1\/native\/rpc\/montara\/mix\/a{12}\/(result|track\/)/.test(url)) return new Response('audio-qa',{headers:{'Content-Type':'audio/mpeg'}});
     if(url==='/urano/v1/session/refresh') {
       return new Response(JSON.stringify({csrf}),{
         status:200,headers:{'Content-Type':'application/json'}});
@@ -259,6 +260,13 @@ async function main() {
   assert.equal(calls.at(-1).options.headers.get('X-Urano-CSRF'),csrf);
   assert.equal((await window.fetch('/api/v1/captions/auto-read/status')).status,200);
   await assert.rejects(()=>window.fetch('/api/v1/captions/auto-read?path=foreign',{method:'POST'}),/not enabled/);
+  for (const path of ['/montara/mix/aaaaaaaaaaaa/result','/montara/mix/aaaaaaaaaaaa/track/Voix%20%C3%A9.mp3']) {
+    const sound=new FakeAudioElement(); sound.src=path;
+    await new Promise(resolve=>setTimeout(resolve,30));
+    assert.ok(sound._src.startsWith('blob:'),'Mixer playback needs authenticated media');
+    assert.equal(calls.at(-1).options.headers.get('X-Urano-CSRF'),csrf);
+    assert.equal(calls.at(-1).url,'/urano/v1/native/rpc'+path);
+  }
   console.log('H3_NATIVE_BROWSER_BRIDGE_PASS startup-lazy, csrf, owner-worker, new, secured-thumbnail-blob, blocked-routes');
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});

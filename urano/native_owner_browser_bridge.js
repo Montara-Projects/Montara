@@ -30,6 +30,12 @@
     'api/v1/settings/camera-roles','api/v1/settings/spherical-landmarks',
     'api/v1/settings/stage-performers'
   ]);
+  const showReads = new Set([
+    '/montara/show/editor', '/api/v1/show/narrator',
+    '/api/v1/show/podcast/plan', '/api/v1/show/story/plan',
+    '/api/v1/show/decisions', '/api/v1/show/podcast/program-preview',
+    '/api/v1/show/story/program-preview'
+  ]);
   const nativePrefix = '/urano/v1/native/rpc/';
   let csrfPromise = null;
   let ensurePromise = null;
@@ -634,7 +640,14 @@
     const p = address.pathname;
     if (!p.startsWith('/api/v1/') && !p.startsWith('/montara/'))
       return null;
-    if (p === '/montara/version' && method === 'GET')
+    // Match the server's single-valued query contract. Duplicate keys must
+    // never be interpreted differently by the bridge and the private gate.
+    if ([...address.searchParams.keys()].some(k=>address.searchParams.getAll(k).length!==1))
+      return {kind:'blocked'};
+    if (showReads.has(p))
+      return method==='GET' && !address.search && !address.hash ?
+        {kind:'worker',path:nativePrefix+p.slice(1)} : {kind:'blocked'};
+    if (p === '/montara/version'  && method === 'GET')
       return { kind:'metadata', data:{version:'Montara Owner Beta'} };
     // Real version from this LAB's root-verified Engine pin. Never lie about
     // the installed Mac Companion or offer a nonexistent local installer.
@@ -655,6 +668,21 @@
       return {kind:'blocked'};
     }
     const operation = p.substring(1);
+    if (routes.has(operation)) {
+      const readOnly = new Set([
+        'api/v1/wizard/projects','api/v1/wizard/status','api/v1/project',
+        'montara/recovery/latest','api/v1/artifacts/sync',
+        'api/v1/wizard/compose-base','api/v1/wizard/result',
+        'api/v1/wizard/review','api/v1/edit/shot/frame',
+        'api/v1/edit/native-recipe','api/v1/edit/native-master',
+        'api/v1/wizard/spherical-source-frame','api/v1/wizard/spherical-preview',
+        'api/v1/captions/auto-read/status'
+      ]);
+      const methods = readOnly.has(operation) ? ['GET'] :
+        ['montara/uploads','montara/branding','montara/logo','api/v1/wizard/compose'].includes(operation) ? ['GET','POST'] :
+        ['api/v1/edit/shot','api/v1/edit/timeline'].includes(operation) ? ['GET','PATCH'] : ['POST'];
+      if (!methods.includes(method)) return {kind:'blocked'};
+    }
     const sessionRoute = sessionAllowed(p,method,address.searchParams);
     const mixerRoute = mixAllowed(p,method,address.searchParams);
     const resumable = /^montara\/uploads\/[a-f0-9]{32}(?:\/finish)?$/.test(operation);
@@ -728,7 +756,7 @@
          operation==='api/v1/edit/native-master' || nativeSource) &&
         !nativeExportQuery) return {kind:'blocked'};
     const timelineQuery = operation==='api/v1/edit/timeline' &&
-      method==='GET' && params.size===1 && params.get('kind')==='music';
+      method==='GET' && params.size===1 && ['music','show','podcast','story'].includes(params.get('kind'));
     const timelineWrite = operation==='api/v1/edit/timeline' &&
       method==='PATCH' && !address.search;
     if (operation==='api/v1/edit/timeline' && !(timelineQuery || timelineWrite))
@@ -1085,6 +1113,10 @@
     }
   }
 
+  // These paths are already constrained by mixAllowed AND the server's
+  // typed mix-media contract. Native audio/anchor elements cannot add CSRF.
+  const privateMixMedia = path => /^\/montara\/mix\/[a-f0-9]{12}\/(?:result|track\/[^/]+|fx\/(?:delay|reverb)\/[^/]+)$/.test(path);
+
   // The original Chema song picker sets HTMLAudioElement.src, which cannot
   // attach the private Owner CSRF header. Resolve reviewed private audio into
   // a bounded browser-local blob; never expose the source path without Owner.
@@ -1101,6 +1133,7 @@
           const original=String(value);
           const selected=route(original,'GET');
           if (!selected || selected.kind!=='worker' ||
+              !privateMixMedia(new URL(original,location.href).pathname) &&
               !selected.path.startsWith(nativePrefix+'montara/audio?') &&
               !/^\/urano\/v1\/native\/rpc\/montara\/session\/[a-f0-9]{12}\/listen(?:\?|$)/.test(selected.path)) {
             pending.delete(this);
@@ -1147,7 +1180,8 @@
       const original = anchor.getAttribute('href') || '';
       const renderResult = new URL(original,location.href);
       const isRender = renderResult.origin===location.origin && renderResult.pathname==='/api/v1/wizard/result';
-      if (!isRender && !/^\/montara\/session\/[a-f0-9]{12}\/(?:results\.zip|result\/[1-9][0-9]{0,3}(?:\?download=1)?)$/.test(original))
+      const isMix = renderResult.origin===location.origin && /^\/montara\/mix\/[a-f0-9]{12}\/result$/.test(renderResult.pathname);
+      if (!isRender && !isMix && !/^\/montara\/session\/[a-f0-9]{12}\/(?:results\.zip|result\/[1-9][0-9]{0,3}(?:\?download=1)?)$/.test(original))
         return;
       const selected = route(original, 'GET');
       if (!selected || selected.kind !== 'worker') return;
@@ -1163,7 +1197,7 @@
         const url = URL.createObjectURL(blob);
         const link = document.createElement('a');
         link.href = url;
-        link.download = isRender ? (renderResult.searchParams.get('download_name') || 'Montara-reel.mp4') : original.includes('results.zip') ? 'Montara-session.zip' : 'Montara-song.mp3';
+        link.download = isMix ? (renderResult.searchParams.get('download_name') || anchor.download || 'Montara-mix.mp3') : isRender ? (renderResult.searchParams.get('download_name') || 'Montara-reel.mp4') : original.includes('results.zip') ? 'Montara-session.zip' : 'Montara-song.mp3';
         link.click();
         setTimeout(() => URL.revokeObjectURL(url), 60000);
       })().catch(err => {

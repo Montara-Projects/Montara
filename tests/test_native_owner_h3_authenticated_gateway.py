@@ -258,6 +258,17 @@ class NativeOwnerH3AuthenticatedGatewayTests(unittest.TestCase):
             self.native_calls.append((owner,"status"))
             return jsonify(status="idle")
 
+        # Transport fixtures: owner identity is selected by the real broker
+        # admission, never by a browser-supplied Show/project parameter.
+        for index, route in enumerate((
+            "/montara/show/editor", "/api/v1/show/narrator",
+            "/api/v1/show/podcast/plan", "/api/v1/show/story/plan",
+            "/api/v1/show/decisions", "/api/v1/show/podcast/program-preview",
+            "/api/v1/show/story/program-preview", "/api/v1/edit/timeline",
+        )):
+            worker.add_url_rule(route, "show_read_"+str(index),
+                                lambda: jsonify(owner=owner), methods=["GET"])
+
         worker.wsgi_app=NativeOwnerWorkspaceGate(worker.wsgi_app,data_root=home)
         server,socketpath=create_private_jm_wsgi_server(worker,runtime)
         process=threading.Thread(target=server.serve_forever,daemon=True)
@@ -749,6 +760,29 @@ class NativeOwnerH3AuthenticatedGatewayTests(unittest.TestCase):
             "project_id":None,"videos":[str(aroot/"WizardUploads"/"camera.mp4")]})
         self.assertEqual(attempt.status_code,403)
         self.assertNotIn(("owner-b","draft"),self.native_calls)
+
+
+    def test_show_reads_keep_owner_csrf_generation_and_method_fences(self):
+        routes=("montara/show/editor", "api/v1/show/narrator",
+                "api/v1/show/podcast/plan", "api/v1/show/story/plan",
+                "api/v1/show/decisions", "api/v1/show/podcast/program-preview",
+                "api/v1/show/story/program-preview", "api/v1/edit/timeline?kind=show",
+                "api/v1/edit/timeline?kind=podcast", "api/v1/edit/timeline?kind=story")
+        for session, expected in ((self.a,"owner-a"),(self.b,"owner-b")):
+            headers=self.user(session)
+            self.assertEqual(self.ensure(headers).status_code,200)
+            scope={**headers,"X-Montara-Engine-Generation":"1"}
+            for route in routes:
+                with self.subTest(owner=expected,route=route):
+                    response=self.rpc("GET",route,scope)
+                    self.assertEqual(response.status_code,200,response.data)
+                    self.assertEqual(response.json["owner"],expected)
+                    self.assertEqual(self.rpc("GET",route,{**scope,"X-Urano-CSRF":"0"*64}).status_code,403)
+                    self.assertEqual(self.rpc("GET",route,{**scope,"X-Montara-Engine-Generation":"99"}).status_code,503)
+                    self.assertEqual(self.rpc("DELETE",route,scope).status_code,404)
+                    self.assertEqual(self.rpc("GET",route+("&"if"?"in route else"?")+"owner=other",scope).status_code,404)
+        self.client.delete_cookie(SESSION_COOKIE,domain="montara.test")
+        self.assertEqual(self.rpc("GET",routes[0],scope).status_code,401)
 
 
 if __name__=="__main__":
