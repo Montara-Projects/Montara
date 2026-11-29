@@ -86,7 +86,7 @@ def register_music_shelf(app, data_root: Path, bundled: Path):
     def montara_music_file(track_id):
         if len(track_id)!=64 or any(c not in '0123456789abcdef' for c in track_id):return '',404
         with engine_client(app) as engine:
-            response=engine.get('/api/v1/music/file/'+track_id,headers={'Range':request.headers.get('Range','')})
+            response=engine.get('/api/v1/music/file/'+track_id,headers=({'Range':request.headers['Range']} if request.headers.get('Range') else {}))
             result=proxy(response)
             for key in ['Accept-Ranges','Content-Range','Content-Length']:
                 if key in response.headers:result.headers[key]=response.headers[key]

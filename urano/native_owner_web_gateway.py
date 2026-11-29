@@ -486,7 +486,7 @@ def native_owner_gateway_blueprint(
                     conn.timeout=95.0
                     if conn.sock is not None:
                         conn.sock.settimeout(95.0)
-                if kind in ("review-media","render-media") and request.headers.get("Range"):
+                if kind in ("review-media","render-media","mix-media") and request.headers.get("Range"):
                     ranged=request.headers["Range"]
                     if (len(ranged)>80 or
                             re.fullmatch(r"bytes=[0-9]{1,12}-[0-9]{0,12}",
