@@ -169,7 +169,7 @@ function queueRecoverySave(step) {
   clearTimeout(recovery.timer);
   recovery.timer=setTimeout(()=>flushRecovery().catch(error=>toast(`Edits not saved: ${error.message}`,true)),350);
 }
-window.montaraFlushRecovery=async()=>{await flushRecovery();await audioSaveQueue;};
+window.montaraFlushRecovery=async()=>{await flushRecovery();clearTimeout(audioSaveTimer);await saveAudioProject();await audioSaveQueue;};
 window.addEventListener('pagehide',()=>{void flushRecovery({closing:true}).catch(()=>{});});
 window.addEventListener('beforeunload',e=>{
   if(state.projectId && !recovery.restoring && recovery.step && recovery.last!==state.projectId+JSON.stringify(recoverySnapshot())){void flushRecovery().catch(()=>{});e.preventDefault();e.returnValue='';}
