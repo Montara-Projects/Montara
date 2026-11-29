@@ -2,7 +2,7 @@
 
 ## Resultado
 
-**Candidato validado; despliegue BLOCKED.** JM público conserva `e80bf09` y Engine `2afcb03`.
+**ACTIVADO en JM (segunda intervención):** bundle `1f9707e`, incorpora UI `44e8b38` / candidato `a95814f`, Engine `2ce8b0a`. El bloqueo descrito abajo es histórico; cierre Owner confirmado en Brave y broker. Véase `JM_RECOVERY_20261129.md`.
 
 - Montara UI: `44e8b3841dd38f56f9fc3a1e324dd3ab4d4816d4`.
 - Pin reproducible de candidato: `a95814faf225f30bd0258bb3d9df6361375d331f`.
