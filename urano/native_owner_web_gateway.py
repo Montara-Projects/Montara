@@ -327,6 +327,8 @@ def native_owner_gateway_blueprint(
                 available=sorted(set(os.environ.get("MONTARA_JM_WHISPER_MODELS","small").split(",")) & {"small","medium"})
                 if value["model"] not in available:
                     return jsonify(error="That Whisper model is not installed for LAB-JM; no download was started"),409
+            if kind=="editor-state" and (set(value)!={"project_id","revision","state"} or not isinstance(value["project_id"],str) or not re.fullmatch(r"[a-f0-9]{20}",str(value["revision"])) or not isinstance(value["state"],dict)):
+                return jsonify(error="Invalid editor recovery request"),400
             if kind=="captions-compose" and not valid_caption_composition(value):
                 return jsonify(error="Invalid private captions composition"),400
             if kind=="timeline-patch":

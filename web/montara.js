@@ -68,8 +68,9 @@ const state = {
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => [...document.querySelectorAll(sel)];
 
-async function api(path, body) {
+async function api(path, body, extra = {}) {
   const options = body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+  Object.assign(options,extra);
   const url = path.startsWith("/montara") ? path : `/api/v1${path}`;
   let response;
   for (let attempt = 0; ; attempt++) {
@@ -129,8 +130,58 @@ let introTimer = null;
 function finishIntro() {
   if (!$("#home").hidden) { resetFlow(); show("mode"); }
 }
+// Durable recovery complements Engine edit plans and the existing audio store.
+const recovery = {project:null,revision:null,chain:Promise.resolve(),timer:null,last:null,step:null,restoring:false,captionProject:null,audio:null,mixProject:null};
+function recoveryPhase(step, status, hasResult) {
+  if (['running','cancelling'].includes(status)) return 'making';
+  if (step==='captions' && hasResult) return 'captions';
+  if (step==='result' && hasResult) return 'result';
+  if (step==='frames' && ['waiting_review','done','completed'].includes(status)) return 'frames';
+  if (step==='showReview' && ['waiting_show_review','done','completed'].includes(status)) return 'showReview';
+  return ['footage','cameras','mix'].includes(step) ? step : (hasResult?'result':status==='waiting_review'?'frames':'footage');
+}
+function recoverySnapshot() {
+  const value={step:recovery.step,audioTask:state.audioTask || null};
+  if(recovery.project===state.projectId && recovery.audio)value.audio=recovery.audio;
+  if(recovery.mixProject===state.projectId && mix.plan && mix.sources.length)value.audio={controls:collectAudioControls()};
+  if(recovery.captionProject===state.projectId)value.captions={list:cap.list,style:cap.style,timed:cap.timed,title:$('#capTitle').value};
+  return JSON.parse(JSON.stringify(value));
+}
+async function flushRecovery({closing=false}={}) {
+  clearTimeout(recovery.timer);
+  if(!state.projectId || recovery.restoring || !recovery.step)return;
+  const project=state.projectId, value=recoverySnapshot(), serialized=JSON.stringify(value);
+  if(recovery.last===project+serialized)return recovery.chain;
+  recovery.chain=recovery.chain.catch(()=>{}).then(async()=>{
+    if(recovery.project!==project){
+      const current=await api('/wizard/editor-state');
+      if(current.project_id!==project)throw Error('Project changed before saving. Reload your project.');
+      recovery.project=project;recovery.revision=current.revision;
+    }
+    const saved=await api('/wizard/editor-state',{project_id:project,revision:recovery.revision,state:value},{keepalive:closing && serialized.length<55000});
+    recovery.revision=saved.revision;recovery.last=project+serialized;
+  });
+  return recovery.chain;
+}
+function queueRecoverySave(step) {
+  if(step && ['footage','cameras','frames','captions','mix','result','showReview'].includes(step))recovery.step=step;
+  if(!state.projectId || recovery.restoring || !recovery.step)return;
+  clearTimeout(recovery.timer);
+  recovery.timer=setTimeout(()=>flushRecovery().catch(error=>toast(`Edits not saved: ${error.message}`,true)),350);
+}
+window.montaraFlushRecovery=async()=>{await flushRecovery();await audioSaveQueue;};
+window.addEventListener('pagehide',()=>{void flushRecovery({closing:true}).catch(()=>{});});
+window.addEventListener('beforeunload',e=>{
+  if(state.projectId && !recovery.restoring && recovery.step && recovery.last!==state.projectId+JSON.stringify(recoverySnapshot())){void flushRecovery().catch(()=>{});e.preventDefault();e.returnValue='';}
+});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')void flushRecovery();});
+for(const event of ['input','change','click','pointerup'])document.addEventListener(event,e=>{
+  if(e.target.closest?.('#captions,#strips'))queueRecoverySave();
+});
+
 function rememberOpenEdit(id){
   if(!state.projectId || ['home','mode'].includes(id))return;
+  queueRecoverySave(id);
   try {sessionStorage.setItem('montara-open-edit',JSON.stringify({
     project:state.projectId,platform:state.platform,step:id,name:$('#videoName').value,
     audioTask:state.audioTask,branding:state.branding,localProject:state.localProject,mixMaster:state.mixMaster,
@@ -1592,7 +1643,8 @@ async function watchMasterOnly(generation,id){
   }
 }
 
-async function openMixer(sessionTracks = null) {
+async function openMixer(sessionTracks = null, restoredProject = null) {
+  recovery.mixProject=state.projectId;mix.plan=null;
   if (!sessionTracks) {fullSession.active = false;fullSession.forVideo = false;}
   $("#useMix").textContent=state.platform==='youtube' && videos().length ? 'Use this mix for the video' : 'Use this mix';
   if(state.audioTask){
@@ -1600,6 +1652,11 @@ async function openMixer(sessionTracks = null) {
     $('#useMix').textContent='Make the master';
   }else $('#mix>.lead').textContent='Montara mixed your tracks automatically. Press play and move any fader: you hear the change at once. When it sounds right, use this mix for your video or download the mastered audio.';
   const sources = sessionTracks || audioTracks().map((f) => f.path);
+  mix.sources = [...sources];
+  mix.project = restoredProject ? {id:restoredProject.id,revision:restoredProject.revision} : null;
+  if(restoredProject)for(const [name,selection] of Object.entries(restoredProject.track_types || {})){
+    if(selection && typeof selection.type==='string')TrackTypes.set(name,selection);
+  }
   const dance = mixLoadingScreen(sources, "Mixing your tracks automatically…");
   let job;
   try { job = await api("/montara/mix", { tracks: sources, track_types: TrackTypes.forFiles(sources) }); } catch (error) { dance(); throw error; }
@@ -1636,7 +1693,7 @@ async function openMixer(sessionTracks = null) {
   }
   mix.groupLinks={stereo:true,drums:false,voices:false};
   dance();
-  renderStrips();
+  renderStrips();queueRecoverySave();
   $("#mixStatusText").textContent = "Loading the tracks for the preview…";
   const dance2 = startFaderDance();
   try { await loadBuffers(); } finally { dance2(); }
@@ -2931,6 +2988,7 @@ const fmtTime = (x) => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padSt
 const newCaption = (text, start, end) => ({ text, start, end, x: 50, y: 80, size: null, color: null, font: "", effect: "fade" });
 
 function openCaptions() {
+  recovery.captionProject=state.projectId;
   show("captions");
   $("#capFrame").classList.remove("wide");
   capVideo().src = `/api/v1/wizard/compose-base?t=${Date.now()}`;
@@ -2946,7 +3004,7 @@ function splitCaptionPhrases(text) {
   return (String(text).match(/[^.!?¿¡,;\n]+[.!?,;]*/g) || []).map(line => line.trim()).filter(Boolean);
 }
 function textLines() { return splitCaptionPhrases($("#capText").value); }
-function syncText() { $("#capText").value = cap.list.map((c) => c.text).join("\n"); }
+function syncText() { $("#capText").value = cap.list.map((c) => c.text).join("\n"); queueRecoverySave(); }
 
 function spreadCaptions(texts) {
   const duration = capDuration();
@@ -3687,9 +3745,9 @@ function projectDownloadName(audio=false) {
   const name=($('#videoName').value.trim()||todayName()).replace(/\.(mp4|mov|mkv|webm|mp3|wav)$/i,'').replace(/[\/\\\x00-\x1f\x7f]/g,'-').trim();
   return (name||'Montara')+(audio?'.mp3':'.mp4');
 }
-function showResult(s) {
+function showResult(s, {restored=false}={}) {
   const result = s.result || {};
-  if(state.platform==='youtube' && !result.audio && !result.native && !result.originalQuality && videos().some(f=>f.small && !state.syncExcluded.has(f.path)))return finishOriginalVideo({...s,serverRendered:true});
+  if(!restored && state.platform==='youtube' && !result.audio && !result.native && !result.originalQuality && videos().some(f=>f.small && !state.syncExcluded.has(f.path)))return finishOriginalVideo({...s,serverRendered:true});
   if(result.native){state.savedLocally=true;$('#resultVideo').crossOrigin='anonymous';}
   else $('#resultVideo').removeAttribute('crossorigin');
   footageMemory.clear(state.platform);  // the video is made; next visit starts clean
@@ -3748,25 +3806,41 @@ try {savedEdit=JSON.parse(sessionStorage.getItem('montara-open-edit'));} catch {
 const resumeTarget=new URLSearchParams(location.search).get('resume');
 let lastMaster=null;
 try {lastMaster=JSON.parse(sessionStorage.getItem('montara-last-master'));}catch{}
-if(lastMaster?.id && !savedEdit?.project && !resumeTarget){
+if(lastMaster?.id && !savedEdit?.project && !savedEdit?.audioProject && !resumeTarget){
   state.platform='youtube';state.audioTask='master';$('#stageAudioOnly').checked=true;$('#videoName').value=lastMaster.name || todayName();
   $('#modeLabel').textContent=AUDIO_TASKS.master[0];renderFiles();offerRestore().catch(console.warn);
   const generation=beginWork();show('making');
   watchMasterOnly(generation,lastMaster.id).catch(fail);return;
 }
+if(savedEdit?.audioProject) {
+  clearTimeout(introTimer);
+  sessionStorage.removeItem('montara-open-edit');
+  const project=savedEdit.audioProject;
+  try {
+    state.platform='youtube';state.audioTask='song';state.projectId=null;
+    state.files=project.sources.map(path=>({id:crypto.randomUUID(),kind:'master',name:path.split('/').pop(),path}));
+    $('#stageAudioOnly').checked=true;
+    $('#videoName').value=project.name;
+    $('#modeLabel').textContent=AUDIO_TASKS.song[0];
+    renderFiles();show('footage');
+    await openMixer(null,project);
+  } catch(error) {toast(error.message || 'Could not reopen audio project',true);show('footage');}
+  return;
+}
 const resumeFrames=resumeTarget==='frames';
 const resumeFootage=resumeTarget==='footage';
-if(resumeFrames || resumeFootage){
+if(resumeFrames || resumeFootage || resumeTarget==='saved'){
   clearTimeout(introTimer);show('making');setProgress(0,'Opening your edit…','');
   try {
     const current=await status();
     if(current.project_path){
       const project=await api('/project');
-      savedEdit={...(savedEdit?.project===current.project_path?savedEdit:{}),project:current.project_path,platform:project.settings?.wizard?.platform || 'youtube',step:resumeFootage?'footage':'frames'};
+      savedEdit={...(savedEdit?.project===current.project_path?savedEdit:{}),project:current.project_path,platform:project.settings?.wizard?.platform || 'youtube',step:resumeFootage?'footage':resumeFrames?'frames':savedEdit?.step};
     }
   } catch(error){toast(error.message,true);}
 }
 if(savedEdit?.project){
+  recovery.restoring=true;
   clearTimeout(introTimer);
   show('making');setProgress(0,'Opening your edit…','');
   (async()=>{
@@ -3790,6 +3864,19 @@ if(savedEdit?.project){
       await watchNativeVideo(job);return;
     }
     const project=await api('/project');
+    const recovered=await api('/wizard/editor-state');
+    if(recovered.project_id!==state.projectId)throw Error('Saved editor belongs to another project');
+    recovery.project=state.projectId;recovery.revision=recovered.revision;recovery.last=null;recovery.audio=recovered.state?.audio || null;
+    if(recovered.state?.step && !resumeFootage && !resumeFrames)savedEdit.step=recovered.state.step;
+    savedEdit.audioTask=recovered.state?.audioTask || savedEdit.audioTask;
+    let draft=recovered.state?.captions;
+    if(!draft && state.platform==='reel'){
+      const applied=await api('/wizard/compose');const track=applied.cue_track;
+      if(track?.cues?.length)draft={style:track.style,timed:true,title:track.header?.title || '',list:track.cues.map(c=>{
+        const v=c.style_override || {};return {text:c.lines.join(' '),start:c.start,end:c.end,words:c.words || [],x:v.horizontal ?? 50,y:v.vertical ?? 80,size:v.size || null,color:v.color || null,font:v.font || '',effect:v.fun_effect!=='none' && v.fun_effect ? ({fly_left:'fly'}[v.fun_effect] || v.fun_effect) : v.animation_in==='fade'?'fade':'none'};
+      })};
+    }
+    if(draft){cap.list=draft.list;cap.style=draft.style;cap.timed=draft.timed;$('#capTitle').value=draft.title;recovery.captionProject=state.projectId;syncText();}
     state.platform=savedEdit.platform;
     $('#videoName').value=project.name || todayName();
     const storedFiles=new Map((await footageMemory.list(state.platform)).filter(f=>f.path).map(f=>[f.path,f]));
@@ -3824,9 +3911,19 @@ if(savedEdit?.project){
       $('#modeLabel').textContent=MODES[state.platform];
       $('#durationRow').hidden=state.platform!=='reel';$('#formatRow').hidden=state.platform!=='reel';
       $('#sampleNote').hidden=true;$('#restoreNote').hidden=true;
-      show('footage');renderFiles();watchCompanion();return;
+      recovery.restoring=false;show('footage');renderFiles();watchCompanion();return;
     }
-    // A recovered edit needs a real Footage entry for browser Back.
+    // Restore a valid saved phase without starting Make or repeating a render.
+    renderFiles();
+    const phase=recoveryPhase(savedEdit.step,current.status,Boolean(current.result?.path || current.result?.url));
+    recovery.restoring=false;
+    if(phase==='captions'){openCaptions();return;}
+    if(phase==='frames'){await openFrames();return;}
+    if(phase==='showReview'){await openShowReview();return;}
+    if(phase==='result'){showResult(current,{restored:true});return;}
+    if(phase==='mix'){await openMixer(null,recovered.state?.audio || null);return;}
+    if(phase==='cameras'){renderCameras();show('cameras');return;}
+    if(phase==='making'){startPolling();return;}
     show('footage');renderFiles();
     if(resumeFrames && ['waiting_review','done','completed'].includes(current.status)){await openFrames();return;}
     if(['done','completed'].includes(current.status)){showResult(current);return;}
@@ -3834,7 +3931,7 @@ if(savedEdit?.project){
     if(current.status==='waiting_show_review'){await openShowReview();return;}
     if(['running','cancelling'].includes(current.status)){startPolling();return;}
     show('footage');renderFiles();
-  })().catch(error=>{toast(error.message,true);show('mode');});
+  })().catch(error=>{recovery.restoring=false;toast(error.message,true);show('mode');});
 }else show('home');
 if (new URLSearchParams(location.search).get("mode") === "show") { state.platform = "show"; openShowSetup().catch(fail); }
 

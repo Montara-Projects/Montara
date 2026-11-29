@@ -98,6 +98,8 @@ def native_stage_route(method: str, path: str, query: str = "") -> NativeStageTa
         return NativeStageTarget(path,"caption-read") if method=="POST" and not query else None
     if path=="/api/v1/captions/auto-read/status":
         return NativeStageTarget(path,"caption-read-status") if method=="GET" and not query else None
+    if path=="/api/v1/wizard/editor-state":
+        return NativeStageTarget(path,"editor-state") if method in ("GET","POST") and not query else None
     if path=="/api/v1/wizard/compose":
         return NativeStageTarget(path,"captions-compose") if method in ("GET","POST") and not query else None
     # Owner worker selects its current project; these JSON reads accept no

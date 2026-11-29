@@ -37,6 +37,7 @@
     '/api/v1/show/story/program-preview'
   ]);
   const productAllowed=(p,m,q)=>{
+    if(p==='/api/v1/wizard/editor-state')return !q.size && ['GET','POST'].includes(m);
     if ([...q.keys()].some(k=>q.getAll(k).length!==1))return false;
     if (q.size) {
       if (m==='GET' && p==='/api/v1/show/source')return q.size===1 && q.has('path') && q.get('path').startsWith('/') && q.get('path').length<=1800;
@@ -399,6 +400,7 @@
           open.disabled = true;
           hint.textContent = `Opening ${name}…`;
           try {
+            await window.montaraFlushRecovery?.();
             if (project.kind === 'audio') {
               const response=await window.fetch(`/montara/mix/projects/${project.id}`,{cache:'no-store'});
               const restored=await response.json().catch(() => ({}));
@@ -429,13 +431,16 @@
             add(inputs.master,'master');
             add(inputs.songs,'songs');
             if (Array.isArray(inputs.audio)) for (const record of inputs.audio) add(record,'master');
+            const recoveryResponse=await window.fetch('/api/v1/wizard/editor-state',{cache:'no-store'});
+            if(!recoveryResponse.ok)throw new Error('Could not load saved editor state');
+            const recovery=await recoveryResponse.json();
             const target = {
               project:project.path,platform:loaded.settings?.wizard?.platform || 'youtube',
-              step:'footage',name:loaded.name || name,files
+              step:recovery.state?.step || 'footage',name:loaded.name || name,files
             };
             sessionStorage.setItem('montara-open-edit',JSON.stringify(target));
             dialog.close();
-            location.assign('/urano/v1/native/?resume=footage');
+            location.assign('/urano/v1/native/?resume=saved');
           } catch (error) {
             hint.textContent = error.message || `Could not open ${name}`;
             open.disabled = false;
