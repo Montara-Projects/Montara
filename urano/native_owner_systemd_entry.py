@@ -26,7 +26,7 @@ _WORKSPACE = re.compile(
     r"[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\Z")
 # Operator-pinned read-only Engine. Must match the reviewed Engine gitlink
 # of this release; mismatch silently mislabels native workers.
-_H4_ENGINE_REVISION = "2afcb03983fb1717eca135bf541e2385ab8d7cc6"
+_H4_ENGINE_REVISION = "f4054e91ea3680b49d976d2f91d64ba4db00a005"
 _REQUIRED_SITE = (
     "numpy", "scipy", "numba", "librosa", "soundfile",
     "pyloudnorm", "matchering",
@@ -101,10 +101,11 @@ def prepare_native_owner_runtime(*, engine_root: Path, jm_root: Path,
                                  proxy_limit_mib: int) -> None:
     """Preserve current production JM pins, mixer path and proxy quota rules."""
     engine = Path(engine_root).resolve(strict=True)
+    if Path(jm_root).is_symlink():
+        raise NativeSystemdOwnerError("Untrusted JM/Engine bundle relationship")
     jm = Path(jm_root).resolve(strict=True)
     if (jm.is_symlink() or not (jm / "app.py").is_file()
-            or (jm / "engine").resolve(strict=True)
-                != (engine / "engine").resolve(strict=True)
+            or (not (jm / "engine").samefile(engine / "engine"))
             or not 256 <= proxy_limit_mib <= 4096):
         raise NativeSystemdOwnerError("Untrusted JM/Engine bundle relationship")
 

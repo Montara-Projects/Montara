@@ -153,3 +153,23 @@ class NativeSystemdOwnerArgsTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class NativeRuntimeBundleRelationshipTests(unittest.TestCase):
+    def test_old_engine_link_rejected_and_exact_link_accepted(self):
+        import sys
+        from urano.native_owner_systemd_entry import prepare_native_owner_runtime, _REQUIRED_SITE
+        with tempfile.TemporaryDirectory() as directory:
+            base=Path(directory).resolve();engine=base/'engine';jm=base/'jm';old=base/'old'
+            for path in (engine/'engine',engine/'site',jm,old):path.mkdir(parents=True,exist_ok=True)
+            for package in _REQUIRED_SITE:(engine/'site'/package).mkdir()
+            (jm/'app.py').write_text('# synthetic runtime relationship fixture')
+            (jm/'engine').symlink_to(old,target_is_directory=True)
+            with self.assertRaises(NativeSystemdOwnerError):
+                prepare_native_owner_runtime(engine_root=engine,jm_root=jm,proxy_limit_mib=256)
+            (jm/'engine').unlink();(jm/'engine').symlink_to(engine/'engine',target_is_directory=True)
+            previous=list(sys.path);environment=dict(os.environ)
+            try:
+                prepare_native_owner_runtime(engine_root=engine,jm_root=jm,proxy_limit_mib=256)
+                self.assertIn(str(engine/'engine'),sys.path)
+            finally:
+                sys.path[:]=previous;os.environ.clear();os.environ.update(environment)
