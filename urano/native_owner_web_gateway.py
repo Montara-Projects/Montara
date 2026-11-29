@@ -106,6 +106,52 @@ def native_owner_gateway_blueprint(
             return None
         return registry.get(session.owner_id)
 
+    @bp.get("/close")
+    def close_page():
+        # A normal authenticated browser can use the existing Owner channel;
+        # no operator filesystem permissions or credentials are changed.
+        if request.host_url.rstrip("/")!=https_origin or request.query_string:
+            return jsonify(error="Trusted HTTPS origin required"),403
+        token=request.cookies.get(SESSION_COOKIE);session=sessions.verify(token)
+        if session is None:return jsonify(error="Authentication required"),401
+        if owned_workspace(token)is None:return jsonify(error="Private workspace unavailable"),409
+        import secrets
+        nonce=secrets.token_urlsafe(20)
+        html="""<!doctype html><html lang="en"><meta charset="utf-8"><title>Close saved JM editor session</title><h1>Close saved editor session</h1><p>Your saved projects and files remain available. Save your current edits first.</p><button id="close">Close saved editor session</button><p id="status" role="status"></p><script nonce="NONCE">document.getElementById('close').onclick=async function(){this.disabled=true;const out=document.getElementById('status');try{const refreshed=await fetch('/urano/v1/session/refresh',{method:'POST',credentials:'same-origin'});const account=await refreshed.json();if(!refreshed.ok||!/^([a-f0-9]{64})$/.test(account.csrf||''))throw Error('Session expired');const headers={'X-Urano-CSRF':account.csrf};const ready=await fetch('/urano/v1/native/ensure',{method:'POST',credentials:'same-origin',headers});const state=await ready.json();if(!ready.ok)throw Error(state.error||'Editor unavailable');headers['X-Montara-Engine-Generation']=String(state.generation);const response=await fetch('/urano/v1/native/close',{method:'POST',credentials:'same-origin',headers});const result=await response.json();if(!response.ok)throw Error(result.error||'Could not close editor');out.textContent='Editor session closed safely. Saved projects preserved.';}catch(error){out.textContent=error.message;this.disabled=false;}};</script></html>""".replace('NONCE',nonce)
+        response=current_app.response_class(html,mimetype="text/html")
+        response.headers['Cache-Control']='private, no-store'
+        response.headers['Content-Security-Policy']="default-src 'none'; script-src 'nonce-"+nonce+"'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'"
+        response.headers['Referrer-Policy']='no-referrer'
+        return response
+
+    @bp.post("/close")
+    def close_workspace():
+        token,csrf,error=verified()
+        if error is not None:return error
+        if request.query_string or request.content_length not in (None,0) or request.headers.get('Transfer-Encoding'):
+            return jsonify(error="Close accepts no project selector or body"),400
+        workspace=owned_workspace(token)
+        if workspace is None:return jsonify(error="Private workspace unavailable"),409
+        generation=request.headers.get('X-Montara-Engine-Generation','')
+        if not _GEN.fullmatch(generation)or int(generation)>=2**31:return jsonify(error="Private Engine generation required"),409
+        try:
+            for path in ('/api/v1/wizard/status','/api/v1/captions/auto-read/status'):
+                with closing(connect_worker(token,csrf,workspace.workspace_id,int(generation)))as conn:
+                    conn.request('GET',path);reply=conn.getresponse();raw=reply.read(_MAX_REPLY+1)
+                    if reply.status!=200 or len(raw)>_MAX_REPLY:return jsonify(error="Could not verify idle editor"),409
+                    state=json.loads(raw)
+                if not isinstance(state,dict):return jsonify(error="Could not verify idle editor"),409
+                if path.endswith('/wizard/status'):
+                    if state.get('status')not in ('done','completed','waiting_review','waiting_choice','idle','failed') or state.get('background_ingest')or state.get('project_lock'):
+                        return jsonify(error="Editor has active work; close postponed"),409
+                elif state.get('status')=='running':return jsonify(error="Lyrics recognition is active; close postponed"),409
+            result=ensure_worker('close_owner',token,csrf,workspace.workspace_id)
+            if not isinstance(result,dict) or result.get('ok')is not True or result.get('state')!='stopped' or result.get('project_id')!=workspace.workspace_id:
+                return jsonify(error="Broker did not confirm closure"),503
+            return jsonify(ok=True,state='stopped')
+        except (OSError,ValueError,RuntimeError,TimeoutError):
+            return jsonify(error="Authenticated closure unavailable; editor was not forced to stop"),503
+
     @bp.post("/ensure")
     def ensure():
         token,csrf,error = verified()
