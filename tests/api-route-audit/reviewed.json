@@ -424,7 +424,7 @@
   },
   {
     "file": "web/flat-camera.js",
-    "line": 25,
+    "line": 28,
     "callee": "media:src",
     "method": "GET",
     "pattern": "<dynamic>",
@@ -907,7 +907,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 76,
+    "line": 77,
     "callee": "fetch",
     "method": "GET",
     "pattern": "<dynamic>",
@@ -916,7 +916,31 @@
   },
   {
     "file": "web/montara.js",
-    "line": 314,
+    "line": 157,
+    "callee": "api",
+    "method": "GET",
+    "pattern": "/api/v1/wizard/editor-state",
+    "transport": "server",
+    "sample": "/api/v1/wizard/editor-state",
+    "gateway": true,
+    "bridge": "worker",
+    "reason": "JM recovery: Owner/CSRF/generation and current project enforced. Editor-state uses bounded data-only drafts and optimistic revision, no render/media selection. GET compose reuses existing applied caption recovery contract."
+  },
+  {
+    "file": "web/montara.js",
+    "line": 161,
+    "callee": "api",
+    "method": "POST",
+    "pattern": "/api/v1/wizard/editor-state",
+    "transport": "server",
+    "sample": "/api/v1/wizard/editor-state",
+    "gateway": true,
+    "bridge": "worker",
+    "reason": "JM recovery: Owner/CSRF/generation and current project enforced. Editor-state uses bounded data-only drafts and optimistic revision, no render/media selection. GET compose reuses existing applied caption recovery contract."
+  },
+  {
+    "file": "web/montara.js",
+    "line": 365,
     "callee": "fetch",
     "method": "GET",
     "pattern": "/montara/samples?platform={}&variant={}",
@@ -928,7 +952,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 333,
+    "line": 384,
     "callee": "media:src",
     "method": "GET",
     "pattern": "/montara/show/sample?variant={}",
@@ -940,7 +964,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 402,
+    "line": 453,
     "callee": "fetch",
     "method": "POST",
     "pattern": "/montara/activity",
@@ -952,7 +976,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 429,
+    "line": 480,
     "callee": "media:src",
     "method": "GET",
     "pattern": "<dynamic>",
@@ -961,7 +985,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 482,
+    "line": 533,
     "callee": "media:href",
     "method": "GET",
     "pattern": "<dynamic>",
@@ -970,7 +994,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 495,
+    "line": 546,
     "callee": "media:src",
     "method": "GET",
     "pattern": "<dynamic>",
@@ -979,7 +1003,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 509,
+    "line": 560,
     "callee": "media:src",
     "method": "GET",
     "pattern": "<dynamic>",
@@ -988,7 +1012,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 551,
+    "line": 602,
     "callee": "fetch",
     "method": "GET",
     "pattern": "/montara/companion/version",
@@ -1000,7 +1024,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 829,
+    "line": 880,
     "callee": "open",
     "method": "POST",
     "pattern": "/api/v1/wizard/upload",
@@ -1012,7 +1036,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 878,
+    "line": 929,
     "callee": "fetch",
     "method": "DELETE",
     "pattern": "/montara/uploads/{}",
@@ -1024,7 +1048,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 911,
+    "line": 962,
     "callee": "media:Audio",
     "method": "GET",
     "pattern": "<dynamic>",
@@ -1033,7 +1057,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 913,
+    "line": 964,
     "callee": "media:src",
     "method": "GET",
     "pattern": "<dynamic>",
@@ -1042,7 +1066,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 1077,
+    "line": 1128,
     "callee": "fetch",
     "method": "DELETE",
     "pattern": "/montara/uploads/{}",
@@ -1054,7 +1078,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 1128,
+    "line": 1179,
     "callee": "api",
     "method": "GET",
     "pattern": "/montara/branding",
@@ -1066,7 +1090,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 1139,
+    "line": 1190,
     "callee": "fetch",
     "method": "GET",
     "pattern": "/montara/logo?t={}",
@@ -1078,7 +1102,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 1149,
+    "line": 1200,
     "callee": "media:src",
     "method": "GET",
     "pattern": "<dynamic>",
@@ -1087,7 +1111,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 1152,
+    "line": 1203,
     "callee": "media:src",
     "method": "GET",
     "pattern": "<dynamic>",
@@ -1096,7 +1120,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 1180,
+    "line": 1231,
     "callee": "fetch",
     "method": "POST",
     "pattern": "/montara/logo",
@@ -1108,7 +1132,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 1242,
+    "line": 1293,
     "callee": "api",
     "method": "POST",
     "pattern": "/montara/branding",
@@ -1120,7 +1144,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 1255,
+    "line": 1306,
     "callee": "api",
     "method": "POST",
     "pattern": "/api/v1/wizard/projects/new",
@@ -1132,7 +1156,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 1256,
+    "line": 1307,
     "callee": "api",
     "method": "POST",
     "pattern": "/api/v1/wizard/draft",
@@ -1144,7 +1168,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 1310,
+    "line": 1361,
     "callee": "fetch",
     "method": "GET",
     "pattern": "/api/v1/wizard/spherical-source-frame?source={}",
@@ -1156,7 +1180,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 1314,
+    "line": 1365,
     "callee": "media:src",
     "method": "GET",
     "pattern": "<dynamic>",
@@ -1165,7 +1189,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 1384,
+    "line": 1435,
     "callee": "media:src",
     "method": "GET",
     "pattern": "<dynamic>",
@@ -1174,7 +1198,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 1391,
+    "line": 1442,
     "callee": "media:src",
     "method": "GET",
     "pattern": "<dynamic>",
@@ -1183,7 +1207,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 1392,
+    "line": 1443,
     "callee": "media:src",
     "method": "GET",
     "pattern": "/api/v1/wizard/spherical-preview?{}",
@@ -1195,7 +1219,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 1525,
+    "line": 1576,
     "callee": "api",
     "method": "POST",
     "pattern": "/montara/mix/projects",
@@ -1207,7 +1231,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 1571,
+    "line": 1622,
     "callee": "api",
     "method": "POST",
     "pattern": "/montara/master",
@@ -1219,7 +1243,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 1583,
+    "line": 1634,
     "callee": "api",
     "method": "GET",
     "pattern": "/montara/master/{}",
@@ -1231,7 +1255,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 1605,
+    "line": 1662,
     "callee": "api",
     "method": "POST",
     "pattern": "/montara/mix",
@@ -1243,7 +1267,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 1654,
+    "line": 1711,
     "callee": "api",
     "method": "GET",
     "pattern": "/montara/mix/{}",
@@ -1255,7 +1279,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 1968,
+    "line": 2025,
     "callee": "fetch",
     "method": "GET",
     "pattern": "/montara/mix/{}/fx/{}/{}",
@@ -1267,7 +1291,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 2006,
+    "line": 2063,
     "callee": "fetch",
     "method": "GET",
     "pattern": "<dynamic>",
@@ -1276,7 +1300,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 2108,
+    "line": 2165,
     "callee": "fetch",
     "method": "POST",
     "pattern": "/montara/mix/{}/reference",
@@ -1288,7 +1312,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 2119,
+    "line": 2176,
     "callee": "api",
     "method": "POST",
     "pattern": "/montara/mix/{}/reference/link",
@@ -1300,7 +1324,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 2122,
+    "line": 2179,
     "callee": "api",
     "method": "GET",
     "pattern": "/montara/mix/{}/reference/link",
@@ -1312,7 +1336,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 2145,
+    "line": 2202,
     "callee": "api",
     "method": "POST",
     "pattern": "/montara/mix/{}/render",
@@ -1324,7 +1348,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 2155,
+    "line": 2212,
     "callee": "api",
     "method": "POST",
     "pattern": "/api/v1/wizard/draft",
@@ -1336,7 +1360,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 2169,
+    "line": 2226,
     "callee": "api",
     "method": "GET",
     "pattern": "/api/v1/project",
@@ -1348,7 +1372,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 2173,
+    "line": 2230,
     "callee": "api",
     "method": "POST",
     "pattern": "/api/v1/settings/video-light",
@@ -1360,7 +1384,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 2174,
+    "line": 2231,
     "callee": "api",
     "method": "POST",
     "pattern": "/api/v1/settings/camera-types",
@@ -1372,7 +1396,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 2177,
+    "line": 2234,
     "callee": "api",
     "method": "POST",
     "pattern": "/api/v1/settings/camera-subjects",
@@ -1384,7 +1408,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 2179,
+    "line": 2236,
     "callee": "api",
     "method": "POST",
     "pattern": "/api/v1/settings/camera-roles",
@@ -1396,7 +1420,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 2191,
+    "line": 2248,
     "callee": "api",
     "method": "POST",
     "pattern": "/api/v1/settings/spherical-landmarks",
@@ -1408,7 +1432,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 2370,
+    "line": 2427,
     "callee": "api",
     "method": "POST",
     "pattern": "<dynamic>",
@@ -1417,7 +1441,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 2377,
+    "line": 2434,
     "callee": "api",
     "method": "POST",
     "pattern": "/api/v1/settings/fillers",
@@ -1429,7 +1453,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 2384,
+    "line": 2441,
     "callee": "workRequest",
     "method": "POST",
     "pattern": "/api/v1/wizard/prepare",
@@ -1441,7 +1465,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 2386,
+    "line": 2443,
     "callee": "api",
     "method": "GET",
     "pattern": "/api/v1/artifacts/sync",
@@ -1453,7 +1477,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 2398,
+    "line": 2455,
     "callee": "workRequest",
     "method": "POST",
     "pattern": "/api/v1/wizard/draft",
@@ -1465,7 +1489,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 2403,
+    "line": 2460,
     "callee": "workRequest",
     "method": "POST",
     "pattern": "/api/v1/wizard/prepare",
@@ -1477,7 +1501,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 2405,
+    "line": 2462,
     "callee": "api",
     "method": "GET",
     "pattern": "/api/v1/artifacts/sync",
@@ -1489,7 +1513,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 2440,
+    "line": 2497,
     "callee": "workRequest",
     "method": "POST",
     "pattern": "/api/v1/settings/stage-performers",
@@ -1501,7 +1525,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 2442,
+    "line": 2499,
     "callee": "workRequest",
     "method": "POST",
     "pattern": "/api/v1/wizard/start",
@@ -1513,7 +1537,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 2456,
+    "line": 2513,
     "callee": "api",
     "method": "GET",
     "pattern": "/api/v1/wizard/status{}",
@@ -1525,7 +1549,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 2574,
+    "line": 2631,
     "callee": "fetch",
     "method": "DELETE",
     "pattern": "/montara/master/{}",
@@ -1537,7 +1561,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 2576,
+    "line": 2633,
     "callee": "api",
     "method": "GET",
     "pattern": "/montara/master/{}",
@@ -1549,7 +1573,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 2587,
+    "line": 2644,
     "callee": "api",
     "method": "POST",
     "pattern": "/api/v1/wizard/cancel",
@@ -1561,7 +1585,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 2663,
+    "line": 2720,
     "callee": "fetch",
     "method": "GET",
     "pattern": "<dynamic>",
@@ -1570,7 +1594,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 2691,
+    "line": 2748,
     "callee": "media:src",
     "method": "GET",
     "pattern": "<dynamic>",
@@ -1579,7 +1603,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 2745,
+    "line": 2802,
     "callee": "media:src",
     "method": "GET",
     "pattern": "<dynamic>",
@@ -1588,7 +1612,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 2758,
+    "line": 2815,
     "callee": "api",
     "method": "GET",
     "pattern": "/api/v1/wizard/review?render={}{}",
@@ -1600,7 +1624,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 2840,
+    "line": 2897,
     "callee": "media:src",
     "method": "GET",
     "pattern": "<dynamic>",
@@ -1609,7 +1633,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 2876,
+    "line": 2933,
     "callee": "api",
     "method": "POST",
     "pattern": "/api/v1/wizard/review/replace",
@@ -1621,7 +1645,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 2902,
+    "line": 2959,
     "callee": "workRequest",
     "method": "POST",
     "pattern": "/api/v1/wizard/review/render",
@@ -1633,7 +1657,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 2936,
+    "line": 2994,
     "callee": "media:src",
     "method": "GET",
     "pattern": "/api/v1/wizard/compose-base?t={}",
@@ -1645,7 +1669,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 3172,
+    "line": 3230,
     "callee": "api",
     "method": "GET",
     "pattern": "/api/v1/captions/auto-read/status",
@@ -1657,7 +1681,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 3177,
+    "line": 3235,
     "callee": "api",
     "method": "POST",
     "pattern": "/api/v1/captions/auto-read",
@@ -1669,7 +1693,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 3180,
+    "line": 3238,
     "callee": "api",
     "method": "GET",
     "pattern": "/api/v1/captions/auto-read/status",
@@ -1681,7 +1705,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 3239,
+    "line": 3297,
     "callee": "workRequest",
     "method": "POST",
     "pattern": "/api/v1/wizard/compose",
@@ -1693,7 +1717,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 3257,
+    "line": 3315,
     "callee": "api",
     "method": "GET",
     "pattern": "/api/v1/wizard/status",
@@ -1705,7 +1729,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 3259,
+    "line": 3317,
     "callee": "api",
     "method": "GET",
     "pattern": "/api/v1/project",
@@ -1717,7 +1741,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 3263,
+    "line": 3321,
     "callee": "api",
     "method": "GET",
     "pattern": "/api/v1/show/scenes",
@@ -1729,7 +1753,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 3271,
+    "line": 3329,
     "callee": "media:src",
     "method": "GET",
     "pattern": "/api/v1/show/source?path={}",
@@ -1741,7 +1765,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 3278,
+    "line": 3336,
     "callee": "media:src",
     "method": "GET",
     "pattern": "/montara/show/sample",
@@ -1753,7 +1777,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 3313,
+    "line": 3371,
     "callee": "media:src",
     "method": "GET",
     "pattern": "<dynamic>",
@@ -1762,7 +1786,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 3350,
+    "line": 3408,
     "callee": "workRequest",
     "method": "POST",
     "pattern": "/api/v1/wizard/start",
@@ -1774,7 +1798,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 3355,
+    "line": 3413,
     "callee": "fetch",
     "method": "PATCH",
     "pattern": "/api/v1{}",
@@ -1786,7 +1810,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 3374,
+    "line": 3432,
     "callee": "api",
     "method": "POST",
     "pattern": "/montara/show/direction",
@@ -1798,7 +1822,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 3375,
+    "line": 3433,
     "callee": "api",
     "method": "GET",
     "pattern": "/api/v1/show/scenes",
@@ -1810,7 +1834,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 3376,
+    "line": 3434,
     "callee": "api",
     "method": "GET",
     "pattern": "/montara/show/editor",
@@ -1822,7 +1846,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 3392,
+    "line": 3450,
     "callee": "api",
     "method": "POST",
     "pattern": "/api/v1/show/scenes/{}/decision",
@@ -1834,7 +1858,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 3431,
+    "line": 3489,
     "callee": "api",
     "method": "GET",
     "pattern": "/api/v1/show/scenes",
@@ -1846,7 +1870,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 3455,
+    "line": 3513,
     "callee": "showPatch",
     "method": "PATCH",
     "pattern": "/api/v1/show/review/{}",
@@ -1858,7 +1882,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 3497,
+    "line": 3555,
     "callee": "api",
     "method": "POST",
     "pattern": "/api/v1/show/review/add",
@@ -1870,7 +1894,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 3498,
+    "line": 3556,
     "callee": "showPatch",
     "method": "PATCH",
     "pattern": "/api/v1/show/review/{}",
@@ -1882,7 +1906,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 3518,
+    "line": 3576,
     "callee": "workRequest",
     "method": "POST",
     "pattern": "/api/v1/show/review/render",
@@ -1894,7 +1918,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 3528,
+    "line": 3586,
     "callee": "api",
     "method": "GET",
     "pattern": "/api/v1/edit/native-recipe?project_id={}",
@@ -1906,7 +1930,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 3535,
+    "line": 3593,
     "callee": "workRequest",
     "method": "POST",
     "pattern": "/api/v1/wizard/review/render",
@@ -1918,7 +1942,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 3594,
+    "line": 3652,
     "callee": "fetch",
     "method": "HEAD",
     "pattern": "/api/v1/edit/native-source/{}?{}",
@@ -1930,7 +1954,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 3626,
+    "line": 3684,
     "callee": "fetch",
     "method": "GET",
     "pattern": "/api/v1/edit/native-source/{}?{}",
@@ -1942,7 +1966,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 3638,
+    "line": 3696,
     "callee": "fetch",
     "method": "GET",
     "pattern": "/api/v1/edit/native-master?{}",
@@ -1954,7 +1978,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 3648,
+    "line": 3706,
     "callee": "fetch",
     "method": "GET",
     "pattern": "/montara/logo",
@@ -1966,7 +1990,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 3680,
+    "line": 3738,
     "callee": "media:href",
     "method": "GET",
     "pattern": "<dynamic>",
@@ -1975,7 +1999,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 3700,
+    "line": 3758,
     "callee": "fetch",
     "method": "GET",
     "pattern": "<dynamic>",
@@ -1984,7 +2008,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 3707,
+    "line": 3765,
     "callee": "media:src",
     "method": "GET",
     "pattern": "<dynamic>",
@@ -1993,7 +2017,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 3711,
+    "line": 3769,
     "callee": "media:src",
     "method": "GET",
     "pattern": "<dynamic>",
@@ -2002,7 +2026,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 3745,
+    "line": 3803,
     "callee": "api",
     "method": "GET",
     "pattern": "/montara/version",
@@ -2014,7 +2038,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 3764,
+    "line": 3837,
     "callee": "api",
     "method": "GET",
     "pattern": "/api/v1/project",
@@ -2026,7 +2050,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 3792,
+    "line": 3866,
     "callee": "api",
     "method": "GET",
     "pattern": "/api/v1/project",
@@ -2038,7 +2062,31 @@
   },
   {
     "file": "web/montara.js",
-    "line": 3845,
+    "line": 3867,
+    "callee": "api",
+    "method": "GET",
+    "pattern": "/api/v1/wizard/editor-state",
+    "transport": "server",
+    "sample": "/api/v1/wizard/editor-state",
+    "gateway": true,
+    "bridge": "worker",
+    "reason": "JM recovery: Owner/CSRF/generation and current project enforced. Editor-state uses bounded data-only drafts and optimistic revision, no render/media selection. GET compose reuses existing applied caption recovery contract."
+  },
+  {
+    "file": "web/montara.js",
+    "line": 3874,
+    "callee": "api",
+    "method": "GET",
+    "pattern": "/api/v1/wizard/compose",
+    "transport": "server",
+    "sample": "/api/v1/wizard/compose",
+    "gateway": true,
+    "bridge": "worker",
+    "reason": "JM recovery: Owner/CSRF/generation and current project enforced. Editor-state uses bounded data-only drafts and optimistic revision, no render/media selection. GET compose reuses existing applied caption recovery contract."
+  },
+  {
+    "file": "web/montara.js",
+    "line": 3942,
     "callee": "api",
     "method": "GET",
     "pattern": "/montara/show/examples",
@@ -2050,7 +2098,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 3854,
+    "line": 3951,
     "callee": "media:href",
     "method": "GET",
     "pattern": "<dynamic>",
@@ -2059,7 +2107,7 @@
   },
   {
     "file": "web/montara.js",
-    "line": 3854,
+    "line": 3951,
     "callee": "media:href",
     "method": "GET",
     "pattern": "<dynamic>",

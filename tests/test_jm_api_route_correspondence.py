@@ -56,7 +56,7 @@ class Correspondence(unittest.TestCase):
    '/montara/recovery/latest','/montara/uploads','/montara/branding','/montara/logo',
    '/api/v1/artifacts/sync','/api/v1/wizard/review','/api/v1/wizard/review/replace',
    '/api/v1/wizard/review/render','/api/v1/wizard/upload','/api/v1/wizard/compose',
-   '/api/v1/wizard/compose-base','/api/v1/wizard/result',
+   '/api/v1/wizard/compose-base','/api/v1/wizard/result','/api/v1/wizard/editor-state',
    '/api/v1/settings/video-light','/api/v1/captions/auto-read','/api/v1/captions/auto-read/status']
   samples=[{'method':m,'url':p}for p in paths for m in ('GET','POST','PATCH','DELETE','PUT','HEAD')]
   for row,result in zip(samples,bridge(samples)):
