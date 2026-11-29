@@ -1,24 +1,27 @@
 # STATUS — laboratorio Chema / JM
 
-## Auditoría transversal API — 29/11/2026
-- Rama `fix/jm-api-route-parity-20261129`; código portal+editor desplegado `c5e1e58ad8ecec0f6ac3c06502562591ec574049`.
-- Conserva Captions `9a717df` y Whisper `ae504a1`; small instalado. No nueva inferencia ni render en esta fase.
-- Inventario AST: 308 puntos (225 servidor, 22 Companion, 61 dinámicos); 151 combinaciones únicas método/patrón servidor.
-- Ejemplos: 68 admitidos, 78 bloqueados/pendientes, 2 metadatos, 3 expresiones auxiliares. No son 151 endpoints funcionales certificados.
-- Corregidos 7 GET JSON Show y timeline kind show/podcast/story, sin rutas arbitrarias ni inicio de renders Show.
-- Corregidos reproductor/descarga de Mixer: adjuntan sesión+CSRF+generación mediante bridge, sin exponer medios directamente.
-- Bridge ahora rechaza métodos estáticos incorrectos y query keys duplicadas igual que gateway. PATCH timeline sigue limitado a music.
-- Prueba nueva compara inventario vivo con ledger revisado, bridge real y clasificadores Python; nuevas rutas no revisadas fallan.
-- Workflow pequeño de correspondencia preparado para PR; no se afirma un resultado GitHub Actions no ejecutado.
-- Linux aislado: 50 PASS + 503 subtests PASS, 14.34 s; incluye dos Owners, sesión, CSRF, generación, métodos/query y Unix FD reales.
-- Handlers Show en fuente REAL del worker: 8/8 GET registrados, sin arrancar aplicaciones ni renders.
-- Node bridge PASS, incluidos blobs autenticados de Mixer con espacios/Unicode. No aceptación visual nueva en navegador.
-- Mac: 33 PASS + 473 subtests con TMPDIR=/private/tmp; bridge PASS. Primer intento con /var temporal tuvo 6 fallos de alias /private/var; no se debilitó la guardia.
-- Despliegue solo portal JM 8130; broker/worker intactos. Worker Montara `8ee1413`, Engine `2afcb03`, Mixer `f15ff91`.
-- Postflight HTTPS público health 200 y nuevas rutas privadas sin sesión 401; hashes servidos/código iguales a lo probado; servicios/PIDs protegidos y 44 JSON del proyecto idénticos.
-- Libre observado tras despliegue: 2.14 GiB; no ampliaciones ni recursos nuevos.
-- Rollback: restaurar copia privada de portal.conf + release.env anterior, daemon-reload y reiniciar solo portal JM tras comprobar inactividad.
-- Pendiente ALTA: Show scenes/medios/escrituras, Mastering con validación propia de fuentes, multipart reference del Mixer.
-- Pendiente MEDIA: Push packs, Music biblioteca/import/fuentes externas, productores de URLs dinámicas y pruebas UI por módulo.
-- No abrir estas familias por comodín. Ver contratos y motivos por patrón en `docs/lab/JM_API_ROUTES_20261129.md` y ledger de tests.
-- MAIN/FER/Core, infraestructura, Companions y medios de usuario no modificados. No se certifica auditoría funcional completa.
+## Contratos API privados — 29/11/2026
+- Rama `fix/jm-api-contracts-20261129`, continúa c5e1e58; conserva Captions 9a717df y Whisper ae504a1.
+- Desplegado portal/editor `e80bf09c8598f0d201704d5ecfbdc0b5445a1dbb`; contratos producto: `72bcd75`; corrección de subida Mastering pequeña: `e80bf09`.
+- Mastering: inicio/estado/cancelación/resultado. Antes de iniciar exige subida completada y ruta canónica del mismo Owner vía broker, no solo coincidencia de prefijo.
+- Mastering nuevo usa subida registrada también para MP3 pequeños; se conserva la ruta previa de audio Stage pequeño.
+- Music: catálogo/import multipart/enlace YouTube HTTPS/more/place/créditos JSON/archivo privado. Place comprueba proyecto abierto antes de modificarlo.
+- Mixer referencia multipart: un único campo file, 100 MiB máximo, sin campos de ruta; bytes y nombre Unicode preservados.
+- Push packs existentes: lectura/latest, revisión/edición, exportación por IDs y medios privados; alias POST específicos para PATCH.
+- Crear packs nuevos: 409 explícito. Backend puede descargar medium y reemplazar captions insuficientes; requiere worker instalado-model-only/guarda de calidad/capacidad antes de habilitarlo.
+- Show: storyboard/source registrado/captions/timeline y edición escalar/audio. Frontend adjunta project_id; portal contrasta contra worker antes de escribir.
+- Source/picture/plantillas y otros campos de archivo se rechazan. Compositor, overlays, biblioteca visual y previews/renders Show avanzados continúan pendientes.
+- Autenticación Owner/CSRF/generación/socket conservada; ningún nuevo acceso navegador→localhost ni cambio Companion.
+- Correspondencia: 151 patrones, 84 ejemplos admitidos, 62 bloqueados, 2 metadatos y 3 expresiones auxiliares; no equivale a módulos funcionales completos.
+- Linux: 56 PASS + 641 subtests PASS, 16.29 s; Node bridge PASS. Incluye dos Owners, fuente canónica/ajena, multipart, alias, scope y rechazos de campos.
+- Engine REAL: timeline Show conserva duración, rechaza proyecto ajeno y revisión obsoleta. Sin render ni Whisper.
+- Mac: 37 PASS + 611 subtests PASS; uploader JS 19 casos simulados PASS, incluidos Mastering pequeño y Stage sin cambios.
+- No se ejecutaron renders completos, proveedores externos ni aceptación visual/humana nueva. Handlers producto del harness son controlados; no presentarlos como DSP E2E.
+- VM encontrada TERMINATED durante la continuación: se arrancó la instancia existente, misma IP, sin nuevos recursos ni cambios de configuración.
+- Portal/broker saludables; despliegue solo portal/editor JM. Worker pin 8ee1413, Engine 2afcb03, Mixer f15ff91; ningún worker activo tras arrancar.
+- Postflight 72bcd75: HTTPS health 200; Music/Mastering/Push privados sin sesión 401; hashes efectivos iguales al código probado.
+- PIDs/estado de servicios protegidos permanecieron iguales durante la activación; no se abrieron proyectos ni reiniciaron brokers.
+- Almacenamiento: antes 2.14 GiB; tras arranque 2.59 GiB; final observado 2.41 GiB. Variación no atribuida a limpieza; cero archivos borrados.
+- Cachés identificadas: pip 4 KiB, uv 384 KiB; fixture auditoría 2.6 MiB. Rollbacks 183 MiB cada uno se conservan; ahorro certificado 0 MiB.
+- Rollback: restaurar drop-in portal y release.env de copia protegida, comprobar inactividad y reiniciar solo portal JM; bundles anteriores conservados.
+- Informe y pendientes: docs/lab/JM_API_ROUTES_20261129.md. MAIN/FER, arquitectura, datos y Companions intactos.

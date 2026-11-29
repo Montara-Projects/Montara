@@ -215,3 +215,55 @@ Catálogo existente G01/G04: Stage/Push/Captions y contratos timeline reales. G0
 - WorkingDirectory/manifiesto efectivos confirman c5e1e58; hashes de bridge y clasificador desplegados idénticos a los probados.
 - SHA-256 bridge: `af6942da2dc558d16f091eb2ae6fbd477e4da119aac48a9c64b7bb500175362a`.
 - SHA-256 clasificador Stage: `b921b265902d37b62f574e5852d0c2ecadc52f93cec60bebdce7639d6014c046`.
+
+
+## Continuación — contratos de producto (72bcd75)
+
+Se conserva íntegro c5e1e58. No se repitió la auditoría histórica ni se cambió Engine/Mixer.
+
+| Familia | Contrato recuperado / corregido | Límites que permanecen |
+|---|---|---|
+| Mastering | POST master, GET estado/result y DELETE cancelación. Antes del POST se verifican ID de subida completada y ruta canónica devuelta por el worker de ese Owner, con admisión broker en cada comprobación. Audio y descarga usan blobs autenticados. | Solo originales registrados en Uploads; no rutas arbitrarias, fixtures, ni resultados invocados como fuente libre. DSP completo no ejecutado. |
+| Music | Catálogo, importación multipart, estado/importación de enlaces YouTube HTTPS, ampliación del catálogo oficial, colocación por ID SHA-256, créditos JSON y archivo privado. | Colocación exige el proyecto actualmente abierto antes de modificar nada. No se abren conectores, cambio de carpeta de biblioteca ni URLs arbitrarias. Proveedores externos no probados contra Internet. |
+| Mixer | POST reference multipart, un único campo file, máximo 100 MiB, sin parámetros de ruta. Se reenvía el sobre original tras validarlo. | No se certifica Matchering/DSP con esta prueba de transporte. |
+| Push packs | Lectura/latest, edición de pack y reels con revisión, exportación por IDs, preview y descarga por ID, POST save específico para PATCH. | **Crear packs nuevos devuelve 409 deliberado:** su backend puede descargar medium automáticamente y sustituir captions con una lectura insuficiente. Lyrics/align no habilitados. Necesita recuperación de caché/modelos y guarda de calidad en un worker posterior; no se amplió Whisper en esta fase. |
+| Show | Storyboard, vídeo fuente registrado, captions enabled/style/cue, timeline Show/Podcast/Story, cambios escalares de propuesta y mezcla de audio. | Campos source/picture/plantillas y demás parámetros de archivos se rechazan. Overlays, biblioteca visual, compositor avanzado, previews y renders Show siguen pendientes de esquemas y medios por proyecto. |
+
+### Seguridad y correspondencia
+
+- Los guardados Show incluyen project_id desde el frontend. El portal contrasta el proyecto con el estado del mismo worker antes de reenviar; rechaza cambios de otro proyecto.
+- Los alias POST solo restauran PATCH para patrones exactos revisados. CSRF, Owner, generación y admisión de socket se conservan.
+- Medios de Music/Mastering/Push/Show atraviesan transporte privado, MIME y límites existentes. No llamadas nuevas a localhost ni cambios Companion.
+- 151 patrones de servidor: 84 ejemplos admitidos por clasificador, 62 bloqueados, 2 metadatos y 3 expresiones auxiliares. Estos contadores no son aceptación funcional: crear Push se reconoce pero queda 409.
+- 26 puntos de llamada iniciales y después cambios escalares Show pasaron a contrato revisado. Ledger conserva pendientes, no autoriza comodines ni asegura todos los productores dinámicos.
+- Referencias G01/G04/G07/G08 reutilizadas como contratos; handlers existentes de Mastering, music_shelf, push_pack y Engine actuales. Sin restaurar checkouts antiguos.
+
+### Pruebas efectivamente realizadas
+
+- Linux: **56 PASS + 641 subtests PASS**, 16.29 s; puente Node PASS.
+- Mac: **37 PASS + 611 subtests PASS**, 2.87 s; la prueba Unix de dos Owners se ejecuta en Linux, no se falsea en Mac.
+- Autenticación real del harness: SQLite, dos sesiones/Owners, CSRF, admisión broker y Unix FD. Handlers de producto controlados: prueba del transporte y autorización, no procesamiento audiovisual completo.
+- POSITIVOS: Mastering recibe exclusivamente la fuente canónica; multipart conserva bytes/nombre Unicode; PATCH por alias; guardado Show scoped; blobs privados de vídeo Show y audio Mastering.
+- NEGATIVOS: fuente ajena con el mismo upload ID, ruta arbitraria, CSRF incorrecto, proyecto ajeno, multipart con campos extra, métodos/query no revisados, campos Show de archivo y valores no finitos.
+- Engine real: cambio de límite Show conserva duración, rechaza proyecto ajeno antes de escribir y rechaza revisión obsoleta. Sin FFmpeg ni render.
+- CI de correspondencia ampliada a contratos de producto. No se declara un resultado GitHub Actions que no se haya ejecutado.
+
+### Almacenamiento
+
+- Antes: 2,141 GiB disponibles (2.299.633.664 bytes), volumen de 100 GiB nominal al 98%.
+- Inspección limitada a candidatos conocidos: pip cache 4 KiB; uv cache 384 KiB; fixture de auditoría 2,6 MiB; bundle actual 183 MiB.
+- Las cachés no ofrecen ahorro significativo. El fixture contiene resultados de esta auditoría, necesario mientras corre. Bundle actual y versiones anteriores se conservan para rollback.
+- **No se borraron proyectos, medios, modelos, referencias históricas, backups ni cachés. Espacio recuperado: 0 MiB.**
+- No se debe prometer espacio para renders grandes: queda pendiente una decisión de retención por propietario, fuera de esta intervención.
+
+
+### Despliegue y límites efectivos de la continuación
+
+- 72bcd75 se instaló solo en el portal/editor JM. VM encontrada TERMINATED al retomar; arrancada la instancia existente, misma IP, sin crear recursos. montara-idle se conserva.
+- Postflight: salud HTTPS pública 200; Music, Mastering y Push/latest privados sin sesión 401; portal/broker activos; hashes efectivos de los cuatro archivos desplegados idénticos al candidato probado.
+- Tras el arranque no había workers activos. La activación no reinició broker ni otros servicios y no abrió proyectos. **No hay una nueva comparación de 44 JSON en este despliegue:** ese resultado pertenece a la intervención anterior.
+- Espacio observado tras arranque y primer despliegue: 2.59 GiB (2.783.748.096 bytes). No se atribuye la variación a una limpieza: cero archivos retirados por esta tarea.
+- Seguimiento e80bf09: un MP3 Mastering pequeño usaba WizardUploads y no podía satisfacer la prueba de subida registrada. Se dirige ahora a la subida resumible existente, conservando el comportamiento Stage. 19 casos JS simulados PASS; bridge PASS. Sin cambiar contratos de servidor ni repetir renders.
+- Rollback protegido a c5e1e58/72bcd75 disponible. No eliminar bundles necesarios para ganar espacio.
+
+- Activación final **e80bf09c8598f0d201704d5ecfbdc0b5445a1dbb** confirmada por el manifiesto efectivo y salud. Espacio final observado **2.41 GiB**; copia de reversión a 72bcd75 conservada. Servicios protegidos sin cambios durante esta segunda activación.

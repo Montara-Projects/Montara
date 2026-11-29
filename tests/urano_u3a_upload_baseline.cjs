@@ -111,5 +111,5 @@ async function scenario(name, config) {
   await scenario("small_stage_audio_unchanged",{companion:false,name:"song.mp3",mb:1,expected:"original",route:"/api/v1/wizard/upload"});
   // Stage audio routing remains unchanged; removing that path needs its own review.
   await scenario("legacy_stage_audio_10MiB",{companion:false,name:"session.wav",mb:10,expected:"original",route:"/montara/uploads"});
-  console.log("URANO_U3C_MANUAL_FALLBACK_PASS: 17 mocked cases; silent original uploads blocked, explicit test consent retains upload.");
+  console.log("URANO_U3C_MANUAL_FALLBACK_PASS: 19 mocked cases; silent original uploads blocked, explicit test consent retains upload.");
 })().catch(error=>{console.error(error);process.exitCode=1;});

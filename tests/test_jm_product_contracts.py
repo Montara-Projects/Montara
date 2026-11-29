@@ -62,6 +62,7 @@ def test_real_owner_transport_products():
   for account,owner in ((h.a,'owner-a'),(h.b,'owner-b')):
    auth=h.user(account);assert h.ensure(auth).status_code==200
    headers={**auth,'X-Montara-Engine-Generation':'1'}
+   if owner=='owner-b':assert h.rpc('POST','montara/master',headers,json={'tracks':[valid]}).status_code==403
    for route in ('montara/music/import','montara/mix/'+('a'*12)+'/reference'):
     response=h.rpc('POST',route,headers,data={'file':(io.BytesIO(b'RIFFtest'),'Essai é.wav')})
     assert response.status_code==200,response.data
