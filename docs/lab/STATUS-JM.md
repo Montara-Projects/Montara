@@ -15,7 +15,7 @@
 - Node bridge PASS, incluidos blobs autenticados de Mixer con espacios/Unicode. No aceptación visual nueva en navegador.
 - Mac: 33 PASS + 473 subtests con TMPDIR=/private/tmp; bridge PASS. Primer intento con /var temporal tuvo 6 fallos de alias /private/var; no se debilitó la guardia.
 - Despliegue solo portal JM 8130; broker/worker intactos. Worker Montara `8ee1413`, Engine `2afcb03`, Mixer `f15ff91`.
-- Postflight health PASS y rutas privadas sin sesión 401; servicios/PIDs protegidos y 44 JSON del proyecto idénticos.
+- Postflight HTTPS público health 200 y nuevas rutas privadas sin sesión 401; hashes servidos/código iguales a lo probado; servicios/PIDs protegidos y 44 JSON del proyecto idénticos.
 - Libre observado tras despliegue: 2.14 GiB; no ampliaciones ni recursos nuevos.
 - Rollback: restaurar copia privada de portal.conf + release.env anterior, daemon-reload y reiniciar solo portal JM tras comprobar inactividad.
 - Pendiente ALTA: Show scenes/medios/escrituras, Mastering con validación propia de fuentes, multipart reference del Mixer.

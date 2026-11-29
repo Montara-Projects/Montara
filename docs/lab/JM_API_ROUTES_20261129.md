@@ -207,3 +207,11 @@ Catálogo existente G01/G04: Stage/Push/Captions y contratos timeline reales. G0
 - Rollback: copia protegida de las dos configuraciones anteriores (drop-in portal y release.env). Tras comprobar inactividad, restaurarlas, daemon-reload y reiniciar únicamente portal JM; bundle anterior ae504a1 conservado e inmutable.
 - No se han ejecutado renders, recorrido visual completo, Google Login humano nuevo ni GitHub Actions. La prueba de nuevas lecturas usa handlers fixture para aislamiento; su existencia en el worker se comprueba por separado. No confundir con Show E2E.
 - Siguiente punto exacto: cerrar el contrato de `/api/v1/show/scenes` (adopción/guardado), luego source/media y escrituras Show; proteger resolver Mastering en worker antes de autorizar su POST. Mantener pendientes bloqueados hasta pruebas propias.
+
+### Postflight HTTPS público
+
+- `/healthz` devuelve 200 en el dominio público JM.
+- GET privado `/montara/show/editor` y `/api/v1/show/podcast/plan` sin sesión: 401 por HTTPS, conservando autenticación.
+- WorkingDirectory/manifiesto efectivos confirman c5e1e58; hashes de bridge y clasificador desplegados idénticos a los probados.
+- SHA-256 bridge: `af6942da2dc558d16f091eb2ae6fbd477e4da119aac48a9c64b7bb500175362a`.
+- SHA-256 clasificador Stage: `b921b265902d37b62f574e5852d0c2ecadc52f93cec60bebdce7639d6014c046`.
