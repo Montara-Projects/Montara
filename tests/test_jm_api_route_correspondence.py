@@ -10,12 +10,13 @@ from urano.native_owner_stage_http import native_stage_route
 from urano.native_owner_new_latest_http import native_new_latest_target
 from urano.native_owner_full_session_http import full_session_target
 from urano.native_owner_mix_http import native_mix_target
+from urano.native_owner_product_http import product_target
 ROOT=Path(__file__).resolve().parents[1]
 READS=['/montara/show/editor','/api/v1/show/narrator','/api/v1/show/podcast/plan','/api/v1/show/story/plan','/api/v1/show/decisions','/api/v1/show/podcast/program-preview','/api/v1/show/story/program-preview']
 def target(method,url):
  p=urlsplit(url)
  if method=="GET" and p.path=="/montara/companion/version" and not p.query:return "owner-metadata"
- return native_new_latest_target(method,p.path,p.query) or native_stage_route(method,p.path,p.query) or full_session_target(method,p.path,p.query) or native_mix_target(method,p.path,p.query)
+ return native_new_latest_target(method,p.path,p.query) or native_stage_route(method,p.path,p.query) or full_session_target(method,p.path,p.query) or native_mix_target(method,p.path,p.query) or product_target(method,p.path,p.query)
 def bridge(samples):
  return json.loads(subprocess.check_output(['node',str(ROOT/'tests/api-route-audit/probe.cjs')],input=json.dumps(samples).encode()))
 def signature(row):return {k:row[k]for k in ('file','callee','method','pattern','transport')}

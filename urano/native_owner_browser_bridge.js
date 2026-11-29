@@ -36,6 +36,31 @@
     '/api/v1/show/decisions', '/api/v1/show/podcast/program-preview',
     '/api/v1/show/story/program-preview'
   ]);
+  const productAllowed=(p,m,q)=>{
+    if ([...q.keys()].some(k=>q.getAll(k).length!==1))return false;
+    if (q.size) {
+      if (m==='GET' && p==='/api/v1/show/source')return q.size===1 && q.has('path') && q.get('path').startsWith('/') && q.get('path').length<=1800;
+      return m==='GET' && p==='/montara/music/credits' && q.size===2 && q.get('format')==='json' && q.get('project_id')?.startsWith('/') && q.get('project_id').length<=1800;
+    }
+    if(p==='/montara/master')return m==='POST';
+    if(/^\/montara\/master\/[a-f0-9]{12}$/.test(p))return ['GET','DELETE'].includes(m);
+    if(/^\/montara\/master\/[a-f0-9]{12}\/result$/.test(p))return m==='GET';
+    if(/^\/montara\/mix\/[a-f0-9]{12}\/reference$/.test(p))return m==='POST';
+    if(['/montara/music','/montara/music/link','/montara/music/more'].includes(p))return m==='GET' || m==='POST' && p!=='/montara/music';
+    if(p==='/montara/music/import')return m==='POST';
+    if(/^\/montara\/music\/file\/[a-f0-9]{64}$/.test(p))return m==='GET';
+    if(/^\/montara\/music\/place\/[a-f0-9]{64}$/.test(p))return m==='POST';
+    if(p==='/montara/push/packs')return m==='POST';
+    if(p==='/montara/push/packs/latest')return m==='GET';
+    if(/^\/montara\/push\/packs\/[a-f0-9]{32}$/.test(p))return ['GET','PATCH'].includes(m);
+    if(/^\/montara\/push\/packs\/[a-f0-9]{32}\/reels\/[1-4]$/.test(p))return m==='PATCH';
+    if(/^\/montara\/push\/packs\/[a-f0-9]{32}\/export$/.test(p))return m==='POST';
+    if(/^\/montara\/push\/packs\/[a-f0-9]{32}\/(media|reels\/[1-4]\/file)$/.test(p))return m==='GET';
+    if(/^\/api\/v1\/show\/(review|audio\/tracks)\/[A-Za-z0-9_-]{1,80}$/.test(p))return m==='PATCH';
+    if(p==='/api/v1/show/scenes')return m==='GET';
+    if(['/api/v1/show/captions/enabled','/api/v1/show/captions/style'].includes(p))return m==='POST';
+    return !['/api/v1/show/captions/enabled','/api/v1/show/captions/style'].includes(p) && /^\/api\/v1\/show\/captions\/[A-Za-z0-9_-]{1,80}$/.test(p) && m==='PATCH';
+  };
   const nativePrefix = '/urano/v1/native/rpc/';
   let csrfPromise = null;
   let ensurePromise = null;
@@ -644,6 +669,8 @@
     // never be interpreted differently by the bridge and the private gate.
     if ([...address.searchParams.keys()].some(k=>address.searchParams.getAll(k).length!==1))
       return {kind:'blocked'};
+    if (!address.hash && productAllowed(p,method,address.searchParams))
+      return {kind:'worker',path:nativePrefix+p.slice(1)+address.search};
     if (showReads.has(p))
       return method==='GET' && !address.search && !address.hash ?
         {kind:'worker',path:nativePrefix+p.slice(1)} : {kind:'blocked'};
@@ -1000,10 +1027,11 @@
       selected.path===nativePrefix+'api/v1/edit/shot';
     const timelineSave=method==='PATCH' &&
       selected.path===nativePrefix+'api/v1/edit/timeline';
+    const productSave=method==='PATCH' && productAllowed('/'+selected.path.slice(nativePrefix.length),method,new URL(location.origin).searchParams);
     const response = await originalFetch(
-      shotSave ? nativePrefix+'api/v1/edit/shot/save' :
+      productSave ? selected.path+'/save' : shotSave ? nativePrefix+'api/v1/edit/shot/save' :
       timelineSave ? nativePrefix+'api/v1/edit/timeline/save' : selected.path, {
-      ...effectiveInit, method:(shotSave||timelineSave)?'POST':method, headers,
+      ...effectiveInit, method:(shotSave||timelineSave||productSave)?'POST':method, headers,
       credentials:'same-origin', cache:'no-store'
     });
     // Original Montara hardcodes a broken /montara/companion/download link.
@@ -1058,7 +1086,9 @@
           const original=String(value);
           const selected=route(original,'GET');
           if (!selected || selected.kind!=='worker' ||
-              !(selected.path.startsWith(nativePrefix+'api/v1/wizard/review/preview/') ||
+              !(selected.path.startsWith(nativePrefix+'api/v1/show/source?') ||
+                /^\/urano\/v1\/native\/rpc\/montara\/push\/packs\/[a-f0-9]{32}\/media$/.test(selected.path) ||
+                selected.path.startsWith(nativePrefix+'api/v1/wizard/review/preview/') ||
                 /^api\/v1\/wizard\/(?:compose-base|result)(?:\?|$)/.test(selected.path.slice(nativePrefix.length)))) {
             pending.delete(this);
             return descriptor.set.call(this,value);
@@ -1115,6 +1145,7 @@
 
   // These paths are already constrained by mixAllowed AND the server's
   // typed mix-media contract. Native audio/anchor elements cannot add CSRF.
+  const privateProductAudio = path => /^\/montara\/(?:master\/[a-f0-9]{12}\/result|music\/file\/[a-f0-9]{64})$/.test(path);
   const privateMixMedia = path => /^\/montara\/mix\/[a-f0-9]{12}\/(?:result|track\/[^/]+|fx\/(?:delay|reverb)\/[^/]+)$/.test(path);
 
   // The original Chema song picker sets HTMLAudioElement.src, which cannot
@@ -1133,6 +1164,7 @@
           const original=String(value);
           const selected=route(original,'GET');
           if (!selected || selected.kind!=='worker' ||
+              !privateProductAudio(new URL(original,location.href).pathname) &&
               !privateMixMedia(new URL(original,location.href).pathname) &&
               !selected.path.startsWith(nativePrefix+'montara/audio?') &&
               !/^\/urano\/v1\/native\/rpc\/montara\/session\/[a-f0-9]{12}\/listen(?:\?|$)/.test(selected.path)) {
@@ -1181,7 +1213,8 @@
       const renderResult = new URL(original,location.href);
       const isRender = renderResult.origin===location.origin && renderResult.pathname==='/api/v1/wizard/result';
       const isMix = renderResult.origin===location.origin && /^\/montara\/mix\/[a-f0-9]{12}\/result$/.test(renderResult.pathname);
-      if (!isRender && !isMix && !/^\/montara\/session\/[a-f0-9]{12}\/(?:results\.zip|result\/[1-9][0-9]{0,3}(?:\?download=1)?)$/.test(original))
+      const isProduct = renderResult.origin===location.origin && (privateProductAudio(renderResult.pathname) || /^\/montara\/push\/packs\/[a-f0-9]{32}\/reels\/[1-4]\/file$/.test(renderResult.pathname));
+      if (!isProduct && !isRender && !isMix && !/^\/montara\/session\/[a-f0-9]{12}\/(?:results\.zip|result\/[1-9][0-9]{0,3}(?:\?download=1)?)$/.test(original))
         return;
       const selected = route(original, 'GET');
       if (!selected || selected.kind !== 'worker') return;
@@ -1197,7 +1230,7 @@
         const url = URL.createObjectURL(blob);
         const link = document.createElement('a');
         link.href = url;
-        link.download = isMix ? (renderResult.searchParams.get('download_name') || anchor.download || 'Montara-mix.mp3') : isRender ? (renderResult.searchParams.get('download_name') || 'Montara-reel.mp4') : original.includes('results.zip') ? 'Montara-session.zip' : 'Montara-song.mp3';
+        link.download = isProduct ? (anchor.download || (renderResult.pathname.includes('/reels/')?'Montara-reel.mp4':'Montara-master.mp3')) : isMix ? (renderResult.searchParams.get('download_name') || anchor.download || 'Montara-mix.mp3') : isRender ? (renderResult.searchParams.get('download_name') || 'Montara-reel.mp4') : original.includes('results.zip') ? 'Montara-session.zip' : 'Montara-song.mp3';
         link.click();
         setTimeout(() => URL.revokeObjectURL(url), 60000);
       })().catch(err => {

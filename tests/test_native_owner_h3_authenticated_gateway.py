@@ -269,6 +269,8 @@ class NativeOwnerH3AuthenticatedGatewayTests(unittest.TestCase):
             worker.add_url_rule(route, "show_read_"+str(index),
                                 lambda: jsonify(owner=owner), methods=["GET"])
 
+        if hasattr(self,"configure_worker"):
+            self.configure_worker(worker,owner,workspace,home)
         worker.wsgi_app=NativeOwnerWorkspaceGate(worker.wsgi_app,data_root=home)
         server,socketpath=create_private_jm_wsgi_server(worker,runtime)
         process=threading.Thread(target=server.serve_forever,daemon=True)

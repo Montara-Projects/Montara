@@ -28,6 +28,7 @@ from urano.native_owner_stage_http import native_stage_route
 from urano.native_owner_captions import valid_caption_composition
 from urano.native_owner_full_session_http import full_session_target
 from urano.native_owner_mix_http import native_mix_target
+from urano.native_owner_product_http import product_target,valid_product_body,registered_upload,completed_source_matches
 from urano.first_valid_upload_gate import valid_first_upload
 from urano.jm_private_proxy_overlay import private_proxy_limit_mib
 from urano.native_owner_workspace_registry import (
@@ -179,14 +180,16 @@ def native_owner_gateway_blueprint(
                      path=="/api/v1/edit/shot/save" and not query)
         timeline_tunnel=(request.method=="POST" and
                          path=="/api/v1/edit/timeline/save" and not query)
-        upstream_method="PATCH" if shot_tunnel or timeline_tunnel else request.method
+        product_tunnel=(request.method=="POST" and path.endswith("/save") and not query and product_target("PATCH",path[:-5]) is not None)
+        upstream_method="PATCH" if shot_tunnel or timeline_tunnel or product_tunnel else request.method
         upstream_path=("/api/v1/edit/shot" if shot_tunnel else
-                       "/api/v1/edit/timeline" if timeline_tunnel else path)
+                       "/api/v1/edit/timeline" if timeline_tunnel else path[:-5] if product_tunnel else path)
         target = native_new_latest_target(upstream_method,upstream_path,query)
         extra = None if target is not None else (
             native_stage_route(upstream_method,upstream_path,query) or
             full_session_target(upstream_method,upstream_path,query) or
-            native_mix_target(upstream_method,upstream_path,query))
+            native_mix_target(upstream_method,upstream_path,query) or
+            product_target(upstream_method,upstream_path,query))
         if target is None and extra is None:
             return jsonify(error="Original editor operation not enabled"),404
         if extra is not None:
@@ -208,6 +211,17 @@ def native_owner_gateway_blueprint(
             if length not in (None,0):
                 return jsonify(error="Body unsupported"),400
             body=None
+        elif kind=="audio-import":
+            limit=100*1024*1024
+            if (type(length)is not int or not 0<length<=limit or request.mimetype!="multipart/form-data" or not request.mimetype_params.get("boundary")):
+                return jsonify(error="Choose an audio file up to 100 MiB"),400
+            request.max_content_length=limit
+            body=request.get_data(cache=True)
+            if len(body)!=length:return jsonify(error="Incomplete audio import"),400
+            # Parse only for validation, forwarding the exact bounded envelope.
+            if set(request.files)!={"file"} or len(request.files.getlist("file"))!=1 or request.form:
+                return jsonify(error="One audio file is required"),400
+            forwarded_content_type=request.content_type
         elif kind=="logo-upload":
             limit=10*1024*1024
             if (type(length) is not int or not 0 < length <= limit
@@ -255,6 +269,12 @@ def native_owner_gateway_blueprint(
                 return jsonify(error="Invalid native JSON"),400
             if not isinstance(value,dict):
                 return jsonify(error="Invalid native JSON object"),400
+            if kind in ("registered-source","product-write") and not valid_product_body(upstream_path,value):
+                return jsonify(error="Invalid private product request"),400
+            if upstream_path=="/montara/push/packs" and kind=="registered-source":
+                return jsonify(error="Private Push pack preparation is pending installed-model-only and capacity checks. Existing packs remain available."),409
+            if kind=="registered-source" and registered_upload(value,upstream_path) is None:
+                return jsonify(error="Choose a completed upload from this private workspace"),403
             if kind=="caption-read":
                 if set(value)!={"model"} or not isinstance(value.get("model"),str):
                     return jsonify(error="Choose an installed Whisper model"),400
@@ -265,7 +285,7 @@ def native_owner_gateway_blueprint(
                 return jsonify(error="Invalid private captions composition"),400
             if kind=="timeline-patch":
                 if (set(value)!={"kind","project_id","revision","index","at"} or
-                        value.get("kind")!="music" or
+                        value.get("kind") not in ("music","show","podcast","story") or
                         not isinstance(value.get("project_id"),str) or
                         not 1<=len(value["project_id"])<=1800 or
                         not value["project_id"].startswith("/") or
@@ -275,7 +295,7 @@ def native_owner_gateway_blueprint(
                         type(value.get("at")) not in (int,float) or
                         not math.isfinite(value["at"]) or
                         not 0<=value["at"]<=86400):
-                    return jsonify(error="Invalid private music cut edit"),400
+                    return jsonify(error="Invalid private timeline edit"),400
             if kind=="shot-patch":
                 keys=set(value)
                 allowed={"project_id","revision","index","choice",
@@ -309,6 +329,26 @@ def native_owner_gateway_blueprint(
         # Chema's original GET /montara/uploads reports the real private
         # disk quota and negotiated chunk size. Never fabricate that reply.
         try:
+            def private_json(method,url):
+                with closing(connect_worker(token,csrf,workspace.workspace_id,int(generation)))as proof:
+                    proof.request(method,url,body=b"{}"if method=="POST"else None,headers={"Content-Type":"application/json"})
+                    response=proof.getresponse();data=response.read(_MAX_REPLY+1)
+                    if response.status!=200 or len(data)>_MAX_REPLY:raise ValueError("Upload unavailable")
+                    document=json.loads(data)
+                    if not isinstance(document,dict):raise ValueError("Unexpected private response")
+                    return document
+            if kind=="registered-source":
+                upload_id,source=registered_upload(value,upstream_path)
+                state=private_json("GET","/montara/uploads/"+upload_id)
+                if state.get("id")!=upload_id or state.get("complete")is not True:
+                    return jsonify(error="Complete this private upload before processing"),409
+                document=private_json("POST","/montara/uploads/"+upload_id+"/finish")
+                if not completed_source_matches(source,document):
+                    return jsonify(error="Source does not belong to this private workspace"),403
+            if kind=="product-write" and "project_id"in value:
+                active=private_json("GET","/api/v1/wizard/status")
+                if active.get("project_path")!=value["project_id"]:
+                    return jsonify(error="Reopen this private project before editing"),409
             g._montara_stage_connect=time.monotonic()
             with closing(connect_worker(token,csrf,workspace.workspace_id,
                                          int(generation))) as conn:
@@ -323,7 +363,7 @@ def native_owner_gateway_blueprint(
                         conn.sock.settimeout(35.0)
                 headers={"Cache-Control":"no-store"}
                 if body is not None:
-                    headers["Content-Type"]=request.content_type
+                    headers["Content-Type"]=forwarded_content_type if kind=="audio-import" else request.content_type
                     headers["Content-Length"]=str(length)
                 if kind=="upload-direct":
                     headers["X-Zucker-Filename"]=request.headers["X-Zucker-Filename"]

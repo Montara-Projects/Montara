@@ -26,6 +26,8 @@ async function main() {
 
   async function network(url,options={}) {
     calls.push({url,options});
+    if(url.startsWith('/urano/v1/native/rpc/api/v1/show/source?')) return new Response('video-qa',{headers:{'Content-Type':'video/mp4'}});
+    if(url==='/urano/v1/native/rpc/montara/master/aaaaaaaaaaaa/result') return new Response('audio-qa',{headers:{'Content-Type':'audio/mpeg'}});
     if (/^\/urano\/v1\/native\/rpc\/montara\/mix\/a{12}\/(result|track\/)/.test(url)) return new Response('audio-qa',{headers:{'Content-Type':'audio/mpeg'}});
     if(url==='/urano/v1/session/refresh') {
       return new Response(JSON.stringify({csrf}),{
@@ -267,6 +269,12 @@ async function main() {
     assert.equal(calls.at(-1).options.headers.get('X-Urano-CSRF'),csrf);
     assert.equal(calls.at(-1).url,'/urano/v1/native/rpc'+path);
   }
+  const showSource='/api/v1/show/source?path='+encodeURIComponent('/private/Uploads/'+ 'a'.repeat(32)+'/film.mp4');
+  const showVideo=new FakeVideoElement();showVideo.src=showSource;
+  const masterSound=new FakeAudioElement();masterSound.src='/montara/master/aaaaaaaaaaaa/result';
+  await new Promise(resolve=>setTimeout(resolve,30));
+  assert.ok(showVideo._src.startsWith('blob:'));
+  assert.ok(masterSound._src.startsWith('blob:'));
   console.log('H3_NATIVE_BROWSER_BRIDGE_PASS startup-lazy, csrf, owner-worker, new, secured-thumbnail-blob, blocked-routes');
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});

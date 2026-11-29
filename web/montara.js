@@ -3352,7 +3352,7 @@ async function makeShow() {
   startPolling();
 }
 async function showPatch(path, body) {
-  const response = await fetch(`/api/v1${path}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const response = await fetch(`/api/v1${path}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, project_id: state.projectId }) });
   const data = await response.json();
   if (!response.ok) {
     // Preserve the Engine's real 409: stale revision and busy render are

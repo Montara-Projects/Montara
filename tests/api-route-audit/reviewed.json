@@ -19,9 +19,9 @@
     "pattern": "/api/v1/show/scenes",
     "transport": "server",
     "sample": "/api/v1/show/scenes",
-    "gateway": false,
-    "reason": "PENDING Show: project/source scope, dynamic media transport and/or mutating payload not yet verified.",
-    "bridge": "blocked"
+    "gateway": true,
+    "reason": "Reviewed closed product contract; source/project preflight and bounded request/media transport enforced. Functional E2E remains separate.",
+    "bridge": "worker"
   },
   {
     "file": "web/compact-editor.js",
@@ -1213,9 +1213,9 @@
     "pattern": "/montara/master",
     "transport": "server",
     "sample": "/montara/master",
-    "gateway": false,
-    "reason": "PENDING Mastering: worker source resolver can accept unrestricted paths without remote mode; requires own-media guard and authenticated audio/download transport.",
-    "bridge": "blocked"
+    "gateway": true,
+    "reason": "Reviewed closed product contract; source/project preflight and bounded request/media transport enforced. Functional E2E remains separate.",
+    "bridge": "worker"
   },
   {
     "file": "web/montara.js",
@@ -1225,9 +1225,9 @@
     "pattern": "/montara/master/{}",
     "transport": "server",
     "sample": "/montara/master/aaaaaaaaaaaa",
-    "gateway": false,
-    "reason": "PENDING Mastering: worker source resolver can accept unrestricted paths without remote mode; requires own-media guard and authenticated audio/download transport.",
-    "bridge": "blocked"
+    "gateway": true,
+    "reason": "Reviewed closed product contract; source/project preflight and bounded request/media transport enforced. Functional E2E remains separate.",
+    "bridge": "worker"
   },
   {
     "file": "web/montara.js",
@@ -1282,9 +1282,9 @@
     "pattern": "/montara/mix/{}/reference",
     "transport": "server",
     "sample": "/montara/mix/aaaaaaaaaaaa/reference",
-    "gateway": false,
-    "reason": "PENDING Mixer reference upload: multipart body needs bounded private route and registered-source validation.",
-    "bridge": "blocked"
+    "gateway": true,
+    "reason": "Reviewed closed product contract; source/project preflight and bounded request/media transport enforced. Functional E2E remains separate.",
+    "bridge": "worker"
   },
   {
     "file": "web/montara.js",
@@ -1531,9 +1531,9 @@
     "pattern": "/montara/master/{}",
     "transport": "server",
     "sample": "/montara/master/aaaaaaaaaaaa",
-    "gateway": false,
-    "reason": "PENDING Mastering: worker source resolver can accept unrestricted paths without remote mode; requires own-media guard and authenticated audio/download transport.",
-    "bridge": "blocked"
+    "gateway": true,
+    "reason": "Reviewed closed product contract; source/project preflight and bounded request/media transport enforced. Functional E2E remains separate.",
+    "bridge": "worker"
   },
   {
     "file": "web/montara.js",
@@ -1543,9 +1543,9 @@
     "pattern": "/montara/master/{}",
     "transport": "server",
     "sample": "/montara/master/aaaaaaaaaaaa",
-    "gateway": false,
-    "reason": "PENDING Mastering: worker source resolver can accept unrestricted paths without remote mode; requires own-media guard and authenticated audio/download transport.",
-    "bridge": "blocked"
+    "gateway": true,
+    "reason": "Reviewed closed product contract; source/project preflight and bounded request/media transport enforced. Functional E2E remains separate.",
+    "bridge": "worker"
   },
   {
     "file": "web/montara.js",
@@ -1723,9 +1723,9 @@
     "pattern": "/api/v1/show/scenes",
     "transport": "server",
     "sample": "/api/v1/show/scenes",
-    "gateway": false,
-    "reason": "PENDING Show: project/source scope, dynamic media transport and/or mutating payload not yet verified.",
-    "bridge": "blocked"
+    "gateway": true,
+    "reason": "Reviewed closed product contract; source/project preflight and bounded request/media transport enforced. Functional E2E remains separate.",
+    "bridge": "worker"
   },
   {
     "file": "web/montara.js",
@@ -1804,9 +1804,9 @@
     "pattern": "/api/v1/show/scenes",
     "transport": "server",
     "sample": "/api/v1/show/scenes",
-    "gateway": false,
-    "reason": "PENDING Show: project/source scope, dynamic media transport and/or mutating payload not yet verified.",
-    "bridge": "blocked"
+    "gateway": true,
+    "reason": "Reviewed closed product contract; source/project preflight and bounded request/media transport enforced. Functional E2E remains separate.",
+    "bridge": "worker"
   },
   {
     "file": "web/montara.js",
@@ -1840,9 +1840,9 @@
     "pattern": "/api/v1/show/scenes",
     "transport": "server",
     "sample": "/api/v1/show/scenes",
-    "gateway": false,
-    "reason": "PENDING Show: project/source scope, dynamic media transport and/or mutating payload not yet verified.",
-    "bridge": "blocked"
+    "gateway": true,
+    "reason": "Reviewed closed product contract; source/project preflight and bounded request/media transport enforced. Functional E2E remains separate.",
+    "bridge": "worker"
   },
   {
     "file": "web/montara.js",
@@ -1852,9 +1852,9 @@
     "pattern": "/api/v1/show/review/{}",
     "transport": "server",
     "sample": "/api/v1/show/review/0",
-    "gateway": false,
-    "reason": "PENDING Show: project/source scope, dynamic media transport and/or mutating payload not yet verified.",
-    "bridge": "blocked"
+    "gateway": true,
+    "reason": "Reviewed Show scalar/audio edit; requires current project_id before forwarding. Source/path-bearing fields remain rejected.",
+    "bridge": "worker"
   },
   {
     "file": "web/montara.js",
@@ -1876,9 +1876,9 @@
     "pattern": "/api/v1/show/review/{}",
     "transport": "server",
     "sample": "/api/v1/show/review/0",
-    "gateway": false,
-    "reason": "PENDING Show: project/source scope, dynamic media transport and/or mutating payload not yet verified.",
-    "bridge": "blocked"
+    "gateway": true,
+    "reason": "Reviewed Show scalar/audio edit; requires current project_id before forwarding. Source/path-bearing fields remain rejected.",
+    "bridge": "worker"
   },
   {
     "file": "web/montara.js",
@@ -2164,9 +2164,9 @@
     "pattern": "/api/v1/show/scenes",
     "transport": "server",
     "sample": "/api/v1/show/scenes",
-    "gateway": false,
-    "reason": "PENDING Show: project/source scope, dynamic media transport and/or mutating payload not yet verified.",
-    "bridge": "blocked"
+    "gateway": true,
+    "reason": "Reviewed closed product contract; source/project preflight and bounded request/media transport enforced. Functional E2E remains separate.",
+    "bridge": "worker"
   },
   {
     "file": "web/show-editor.js",
@@ -2188,9 +2188,9 @@
     "pattern": "/api/v1/show/audio/tracks/{}",
     "transport": "server",
     "sample": "/api/v1/show/audio/tracks/0",
-    "gateway": false,
-    "reason": "PENDING Show: project/source scope, dynamic media transport and/or mutating payload not yet verified.",
-    "bridge": "blocked"
+    "gateway": true,
+    "reason": "Reviewed Show scalar/audio edit; requires current project_id before forwarding. Source/path-bearing fields remain rejected.",
+    "bridge": "worker"
   },
   {
     "file": "web/show-editor.js",
@@ -2200,9 +2200,9 @@
     "pattern": "/api/v1/show/review/{}",
     "transport": "server",
     "sample": "/api/v1/show/review/0",
-    "gateway": false,
-    "reason": "PENDING Show: project/source scope, dynamic media transport and/or mutating payload not yet verified.",
-    "bridge": "blocked"
+    "gateway": true,
+    "reason": "Reviewed Show scalar/audio edit; requires current project_id before forwarding. Source/path-bearing fields remain rejected.",
+    "bridge": "worker"
   },
   {
     "file": "web/show-editor.js",
@@ -2212,9 +2212,9 @@
     "pattern": "/api/v1/show/review/{}",
     "transport": "server",
     "sample": "/api/v1/show/review/0",
-    "gateway": false,
-    "reason": "PENDING Show: project/source scope, dynamic media transport and/or mutating payload not yet verified.",
-    "bridge": "blocked"
+    "gateway": true,
+    "reason": "Reviewed Show scalar/audio edit; requires current project_id before forwarding. Source/path-bearing fields remain rejected.",
+    "bridge": "worker"
   },
   {
     "file": "web/show-editor.js",
@@ -2236,9 +2236,9 @@
     "pattern": "/api/v1/show/review/{}",
     "transport": "server",
     "sample": "/api/v1/show/review/0",
-    "gateway": false,
-    "reason": "PENDING Show: project/source scope, dynamic media transport and/or mutating payload not yet verified.",
-    "bridge": "blocked"
+    "gateway": true,
+    "reason": "Reviewed Show scalar/audio edit; requires current project_id before forwarding. Source/path-bearing fields remain rejected.",
+    "bridge": "worker"
   },
   {
     "file": "web/show-editor.js",
@@ -2260,9 +2260,9 @@
     "pattern": "/api/v1/show/review/{}",
     "transport": "server",
     "sample": "/api/v1/show/review/0",
-    "gateway": false,
-    "reason": "PENDING Show: project/source scope, dynamic media transport and/or mutating payload not yet verified.",
-    "bridge": "blocked"
+    "gateway": true,
+    "reason": "Reviewed Show scalar/audio edit; requires current project_id before forwarding. Source/path-bearing fields remain rejected.",
+    "bridge": "worker"
   },
   {
     "file": "web/show-editor.js",
@@ -2272,9 +2272,9 @@
     "pattern": "/api/v1/show/review/{}",
     "transport": "server",
     "sample": "/api/v1/show/review/0",
-    "gateway": false,
-    "reason": "PENDING Show: project/source scope, dynamic media transport and/or mutating payload not yet verified.",
-    "bridge": "blocked"
+    "gateway": true,
+    "reason": "Reviewed Show scalar/audio edit; requires current project_id before forwarding. Source/path-bearing fields remain rejected.",
+    "bridge": "worker"
   },
   {
     "file": "web/show-editor.js",
@@ -2308,9 +2308,9 @@
     "pattern": "/api/v1/show/scenes",
     "transport": "server",
     "sample": "/api/v1/show/scenes",
-    "gateway": false,
-    "reason": "PENDING Show: project/source scope, dynamic media transport and/or mutating payload not yet verified.",
-    "bridge": "blocked"
+    "gateway": true,
+    "reason": "Reviewed closed product contract; source/project preflight and bounded request/media transport enforced. Functional E2E remains separate.",
+    "bridge": "worker"
   },
   {
     "file": "web/show-editor.js",
@@ -2332,9 +2332,9 @@
     "pattern": "/api/v1/show/review/{}",
     "transport": "server",
     "sample": "/api/v1/show/review/0",
-    "gateway": false,
-    "reason": "PENDING Show: project/source scope, dynamic media transport and/or mutating payload not yet verified.",
-    "bridge": "blocked"
+    "gateway": true,
+    "reason": "Reviewed Show scalar/audio edit; requires current project_id before forwarding. Source/path-bearing fields remain rejected.",
+    "bridge": "worker"
   },
   {
     "file": "web/show-editor.js",
@@ -2356,9 +2356,9 @@
     "pattern": "/api/v1/show/review/{}",
     "transport": "server",
     "sample": "/api/v1/show/review/0",
-    "gateway": false,
-    "reason": "PENDING Show: project/source scope, dynamic media transport and/or mutating payload not yet verified.",
-    "bridge": "blocked"
+    "gateway": true,
+    "reason": "Reviewed Show scalar/audio edit; requires current project_id before forwarding. Source/path-bearing fields remain rejected.",
+    "bridge": "worker"
   },
   {
     "file": "web/show-editor.js",
@@ -2680,9 +2680,9 @@
     "pattern": "/api/v1/show/review/{}",
     "transport": "server",
     "sample": "/api/v1/show/review/0",
-    "gateway": false,
-    "reason": "PENDING Show: project/source scope, dynamic media transport and/or mutating payload not yet verified.",
-    "bridge": "blocked"
+    "gateway": true,
+    "reason": "Reviewed Show scalar/audio edit; requires current project_id before forwarding. Source/path-bearing fields remain rejected.",
+    "bridge": "worker"
   },
   {
     "file": "web/show-media.js",
@@ -2740,9 +2740,9 @@
     "pattern": "/api/v1/show/scenes",
     "transport": "server",
     "sample": "/api/v1/show/scenes",
-    "gateway": false,
-    "reason": "PENDING Show: project/source scope, dynamic media transport and/or mutating payload not yet verified.",
-    "bridge": "blocked"
+    "gateway": true,
+    "reason": "Reviewed closed product contract; source/project preflight and bounded request/media transport enforced. Functional E2E remains separate.",
+    "bridge": "worker"
   },
   {
     "file": "web/show-media.js",
@@ -2776,9 +2776,9 @@
     "pattern": "/api/v1/show/review/{}",
     "transport": "server",
     "sample": "/api/v1/show/review/0",
-    "gateway": false,
-    "reason": "PENDING Show: project/source scope, dynamic media transport and/or mutating payload not yet verified.",
-    "bridge": "blocked"
+    "gateway": true,
+    "reason": "Reviewed Show scalar/audio edit; requires current project_id before forwarding. Source/path-bearing fields remain rejected.",
+    "bridge": "worker"
   },
   {
     "file": "web/show-media.js",
@@ -2788,9 +2788,9 @@
     "pattern": "/api/v1/show/review/{}",
     "transport": "server",
     "sample": "/api/v1/show/review/0",
-    "gateway": false,
-    "reason": "PENDING Show: project/source scope, dynamic media transport and/or mutating payload not yet verified.",
-    "bridge": "blocked"
+    "gateway": true,
+    "reason": "Reviewed Show scalar/audio edit; requires current project_id before forwarding. Source/path-bearing fields remain rejected.",
+    "bridge": "worker"
   },
   {
     "file": "web/show-media.js",
@@ -2800,9 +2800,9 @@
     "pattern": "/api/v1/show/scenes",
     "transport": "server",
     "sample": "/api/v1/show/scenes",
-    "gateway": false,
-    "reason": "PENDING Show: project/source scope, dynamic media transport and/or mutating payload not yet verified.",
-    "bridge": "blocked"
+    "gateway": true,
+    "reason": "Reviewed closed product contract; source/project preflight and bounded request/media transport enforced. Functional E2E remains separate.",
+    "bridge": "worker"
   },
   {
     "file": "web/show-media.js",
@@ -2824,9 +2824,9 @@
     "pattern": "/api/v1/show/review/{}",
     "transport": "server",
     "sample": "/api/v1/show/review/0",
-    "gateway": false,
-    "reason": "PENDING Show: project/source scope, dynamic media transport and/or mutating payload not yet verified.",
-    "bridge": "blocked"
+    "gateway": true,
+    "reason": "Reviewed Show scalar/audio edit; requires current project_id before forwarding. Source/path-bearing fields remain rejected.",
+    "bridge": "worker"
   },
   {
     "file": "web/show-media.js",
@@ -2836,9 +2836,9 @@
     "pattern": "/api/v1/show/scenes",
     "transport": "server",
     "sample": "/api/v1/show/scenes",
-    "gateway": false,
-    "reason": "PENDING Show: project/source scope, dynamic media transport and/or mutating payload not yet verified.",
-    "bridge": "blocked"
+    "gateway": true,
+    "reason": "Reviewed closed product contract; source/project preflight and bounded request/media transport enforced. Functional E2E remains separate.",
+    "bridge": "worker"
   },
   {
     "file": "web/show-media.js",
@@ -2905,9 +2905,9 @@
     "pattern": "/api/v1/show/review/{}",
     "transport": "server",
     "sample": "/api/v1/show/review/0",
-    "gateway": false,
-    "reason": "PENDING Show: project/source scope, dynamic media transport and/or mutating payload not yet verified.",
-    "bridge": "blocked"
+    "gateway": true,
+    "reason": "Reviewed Show scalar/audio edit; requires current project_id before forwarding. Source/path-bearing fields remain rejected.",
+    "bridge": "worker"
   },
   {
     "file": "web/show-media.js",
@@ -2941,9 +2941,9 @@
     "pattern": "/api/v1/show/scenes",
     "transport": "server",
     "sample": "/api/v1/show/scenes",
-    "gateway": false,
-    "reason": "PENDING Show: project/source scope, dynamic media transport and/or mutating payload not yet verified.",
-    "bridge": "blocked"
+    "gateway": true,
+    "reason": "Reviewed closed product contract; source/project preflight and bounded request/media transport enforced. Functional E2E remains separate.",
+    "bridge": "worker"
   },
   {
     "file": "web/show-media.js",
@@ -2998,9 +2998,9 @@
     "pattern": "/api/v1/show/scenes",
     "transport": "server",
     "sample": "/api/v1/show/scenes",
-    "gateway": false,
-    "reason": "PENDING Show: project/source scope, dynamic media transport and/or mutating payload not yet verified.",
-    "bridge": "blocked"
+    "gateway": true,
+    "reason": "Reviewed closed product contract; source/project preflight and bounded request/media transport enforced. Functional E2E remains separate.",
+    "bridge": "worker"
   },
   {
     "file": "web/show-media.js",
@@ -3034,9 +3034,9 @@
     "pattern": "/api/v1/show/review/{}",
     "transport": "server",
     "sample": "/api/v1/show/review/0",
-    "gateway": false,
-    "reason": "PENDING Show: project/source scope, dynamic media transport and/or mutating payload not yet verified.",
-    "bridge": "blocked"
+    "gateway": true,
+    "reason": "Reviewed Show scalar/audio edit; requires current project_id before forwarding. Source/path-bearing fields remain rejected.",
+    "bridge": "worker"
   },
   {
     "file": "web/show-media.js",
@@ -3070,9 +3070,9 @@
     "pattern": "/api/v1/show/review/{}",
     "transport": "server",
     "sample": "/api/v1/show/review/0",
-    "gateway": false,
-    "reason": "PENDING Show: project/source scope, dynamic media transport and/or mutating payload not yet verified.",
-    "bridge": "blocked"
+    "gateway": true,
+    "reason": "Reviewed Show scalar/audio edit; requires current project_id before forwarding. Source/path-bearing fields remain rejected.",
+    "bridge": "worker"
   },
   {
     "file": "web/show-media.js",
@@ -3211,9 +3211,9 @@
     "pattern": "/api/v1/show/scenes",
     "transport": "server",
     "sample": "/api/v1/show/scenes",
-    "gateway": false,
-    "reason": "PENDING Show: project/source scope, dynamic media transport and/or mutating payload not yet verified.",
-    "bridge": "blocked"
+    "gateway": true,
+    "reason": "Reviewed closed product contract; source/project preflight and bounded request/media transport enforced. Functional E2E remains separate.",
+    "bridge": "worker"
   },
   {
     "file": "web/show-modes.js",
@@ -3223,9 +3223,9 @@
     "pattern": "/api/v1/show/captions/{}",
     "transport": "server",
     "sample": "/api/v1/show/captions/0",
-    "gateway": false,
-    "reason": "PENDING Show: project/source scope, dynamic media transport and/or mutating payload not yet verified.",
-    "bridge": "blocked"
+    "gateway": true,
+    "reason": "Reviewed closed product contract; source/project preflight and bounded request/media transport enforced. Functional E2E remains separate.",
+    "bridge": "worker"
   },
   {
     "file": "web/show-modes.js",
@@ -3235,9 +3235,9 @@
     "pattern": "/api/v1/show/captions/enabled",
     "transport": "server",
     "sample": "/api/v1/show/captions/enabled",
-    "gateway": false,
-    "reason": "PENDING Show: project/source scope, dynamic media transport and/or mutating payload not yet verified.",
-    "bridge": "blocked"
+    "gateway": true,
+    "reason": "Reviewed closed product contract; source/project preflight and bounded request/media transport enforced. Functional E2E remains separate.",
+    "bridge": "worker"
   },
   {
     "file": "web/show-modes.js",
@@ -3247,9 +3247,9 @@
     "pattern": "/api/v1/show/captions/style",
     "transport": "server",
     "sample": "/api/v1/show/captions/style",
-    "gateway": false,
-    "reason": "PENDING Show: project/source scope, dynamic media transport and/or mutating payload not yet verified.",
-    "bridge": "blocked"
+    "gateway": true,
+    "reason": "Reviewed closed product contract; source/project preflight and bounded request/media transport enforced. Functional E2E remains separate.",
+    "bridge": "worker"
   },
   {
     "file": "web/show-modes.js",
@@ -3349,9 +3349,9 @@
     "pattern": "/montara/music",
     "transport": "server",
     "sample": "/montara/music",
-    "gateway": false,
-    "reason": "PENDING: blocked contract; source/path, payload, media transport or method validation required before admission.",
-    "bridge": "blocked"
+    "gateway": true,
+    "reason": "Reviewed closed product contract; source/project preflight and bounded request/media transport enforced. Functional E2E remains separate.",
+    "bridge": "worker"
   },
   {
     "file": "web/show-music.js",
@@ -3361,9 +3361,9 @@
     "pattern": "/montara/music/import",
     "transport": "server",
     "sample": "/montara/music/import",
-    "gateway": false,
-    "reason": "PENDING: blocked contract; source/path, payload, media transport or method validation required before admission.",
-    "bridge": "blocked"
+    "gateway": true,
+    "reason": "Reviewed closed product contract; source/project preflight and bounded request/media transport enforced. Functional E2E remains separate.",
+    "bridge": "worker"
   },
   {
     "file": "web/show-music.js",
@@ -3385,9 +3385,9 @@
     "pattern": "/montara/music/link",
     "transport": "server",
     "sample": "/montara/music/link",
-    "gateway": false,
-    "reason": "PENDING: blocked contract; source/path, payload, media transport or method validation required before admission.",
-    "bridge": "blocked"
+    "gateway": true,
+    "reason": "Reviewed closed product contract; source/project preflight and bounded request/media transport enforced. Functional E2E remains separate.",
+    "bridge": "worker"
   },
   {
     "file": "web/show-music.js",
@@ -3397,9 +3397,9 @@
     "pattern": "/montara/music/link",
     "transport": "server",
     "sample": "/montara/music/link",
-    "gateway": false,
-    "reason": "PENDING: blocked contract; source/path, payload, media transport or method validation required before admission.",
-    "bridge": "blocked"
+    "gateway": true,
+    "reason": "Reviewed closed product contract; source/project preflight and bounded request/media transport enforced. Functional E2E remains separate.",
+    "bridge": "worker"
   },
   {
     "file": "web/show-music.js",
@@ -3409,9 +3409,9 @@
     "pattern": "/montara/music/more",
     "transport": "server",
     "sample": "/montara/music/more",
-    "gateway": false,
-    "reason": "PENDING: blocked contract; source/path, payload, media transport or method validation required before admission.",
-    "bridge": "blocked"
+    "gateway": true,
+    "reason": "Reviewed closed product contract; source/project preflight and bounded request/media transport enforced. Functional E2E remains separate.",
+    "bridge": "worker"
   },
   {
     "file": "web/show-music.js",
@@ -3421,9 +3421,9 @@
     "pattern": "/montara/music/more",
     "transport": "server",
     "sample": "/montara/music/more",
-    "gateway": false,
-    "reason": "PENDING: blocked contract; source/path, payload, media transport or method validation required before admission.",
-    "bridge": "blocked"
+    "gateway": true,
+    "reason": "Reviewed closed product contract; source/project preflight and bounded request/media transport enforced. Functional E2E remains separate.",
+    "bridge": "worker"
   },
   {
     "file": "web/show-music.js",
