@@ -93,3 +93,5 @@ Una línea por acción de administrador (`sudo`). Sin contraseñas, tokens ni ll
 | 2026-11-10 | Codex/JM | Chema: diagnosticar, validar e instalar la corrección de Stage en JM | `sudo -u jm`: lectura del estado y del journal, prueba FFmpeg en directorio aislado y preflight del servicio de usuario JM antes de la instalación. Los cambios locales de entrada y las decisiones de tomas se verifican por contenido. |
 
 | 2026-11-29 | Codex/JM | Propietario: continuar contratos API y desplegar exclusivamente JM si pasan las pruebas | Arranque de la instancia existente tras encontrarla TERMINATED; `sudo python3` para activación inmutable únicamente del portal JM, con backup y rollback, comprobación de inactividad y servicios protegidos. Sin nuevos recursos, cambios de broker/Engine/Mixer, proyectos o Companions. |
+
+| 2026-11-29 | Codex/JM | Propietario: recuperar encuadre/zoom y desplegar solo JM si pasa | Preparación inmutable de candidato JM/Engine, backup y preflight; intento de cierre vía broker rechazado por permisos de su socket. Se abortó la activación y se reanudó el portal anterior; sin detener workers, cambiar pines, permisos o datos. |
