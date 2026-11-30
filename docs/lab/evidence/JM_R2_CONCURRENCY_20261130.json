@@ -1,0 +1,116 @@
+{
+  "operations": [
+    {
+      "start": 8285.958520019,
+      "end": 8285.974941506,
+      "seconds": 0.01642148700011603
+    },
+    {
+      "start": 8285.974955857,
+      "end": 8285.99282193,
+      "seconds": 0.01786607299982279
+    },
+    {
+      "start": 8285.992834568,
+      "end": 8286.007695241,
+      "seconds": 0.014860672999930102
+    },
+    {
+      "start": 8286.00770888,
+      "end": 8286.021696535,
+      "seconds": 0.013987654998345533
+    },
+    {
+      "start": 8286.021708246,
+      "end": 8286.033395602,
+      "seconds": 0.011687356000038562
+    },
+    {
+      "start": 8286.033416894,
+      "end": 8286.047119924,
+      "seconds": 0.013703029999305727
+    },
+    {
+      "start": 8286.047132031,
+      "end": 8286.058721312,
+      "seconds": 0.01158928099903278
+    },
+    {
+      "start": 8286.05874269,
+      "end": 8286.072762925,
+      "seconds": 0.014020234999406966
+    },
+    {
+      "start": 8286.072774145,
+      "end": 8286.085933234,
+      "seconds": 0.013159089001419488
+    },
+    {
+      "start": 8286.085946413,
+      "end": 8286.100566532,
+      "seconds": 0.014620119000028353
+    },
+    {
+      "start": 8286.100576514,
+      "end": 8286.114179963,
+      "seconds": 0.013603449000584078
+    },
+    {
+      "start": 8286.114192267,
+      "end": 8286.127372207,
+      "seconds": 0.01317994000055478
+    },
+    {
+      "start": 8286.127382769,
+      "end": 8286.139777672,
+      "seconds": 0.012394903000313207
+    },
+    {
+      "start": 8286.139793473,
+      "end": 8286.154934386,
+      "seconds": 0.015140913001232548
+    },
+    {
+      "start": 8286.154944816,
+      "end": 8286.167501334,
+      "seconds": 0.01255651799874613
+    },
+    {
+      "start": 8286.167512259,
+      "end": 8286.181144885,
+      "seconds": 0.01363262599988957
+    }
+  ],
+  "isolation": true,
+  "bounded_admission_rejected_ninth": true,
+  "queue_recovery_seconds": 0.014427240001168684,
+  "bytes": 148195805,
+  "archive_seconds": 19.52412682800059,
+  "archive_mib_s": 7.238763314370571,
+  "cpu_seconds": 3.5497103389999998,
+  "overlapping_operations": 16,
+  "overlap_max_seconds": 0.01786607299982279,
+  "part_count": 9,
+  "network_mib_s": 11.767290406034498,
+  "resume_verified": true,
+  "cancel_real_r2_verified": true,
+  "system_cpu_busy_percent": 3.697877535687453,
+  "broker_cpu_percent_one_core": 16.933893738837742,
+  "metrics": {
+    "admitted": 29,
+    "rejected": 1,
+    "inflight": 0,
+    "peak": 8
+  },
+  "peak_broker_rss": 109342720,
+  "min_system_available": 32056614912,
+  "scratch_growth_bytes": 296509440,
+  "safe_eviction": true,
+  "private_network_dynamic_user": true,
+  "pass": true,
+  "follow_up_checks": {
+    "source_sha256": "f85dc3b73e4cbd226e989f699fff411c69fb2f9e50c53fb8ad628ab218806e2f",
+    "original_mac_unchanged": true,
+    "mac_and_vm_test_input_copies_removed": true
+  }
+}

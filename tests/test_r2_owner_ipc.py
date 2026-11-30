@@ -70,3 +70,24 @@ def test_media_diagnostics_never_echo_sdk_exception_details(tmp_path, caplog):
   b.media_owner('owner',str(uuid.uuid4()),1,'hydrate',['@active'])
  assert 'PRIVATE_MEDIA_FAILURE action=hydrate category=RuntimeError' in caplog.text
  assert 'sensitive-identity' not in caplog.text and 'signed-token' not in caplog.text
+
+
+def test_existing_listener_bounds_running_and_queued_connections(tmp_path):
+ import socket,threading,time
+ from urano.private_broker_service import serve_broker_connections
+ server=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM);path=str(tmp_path/'queue.sock');server.bind(path);server.listen(16)
+ stop=threading.Event();metrics={};connections=[]
+ def handler(conn,listener):
+  with conn:conn.settimeout(2);conn.recv(1)
+ runner=threading.Thread(target=serve_broker_connections,args=([server],handler),kwargs={'stop_event':stop,'metrics':metrics});runner.start()
+ try:
+  for _ in range(8):
+   c=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM);c.connect(path);connections.append(c)
+  until=time.monotonic()+1
+  while metrics.get('peak',0)<8 and time.monotonic()<until:time.sleep(.01)
+  assert metrics['peak']==8
+  extra=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM);extra.settimeout(1);extra.connect(path);assert extra.recv(1)==b'';extra.close();assert metrics['rejected']==1
+ finally:
+  for c in connections:c.close()
+  stop.set();runner.join(3);server.close()
+ assert not runner.is_alive()and metrics['inflight']==0

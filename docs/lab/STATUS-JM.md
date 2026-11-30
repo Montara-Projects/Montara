@@ -1,23 +1,24 @@
 # STATUS — laboratorio Chema / JM
 
-## Runtime público preservado
+## Público preservado
 - Montara **99db0ed**, Engine **e8d50a4**, Mixer **f15ff91**. MAIN/FER/Companion/Core415 intactos.
-- Rama feat/jm-r2-private-media-20261130; candidato R2 **NO activado públicamente**.
+- Rama feat/jm-r2-private-media-20261130; **NO activada públicamente**.
+- Stage, Push frío, Music y Mixer API PASS anteriores conservados; no repetidos.
 
-## R2 — Push frío resuelto, 30/11/2026
-- Base 106e679 + b121e95. Music/Mixer fríos PASS anteriores conservados, no repetidos; Stage tampoco repetido.
-- Diagnóstico reutilizado: 22 diferencias sólo en thumbnail_asset/preview/preview_ready/thumbnail/thumbnail_status.
-- Causa: descarga R2 cambiaba mtime; Engine incluye mtime_ns de vídeo y máster en claves de miniatura/preview.
-- Corrección mínima: catálogo existente conserva mtime_ns validado y lo restaura tras SHA; Engine sin cambios.
-- Entradas legacy sin timestamp legibles; no se inventa una fecha histórica.
-- **Push PASS API Linux:** editar/render/captions → cierre → evicción → nueva generación → reapertura → descarga idéntica sin rerender.
-- Review completo, timeline/revisión, shot editado, inputs/settings/stages y compose idénticos; no se excluyeron campos.
-- Cortes, cámaras, duraciones, framing/zoom, movimiento, captions/tiempos, audio/sync y exportación preservados.
-- **29 medios / 100.648.281 bytes**, **0 locales restantes** en cada cierre; mismo lote, no duplicar ahorro.
-- MP4 **8 s / 1080×1920 H.264 + AAC**, **3.516.879 bytes**; ffprobe + decode completo PASS. Objetos/workers sólo QA retirados, evidencias privadas conservadas.
-- **2 tests timestamp PASS Mac + 2 Linux**; 15 tests de almacén PASS durante desarrollo, sin skips.
-- Ensayos iniciales NameError y timeout de cierre corregidos/documentados; final confirma close_owner normal.
-- Driver puede consultar estado autenticado tras pérdida de reply; no aumenta timeout IPC ni presume cierre.
-- PrivateNetwork/DynamicUser, Owner/CSRF/generación y S3 sólo host conservados. API QA, no nueva prueba Brave/Google.
-- Portal/broker públicos JM activos, sin despliegue/reinicio. Informe: docs/lab/JM_R2_PUSH_RECOVERY_20261130.md.
-- Continuación: concurrencia S3 larga + preflight/rollback/aceptación visual antes de activar público.
+## Concurrencia R2 real — 30/11/2026
+- Base 6535009. Vídeo TuneUp completo **148.195.805 bytes**, 9 partes reales sin throttling/S3 simulado.
+- **16 operaciones de Owner B solapadas con peticiones S3 reales**, latencias 11,59–17,87 ms; mediana 13,67 ms.
+- Multipart **11,77 MiB/s**; fase cliente archivo/readback/controles **19,52 s / 7,24 MiB/s**.
+- CPU broker fase 3,55 s; campaña 16,93 % de un núcleo; VM ocupada 3,70 %.
+- RSS broker pico **104,28 MiB**, disponible VM mínimo **29,86 GiB**; scratch observado **282,77 MiB**.
+- Listener existente compartido por función: **4 ejecutores / 8 admisiones**, novena rechazada, recuperación **14,43 ms**.
+- Owner/workspace ajenos, generación antigua y referencia de A desde B rechazados.
+- Interrupción local tras parte real → resume omite parte validada y SHA íntegro; abort real → NoSuchUpload.
+- Cancelación probada en adaptador tras interrupción, NO UI/IPC de archive activo.
+- Cierres/cgroup/evicción propios QA, temporales/copia entrada/objetos propios retirados; original TuneUp rehasheado intacto.
+- **11 PASS Mac + 11 Linux**, compilación y diff-check PASS. No nuevos servicios/tokens ni desactivar protecciones.
+- PrivateNetwork/DynamicUser y S3 sólo host conservados; SessionStore QA, no nuevo Google/Brave E2E.
+- Público JM activo; **43 GiB libres redondeados**. MemoryMax público infinity / TasksMax 35470, sin cambios.
+- Informe: docs/lab/JM_R2_CONCURRENCY_20261130.md y JSON sanitizado en docs/lab/evidence/.
+- PASS del escenario **1 transferencia + otro Owner**; no capacidad máxima/SLO.
+- Pendiente estrés multitransferencia (4 archivos podrían ocupar pool), presupuestos/preflight/rollback y aceptación visual antes de publicar.

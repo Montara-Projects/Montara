@@ -474,6 +474,30 @@ def dispatch_owner(conn, web_uid:int, owner_db_root:Path, broker:DemoBroker, *, 
     raise ValueError("Invalid owner operation")
 
 
+def serve_broker_connections(listeners,handler,*,stop_event=None,metrics=None):
+    """Existing bounded listener, reusable by isolated acceptance tests."""
+    counts=metrics if metrics is not None else {}
+    counts.update(admitted=0,rejected=0,inflight=0,peak=0)
+    capacity=threading.BoundedSemaphore(8);guard=threading.Lock()
+    def run(conn,listener):
+        try:handler(conn,listener)
+        finally:
+            with guard:counts['inflight']-=1
+            capacity.release()
+    with ThreadPoolExecutor(max_workers=4,thread_name_prefix='montara-owner-control')as executor:
+        while stop_event is None or not stop_event.is_set():
+            ready,_,_=select.select(listeners,[],[],.2)
+            for listener in ready:
+                conn,_=listener.accept()
+                if not capacity.acquire(blocking=False):
+                    with guard:counts['rejected']+=1
+                    conn.close();continue
+                with guard:
+                    counts['admitted']+=1;counts['inflight']+=1
+                    counts['peak']=max(counts['peak'],counts['inflight'])
+                executor.submit(run,conn,listener)
+
+
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--bundle",required=True)
@@ -580,41 +604,30 @@ def main():
         listeners=[srv]+([owner_srv] if owner_srv is not None else [])
         # Bounded concurrency on the existing listener. A slow R2 operation
         # cannot occupy the sole control thread for unrelated Owners.
-        capacity=threading.BoundedSemaphore(8)
         def handle_connection(conn,listener):
-            try:
-                with conn:
-                    conn.settimeout(6)
-                    try:
-                        if listener is srv:
-                            reply=dispatch(conn,args.trusted_uid,args.web_uid,broker)
-                        else:
-                            reply=dispatch_owner(conn,args.web_uid,
-                                Path(args.owner_db_root),broker,
-                                h4_gid=args.web_gid if args.h4_native_isolated else None)
-                    except (ValueError,TypeError,PermissionError,BusyOwner,StaleJob,
-                            UnverifiedTarget,RuntimeError,subprocess.SubprocessError,
-                            TimeoutError,KeyError,sqlite3.Error,PrivateEngineRouteDenied) as exc:
-                        reply={"ok":False,"error":type(exc).__name__}
-                    try:
-                        if isinstance(reply, EditorFdLease):
-                            # Root passes only a connected kernel descriptor;
-                            # the web process handles the media stream itself.
-                            send_editor_fd(conn, reply)
-                        else:
-                            conn.sendall(json.dumps(reply,separators=(",",":")).encode()+b"\n")
-                    except (BrokenPipeError,ConnectionResetError,OSError):
-                        pass
-            finally:capacity.release()
-        with ThreadPoolExecutor(max_workers=4,thread_name_prefix='montara-owner-control')as executor:
-            while True:
-                ready,_,_=select.select(listeners,[],[])
-                for listener in ready:
-                    conn,_=listener.accept()
-                    if not capacity.acquire(blocking=False):
-                        conn.close() # bounded admission; caller can retry
-                        continue
-                    executor.submit(handle_connection,conn,listener)
+            with conn:
+                conn.settimeout(6)
+                try:
+                    if listener is srv:
+                        reply=dispatch(conn,args.trusted_uid,args.web_uid,broker)
+                    else:
+                        reply=dispatch_owner(conn,args.web_uid,
+                            Path(args.owner_db_root),broker,
+                            h4_gid=args.web_gid if args.h4_native_isolated else None)
+                except (ValueError,TypeError,PermissionError,BusyOwner,StaleJob,
+                        UnverifiedTarget,RuntimeError,subprocess.SubprocessError,
+                        TimeoutError,KeyError,sqlite3.Error,PrivateEngineRouteDenied) as exc:
+                    reply={"ok":False,"error":type(exc).__name__}
+                try:
+                    if isinstance(reply, EditorFdLease):
+                        # Root passes only a connected kernel descriptor;
+                        # the web process handles the media stream itself.
+                        send_editor_fd(conn, reply)
+                    else:
+                        conn.sendall(json.dumps(reply,separators=(",",":")).encode()+b"\n")
+                except (BrokenPipeError,ConnectionResetError,OSError):
+                    pass
+        serve_broker_connections(listeners,handle_connection)
 
     finally:
         srv.close()
