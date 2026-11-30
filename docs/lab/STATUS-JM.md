@@ -18,9 +18,18 @@
 - Informe/hashes/continuación: docs/lab/JM_MUSIC_MIXER_20261129.md.
 - Sin MAIN/FER/Companion, datos personales ni cambios de arquitectura.
 
-## Almacenamiento JM — 30/11/2026
-- VM: 96 GiB; antes 95 GiB usados/1.3 GiB libres (99%), después 54 GiB usados/43 GiB libres (56%).
-- Borrado autorizado de archivos audiovisuales en los dos directorios privados JM, sin worker activo; se conservaron código, modelos y metadatos. Los proyectos antiguos pueden requerir reconexión de originales.
-- R2: documentación histórica #324/#325 confirma puente en borrador HTTP 503, cuotas piloto sin identidad activa y jurisdicción EU no verificada. No confundir cuota con almacenamiento conectado.
-- P0 pendiente: verificar estado R2 actual, habilitar transporte privado real JM, persistir objetos con integridad y limpiar temporales tras cierre/error; sin fallback persistente a VM.
-- No se ha desplegado cambio de almacenamiento ni tocado MAIN/FER.
+## Almacenamiento / R2 — 30/11/2026
+- Limpieza previa autorizada: VM 43 GiB libres; runtime público sigue **99db0ed/e8d50a4/f15ff91**.
+- Rama aislada `feat/jm-r2-private-media-20261130`; transporte real R2 validado, integración pública NO activada.
+- Bucket WEUR / jurisdiction default comprobado; propietario autorizó prueba real en ese bucket.
+- Token exclusivo JM Object Read & Write, un bucket; credenciales privadas 0600 fuera de Git/logs.
+- Montara resumable → R2 → recuperación real: 1.065.774 bytes PASS.
+- INSV 90.362.209 bytes: multipart, interrupción/reanudación y SHA completo PASS; originales AMEHC rehasheados iguales.
+- Linux Owner/CSRF/socket → upload handler → R2 PASS; segundo owner 404 y sin CSRF 403; no nuevo Google real.
+- Recuperación fría con SHA/ffprobe temporal idénticos, scratch retirado; cancelación multipart real PASS.
+- Mac 28 tests PASS; Linux transporte 10 PASS previo al último ajuste incomplete, cubierto en Mac.
+- Hook opt-in no permite éxito local silencioso si R2 falla; no habilitado en servicio público.
+- PENDIENTE: mapa Owner→scope, credenciales DynamicUser, hidratación antes de guardas de archivos, resultados/descargas y ciclo completo de jobs.
+- No limpiar caches VM existentes hasta completar recuperación R2 y locks/referencias de trabajos; no borrar en after_request.
+- Ningún despliegue/reinicio, MAIN/FER/Companion o nuevos recursos. Portal/broker JM activos; VM 43 GiB libres.
+- Informe/continuación: docs/lab/JM_R2_INTEGRATION_20261130.md; referencias #324/#325/#403.
