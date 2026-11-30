@@ -1,7 +1,7 @@
 # LAB-JM — canal Owner IPC y R2 host
 
 ## Resultado y alcance
-Candidato **9103faa**, rama `feat/jm-r2-private-media-20261130`, continuación de d41aa8d/88953a0. **Canal validado en QA Linux con worker systemd real aislado y R2 real.** No activado en portal/broker públicos. Público conserva 99db0ed, Engine e8d50a4 y Mixer f15ff91.
+Candidato **9103faa + 5eee888**, rama `feat/jm-r2-private-media-20261130`, continuación de d41aa8d/88953a0. **Canal validado en QA Linux con worker systemd real aislado y R2 real.** No activado en portal/broker públicos. Público conserva 99db0ed, Engine e8d50a4 y Mixer f15ff91.
 
 No nuevos servicios persistentes, bases de datos, clientes OAuth o tokens. Se reutilizan el socket Owner, el dispatcher del broker, SessionStore/CSRF, el registro Owner/workspace, ledger/generación, verificación de cgroup/PID/UID y el FD HTTP privado. Los procesos y sockets transitorios de aceptación no son un segundo sistema de producto.
 
@@ -30,6 +30,7 @@ La prueba usa identidades sintéticas emitidas por el SessionStore real de QA, n
 ## Regresiones
 - Mac: **47 PASS + 38 subtests**, contrato IPC, fences, lifecycle y supervisor relacionados.
 - Linux: **27 PASS + 10 subtests**, nuevo IPC/broker y gateway Owner H3 existente.
+- Fence final: se valida la selección activa contra la raíz Owner ANTES de recorrer carpetas host; **12 PASS** focales Mac.
 - Intento de ejecutar H3 en Mac: 14 fallos de plataforma de sockets Unix/Linux; mismos tests repetidos en Linux PASS, sin skips ni relajar expectativas.
 - Harness actualizado para ejecutar cliente limpio tuvo un fallo de imports por namespace al iniciar exec; corregido únicamente en el harness y repetido PASS. Informe anterior y final conservados.
 
