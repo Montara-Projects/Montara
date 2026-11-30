@@ -1,24 +1,22 @@
 # STATUS — laboratorio Chema / JM
 
 ## Runtime público preservado
-- Montara **99db0ed**, Engine **e8d50a4**, Mixer **f15ff91**; sin cambios MAIN/FER/Companion.
-- Music/Mixer y Stage/Push anteriores: informes JM_MUSIC_MIXER_20261129.md y JM_STAGE_PUSH_20261129.md.
+- Montara **99db0ed**, Engine **e8d50a4**, Mixer **f15ff91**. MAIN/FER/Companion/Core #415 intactos.
+- Music/Mixer y Stage/Push: informes JM_MUSIC_MIXER_20261129.md y JM_STAGE_PUSH_20261129.md.
 
-## R2 — continuación 30/11/2026
-- Rama `feat/jm-r2-private-media-20261130`, candidato **d41aa8d**; NO desplegado.
-- Token anterior y bucket WEUR/default conservados; autorización de propietario para pruebas reales vigente.
-- Catálogo JSON Owner/workspace en StateDirectory existente: refs, SHA y recuperación por proyecto, sin nueva DB/servicio.
-- Checkpoint valida copia remota íntegra antes de evicción; conserva JSON/ediciones y rechaza symlinks, locks y estados activos.
-- Hook de hidratación antes del guard + carga inicial y referencia de uploads opt-in implementados.
-- Broker opt-in jmlab archiva tras cgroup vacío y antes de liberar ledger; error R2 conserva stopping.
-- Mac **79 PASS + 53 subtests**; Linux **20 PASS** de transporte/workspace/broker.
-- Registro Owner real: 2 asociaciones correctas/únicas verificadas read-only; sin SQLite modificada.
-- AMEHC: 8 archivos / **96.557.945 bytes** retirados y recuperados en instancia fría, SHA y ediciones iguales.
-- MP4/MP3 restaurados: ffprobe/decode PASS; originales rehasheados iguales.
-- 360: INSV raw preservado; NO aceptación de edición 360 cosida. Audio de mismo reloj extraído del vídeo real.
-- Prueba host QA, NO recorridos completos de API Stage/Push/Mixer ni navegador público.
-- BLOQUEO DE ACTIVACIÓN: worker PrivateNetwork=yes; falta factory/IPC Owner hacia almacenamiento en broker host.
-- No desactivar PrivateNetwork ni entregar credencial global del bucket a workers; callbacks aún no habilitados en runtime.
-- Pendiente: archivo/hidratación por petición y descarga real, prueba completa de cierre/reapertura, entonces despliegue JM.
-- VM encontrada TERMINATED, misma instancia arrancada; idle intacto, portal/broker activos; libre **42.87 GiB**.
-- Informe y continuación exacta: docs/lab/JM_R2_LIFECYCLE_20261130.md.
+## R2 / Owner IPC — 30/11/2026
+- Rama `feat/jm-r2-private-media-20261130`, candidato **9103faa**, NO activado públicamente.
+- Socket/dispatcher Owner existente: media_owner hydrate/archive con sesión+CSRF+workspace+generación.
+- Peer web UID, propiedad, ledger/cgroup/PID/UID y referencias contenidos verificados; no keys/URLs del cliente.
+- Config S3 root-only instalada para broker host jmlab; token anterior, sin secretos a workers.
+- PrivateNetwork=yes y DynamicUser=yes conservados y comprobados en worker systemd real.
+- QA real AMEHC: IPC→worker FFmpeg→archivo R2→descarga MP4, ffprobe/decode PASS; 838.626 bytes.
+- Otro Owner, generación antigua y ruta externa rechazados. Worker no puede leer config del host.
+- Error y cancelación: scratch limpio; close_owner: cgroup vacío antes de evicción, ediciones idénticas.
+- Cliente de QA usa exec limpio, sin memoria heredada del cliente S3 del broker.
+- Mac **47 PASS + 38 subtests**; Linux **27 PASS + 10 subtests** (IPC/broker/gateway H3).
+- Identidades QA SessionStore, no nuevo Google Login; worker fixture FFmpeg, NO E2E Stage/Push/Mixer visual.
+- Hooks gateway hidratación/archivo opt-in conectados; flags/config pública todavía sin activar.
+- Rollback QA ejercitado; objetos/worker QA retirados. Público portal/broker activos; libre **42.83 GiB**.
+- Pendiente público: E2E editor real, candidato/rollback, concurrencia/latencia para transferencias largas.
+- Informe exacto: docs/lab/JM_R2_OWNER_IPC_20261130.md; anterior JM_R2_LIFECYCLE_20261130.md.
