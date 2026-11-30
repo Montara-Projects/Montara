@@ -186,6 +186,8 @@ def reconnect_preview_original(path, uploads_root) -> dict | None:
     return next(iter(matches.values())) if len(matches)==1 else None
 
 def register_resumable_upload(app, data_root, classify):
+    if app.config.get('MONTARA_STORAGE_BACKEND', 'vm') not in ('vm', 'r2'):
+        raise ValueError('Unknown media storage backend; refusing local fallback')
     root = Path(data_root).resolve() / 'Uploads'
     limit = 256 * 1024**2 if os.environ.get('MONTARA_SESSION_TOKEN') else 30 * 1024**3
     # MONTARA_PRIVATE_PROXY_LIMIT_MIB is set ONLY inside an isolated Owner
@@ -239,6 +241,10 @@ def register_resumable_upload(app, data_root, classify):
 
     @app.post('/montara/uploads')
     def upload_create():
+        if app.config.get('MONTARA_STORAGE_BACKEND') == 'r2' and (
+                app.extensions.get('montara_r2_storage') is None or
+                app.config.get('MONTARA_R2_OWNER_SCOPE') not in ('amehc', 't4t', 'fergardel')):
+            return failure('Private cloud storage is not configured. No upload started.', 503)
         body = request.get_json(silent=True) or {}
         name, size, fingerprint = body.get('name'), body.get('size'), body.get('fingerprint')
         if not isinstance(name, str) or not name or Path(name).name != name or '\\' in name or len(name) > 200:
@@ -267,6 +273,8 @@ def register_resumable_upload(app, data_root, classify):
         if not isinstance(fingerprint, str) or not re.fullmatch('[a-f0-9]{64}', fingerprint):
             return failure('Invalid file fingerprint.')
         record = dict(name=name, size=size, fingerprint=fingerprint, complete=False)
+        if app.config.get('MONTARA_STORAGE_BACKEND') == 'r2':
+            record['storage_backend'] = 'r2'
         video_preview = body.get('video_preview', False)
         if not isinstance(video_preview, bool):
             return failure('Invalid video preview mode.')
@@ -324,6 +332,8 @@ def register_resumable_upload(app, data_root, classify):
                 fcntl.flock(lock, fcntl.LOCK_EX)
                 try:
                     data = load(work)
+                    if data.get('storage_backend') == 'r2' and app.config.get('MONTARA_STORAGE_BACKEND') != 'r2':
+                        return failure('Private cloud storage must be restored before retrying.', 503)
                 except FileNotFoundError:
                     return missing_chunk(upload_id)
                 if request.method == 'GET':
@@ -376,6 +386,8 @@ def register_resumable_upload(app, data_root, classify):
             with (work / 'upload.lock').open('a') as lock:
                 fcntl.flock(lock, fcntl.LOCK_EX)
                 data = load(work)
+                if data.get('storage_backend') == 'r2' and app.config.get('MONTARA_STORAGE_BACKEND') != 'r2':
+                    return failure('Private cloud storage must be restored before retrying.', 503)
                 if not data.get('complete'):
                     source = work / 'source.part'
                     staged = work / data['name']
@@ -417,6 +429,22 @@ def register_resumable_upload(app, data_root, classify):
                     data['complete'] = True
                     save(work / 'upload.json', data)
                 path = work / data.get('restored', data['name'])
+                if app.config.get('MONTARA_STORAGE_BACKEND') == 'r2':
+                    # Set only by the trusted per-owner worker bootstrap. Never
+                    # take bucket, credentials or tenant scope from request JSON.
+                    storage = app.extensions.get('montara_r2_storage')
+                    scope = app.config.get('MONTARA_R2_OWNER_SCOPE')
+                    if storage is None or scope not in ('amehc', 't4t', 'fergardel'):
+                        return failure('Private cloud storage is not configured. Upload not published.', 503)
+                    try:
+                        receipt = storage.put_file('pilot/' + scope + '/' + upload_id,
+                            path, work / 'r2-upload.json')
+                    except Exception:
+                        # Retain bytes for an explicit retry, never report local
+                        # persistence as a successful R2 upload or log credentials.
+                        return failure('Private cloud upload failed. Retry; your original is unchanged.', 503)
+                    data['r2'] = receipt
+                    save(work / 'upload.json', data)
                 if data.get('compact_preview'):
                     import soundfile as sf
                     return jsonify(master=[dict(path=str(path), name=path.name, kind='master',
