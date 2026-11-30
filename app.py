@@ -378,7 +378,6 @@ def create_montara_app(data_root: Path = DEFAULT_DATA, samples: bool = True):
 
     # ---- mixer: one song, separate tracks -> auto-mix -> faders -> master MP3 ----
     mix_jobs: dict[str, dict] = {}
-    app.extensions["montara_mix_jobs"] = mix_jobs
     mix_lock = threading.Lock()  # the mixer engine keeps module-level state: one job at a time
 
     def _mix_worker(job_id: str, action: str, payload: dict) -> None:
