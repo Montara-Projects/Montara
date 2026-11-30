@@ -35,14 +35,14 @@ Reutilizado `urano/r2_private_s3.py` histórico de #324/#325 y PR #403, sin fusi
 | Segunda identidad / CSRF ausente | 404 / 403, respectivamente |
 | Recuperación fría y metadatos de tiempo/streams | SHA y ffprobe idénticos; no equivale a un nuevo E2E de sincronización Stage |
 | Mac regresión resumable + transporte | 28 PASS; dependencias instaladas solo en entorno temporal de QA |
-| Linux transporte candidato | 10 PASS (antes del último ajuste de estado incomplete, cubierto en Mac) |
+| Linux transporte candidato | 10 PASS, repetidos con el ajuste de estado incomplete |
 
 Primer intento de pruebas de audio en Mac: 2 fallos por faltar NumPy/soundfile en entorno nuevo, resueltos instalándolos allí y repitiendo suite. Primer Owner en Mac no es ejecutable fielmente por SO_PEERCRED Linux; se repitió satisfactoriamente en VM sin cambiar la seguridad para emularlo.
 
 No se han procesado 455 vídeos ni transferido 38 GB. INSV se valida como transporte opaco: Stage sigue exigiendo 360 cosido MP4, sin habilitar formatos no soportados.
 
 ## Almacenamiento y conservación
-VM: 43 GiB libres antes/después (56%); no limpieza de datos existentes. Fuentes de AMEHC intactas. Temporales de aceptación se retiraron solo en sus directorios privados; informes/journals/código pequeños se conservan. Credenciales permanecen protegidas. Portal y broker JM siguen activos sin reinicios.
+VM: aproximadamente 43 GiB libres al inicio, **42.54 GiB** finales (56%); no limpieza de datos existentes. Fuentes de AMEHC intactas. Temporales de aceptación se retiraron solo en sus directorios privados; informes/journals/código pequeños se conservan. Credenciales permanecen protegidas. Portal y broker JM siguen activos sin reinicios.
 
 ## Pendiente antes de activar R2 en público
 1. Conectar la identidad Owner real al scope privado y entregar credenciales al worker DynamicUser mediante mecanismo seguro existente; no volver legible el secreto globalmente.

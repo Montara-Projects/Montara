@@ -27,9 +27,9 @@
 - INSV 90.362.209 bytes: multipart, interrupción/reanudación y SHA completo PASS; originales AMEHC rehasheados iguales.
 - Linux Owner/CSRF/socket → upload handler → R2 PASS; segundo owner 404 y sin CSRF 403; no nuevo Google real.
 - Recuperación fría con SHA/ffprobe temporal idénticos, scratch retirado; cancelación multipart real PASS.
-- Mac 28 tests PASS; Linux transporte 10 PASS previo al último ajuste incomplete, cubierto en Mac.
+- Mac 28 tests PASS; Linux transporte 10 PASS, repetidos con el ajuste incomplete.
 - Hook opt-in no permite éxito local silencioso si R2 falla; no habilitado en servicio público.
 - PENDIENTE: mapa Owner→scope, credenciales DynamicUser, hidratación antes de guardas de archivos, resultados/descargas y ciclo completo de jobs.
 - No limpiar caches VM existentes hasta completar recuperación R2 y locks/referencias de trabajos; no borrar en after_request.
-- Ningún despliegue/reinicio, MAIN/FER/Companion o nuevos recursos. Portal/broker JM activos; VM 43 GiB libres.
+- Ningún despliegue/reinicio, MAIN/FER/Companion o nuevos recursos. Portal/broker JM activos; VM **42.54 GiB** libres.
 - Informe/continuación: docs/lab/JM_R2_INTEGRATION_20261130.md; referencias #324/#325/#403.
