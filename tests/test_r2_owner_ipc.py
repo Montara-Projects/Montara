@@ -40,3 +40,19 @@ def test_active_project_reference_fenced_before_directory_scan(tmp_path):
  b=DemoBroker.__new__(DemoBroker);b.editor_connect_owner=lambda *args:SimpleNamespace(close=lambda:None)
  b.owner_media=lambda *args:SimpleNamespace(_root=root,_media_path=lambda p:(_ for _ in ()).throw(AssertionError('foreign root must fail before lookup')))
  with pytest.raises(RuntimeError):b.media_owner('a',str(uuid.uuid4()),1,'archive',['@active'])
+
+def test_slow_owner_does_not_block_two_other_owner_operations():
+ import threading,concurrent.futures,time
+ from urano.private_broker_service import serialized_owner_operation
+ entered=threading.Event();release=threading.Event()
+ class Broker:
+  @serialized_owner_operation
+  def operation(self,owner,slow=False):
+   if slow:entered.set();assert release.wait(2)
+   return owner
+ broker=Broker()
+ with concurrent.futures.ThreadPoolExecutor(max_workers=3)as pool:
+  first=pool.submit(broker.operation,'slow-owner',True);assert entered.wait(1)
+  a=pool.submit(broker.operation,'owner-b');b=pool.submit(broker.operation,'owner-c')
+  try:assert a.result(timeout=.5)=='owner-b'and b.result(timeout=.5)=='owner-c'and not first.done()
+  finally:release.set()

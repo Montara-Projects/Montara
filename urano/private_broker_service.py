@@ -18,6 +18,9 @@ import stat
 import stat
 import subprocess
 import time
+import threading
+from functools import wraps
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from urano.private_owner_admission import verify_owner_and_project,OwnerAdmissionDenied
@@ -87,6 +90,18 @@ class SystemdDirect:
         cmd(["/usr/bin/systemctl","--system","stop","--no-block",unit+".service"])
 
 
+_OWNER_LOCK_GUARD=threading.Lock()
+
+def serialized_owner_operation(function):
+    @wraps(function)
+    def call(self,owner_id=OWNER,*args,**kwargs):
+        with _OWNER_LOCK_GUARD:
+            if not hasattr(self,'_owner_operation_locks'):self._owner_operation_locks={}
+            lock=self._owner_operation_locks.setdefault(owner_id,threading.RLock())
+        with lock:return function(self,owner_id,*args,**kwargs)
+    return call
+
+
 class DemoBroker:
     def __init__(self,bundle,*,jm_bundle=None,resources=None,private_preview_limit_mib=256,worker_script=None,ledger_path=None,instance=H4Instance(),private_media_factory=None):
         self.bundle=Path(bundle)
@@ -114,6 +129,7 @@ class DemoBroker:
             except Exception:
                 pass  # retain orphaned/stopping state; deny new launch
 
+    @serialized_owner_operation
     def media_owner(self,owner_id,project_id,generation,action,references):
         # This existing FD grant independently checks ledger generation,
         # cgroup, PID, socket ownership and SO_PEERCRED. Close the proof FD:
@@ -181,6 +197,7 @@ class DemoBroker:
         return factory().bind_workspace(root,project_id)
 
     @guarded_owner_start
+    @serialized_owner_operation
     def demo_start(self, owner_id=OWNER, project_id=PROJECT):
         if getattr(self,'private_media_factory',None) is not None:
             if self.ledger.unverified_for_owner(owner_id):raise BusyOwner('Owner has unfinished work')
@@ -337,6 +354,7 @@ class DemoBroker:
                     "active_project_id":lease.project_id}
         return {"ok":True,"state":"on","active_project_id":lease.project_id}
 
+    @serialized_owner_operation
     def stop_owner(self, owner_id, project_id):
         jobs=self.ledger.unverified_for_owner(owner_id)
         if len(jobs)!=1 or jobs[0].project_id!=project_id:
@@ -555,10 +573,11 @@ def main():
             os.chmod(owner_socket,0o660)
             owner_srv.listen(8)
         listeners=[srv]+([owner_srv] if owner_srv is not None else [])
-        while True:
-            ready,_,_=select.select(listeners,[],[])
-            for listener in ready:
-                conn,_=listener.accept()
+        # Bounded concurrency on the existing listener. A slow R2 operation
+        # cannot occupy the sole control thread for unrelated Owners.
+        capacity=threading.BoundedSemaphore(8)
+        def handle_connection(conn,listener):
+            try:
                 with conn:
                     conn.settimeout(6)
                     try:
@@ -581,6 +600,17 @@ def main():
                             conn.sendall(json.dumps(reply,separators=(",",":")).encode()+b"\n")
                     except (BrokenPipeError,ConnectionResetError,OSError):
                         pass
+            finally:capacity.release()
+        with ThreadPoolExecutor(max_workers=4,thread_name_prefix='montara-owner-control')as executor:
+            while True:
+                ready,_,_=select.select(listeners,[],[])
+                for listener in ready:
+                    conn,_=listener.accept()
+                    if not capacity.acquire(blocking=False):
+                        conn.close() # bounded admission; caller can retry
+                        continue
+                    executor.submit(handle_connection,conn,listener)
+
     finally:
         srv.close()
         if owner_srv is not None:

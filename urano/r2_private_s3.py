@@ -236,6 +236,7 @@ class PrivateR2S3Storage:
                 self._verify_head(key,existing['size'],existing['sha256'])
                 return existing
             receipt=self.put_file(key,path,self._root/'.r2-journals'/key.rsplit('/',1)[1])
+            if receipt['sha256']!=sha.hexdigest():raise R2StorageConfigurationError('media changed while archiving; retry')
             with self.processing_file(key,sha256=receipt['sha256'],size=receipt['size'],scratch=self._root):pass
             data=self._catalogue();data['files'][relative]=receipt;self._save_catalogue(data)
             return receipt

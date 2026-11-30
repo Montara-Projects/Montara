@@ -1,23 +1,24 @@
 # STATUS — laboratorio Chema / JM
 
 ## Runtime público preservado
-- Montara **99db0ed**, Engine **e8d50a4**, Mixer **f15ff91**. MAIN/FER/Companion/Core #415 intactos.
-- Music/Mixer y Stage/Push: informes JM_MUSIC_MIXER_20261129.md y JM_STAGE_PUSH_20261129.md.
+- Montara **99db0ed**, Engine **e8d50a4**, Mixer **f15ff91**. MAIN/FER/Companion/Core #415 sin cambios de código/runtime.
+- R2 candidato en feat/jm-r2-private-media-20261130: NO activado públicamente.
 
-## R2 / Owner IPC — 30/11/2026
-- Rama `feat/jm-r2-private-media-20261130`, candidato **9103faa + 5eee888**, NO activado públicamente.
-- Socket/dispatcher Owner existente: media_owner hydrate/archive con sesión+CSRF+workspace+generación.
-- Peer web UID, propiedad, ledger/cgroup/PID/UID y referencias contenidos verificados; no keys/URLs del cliente.
-- Config S3 root-only instalada para broker host jmlab; token anterior, sin secretos a workers.
-- PrivateNetwork=yes y DynamicUser=yes conservados y comprobados en worker systemd real.
-- QA real AMEHC: IPC→worker FFmpeg→archivo R2→descarga MP4, ffprobe/decode PASS; 838.626 bytes.
-- Otro Owner, generación antigua y ruta externa rechazados. Worker no puede leer config del host.
-- Error y cancelación: scratch limpio; close_owner: cgroup vacío antes de evicción, ediciones idénticas.
-- Cliente de QA usa exec limpio, sin memoria heredada del cliente S3 del broker.
-- Fence final de selección activa fuera del Owner: **12 PASS** focales Mac.
-- Mac **47 PASS + 38 subtests**; Linux **27 PASS + 10 subtests** (IPC/broker/gateway H3).
-- Identidades QA SessionStore, no nuevo Google Login; worker fixture FFmpeg, NO E2E Stage/Push/Mixer visual.
-- Hooks gateway hidratación/archivo opt-in conectados; flags/config pública todavía sin activar.
-- Rollback QA ejercitado; objetos/worker QA retirados. Público portal/broker activos; libre **42.83 GiB**.
-- Pendiente público: E2E editor real, candidato/rollback, concurrencia/latencia para transferencias largas.
-- Informe exacto: docs/lab/JM_R2_OWNER_IPC_20261130.md; anterior JM_R2_LIFECYCLE_20261130.md.
+## R2 — editor real, 30/11/2026
+- Base 9103faa + 5eee888; Owner IPC, R2 host-only, DynamicUser y PrivateNetwork conservados.
+- AMEHC ausente; propietario autorizó TuneUp. Fragmentos reales de vídeo/audio y equirectangular cosido, originales intactos.
+- App Montara real + gateway + worker systemd: importación PASS por API, no navegador.
+- R2 QA: **3 objetos / 7.948.456 bytes** por catálogo tras importar.
+- Stage draft/prepare aceptados; GET wizard/status posterior devuelve 503 desde gateway.
+- Journal worker registra status 200 hasta 13:04:39 UTC: causa del 503 aún por aislar entre canal/hidratación/respuesta.
+- Render Stage/Push, Music/Mixer y reapertura fría: BLOCKED, no alcanzados en esta intervención.
+- Concurrencia: listener limitado 4 ejecutores/8 admisiones; serialización por Owner. Test PASS.
+- Concurrencia real S3 larga: pendiente; detector de transferencia no produjo medición válida.
+- Catálogo rechaza cambio SHA entre hash inicial y subida; sin fallback VM.
+- **42 tests + 34 subtests PASS Mac**; no representan aceptación Linux completa.
+- Drivers reales guardados en tests/e2e_r2_real_editor_linux.py y r2_real_editor_{client,worker}.py.
+- Workers propios QA detenidos; portal/broker JM activos; disco **43 GiB libres redondeados**.
+- VM autoapagada durante preparación; arrancada instancia existente sin desactivar idle.
+- Work portal encontrado inactive tras arranque: no se modificó ni se declara PASS global.
+- Continuación: diagnosticar 503 con estas muestras, completar módulos y descarga fría, luego concurrencia S3 real.
+- Informe: docs/lab/JM_R2_REAL_EDITOR_20261130.md. Anterior: JM_R2_OWNER_IPC_20261130.md.
