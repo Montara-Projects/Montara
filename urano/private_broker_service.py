@@ -463,6 +463,16 @@ def dispatch_owner(conn, web_uid:int, owner_db_root:Path, broker:DemoBroker, *, 
     op,owner_id,project_id=verify_owner_and_project(data,owner_db_root=owner_db_root)
     if op=="status_owner":
         return broker.owner_engine_status(owner_id)
+    if media_submit is not None and getattr(broker,'private_media_factory',None) is not None:
+        # Start/reopen/close can hydrate or checkpoint R2 too. Never run
+        # these potentially long transfers on the reserved control executor.
+        if op=="ensure_owner":return media_submit(broker.ensure_owner,owner_id,project_id)
+        if op=="close_owner":return media_submit(broker.stop_owner,owner_id,project_id)
+        if op=="open_owner":
+            def opened():
+                result=broker.demo_start(owner_id,project_id)
+                return {"ok":True,"project_id":project_id,"state":"ready","generation":result["generation"]}
+            return media_submit(opened)
     if op=="ensure_owner":
         return broker.ensure_owner(owner_id,project_id)
     if op=="open_owner":
