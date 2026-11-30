@@ -13,8 +13,11 @@ import json
 import hashlib
 import tempfile
 import fcntl
+import uuid
+import threading
+import shutil
 from pathlib import Path
-from contextlib import contextmanager
+from contextlib import contextmanager, ExitStack
 import re
 from typing import Any
 
@@ -35,7 +38,7 @@ class PrivateR2S3Storage:
 
     @staticmethod
     def _key(key: str) -> str:
-        if not isinstance(key, str) or not re.fullmatch(r'pilot/(?:fergardel|amehc|t4t)/[0-9a-f]{32}', key):
+        if not isinstance(key, str) or not re.fullmatch(r'(?:pilot/(?:fergardel|amehc|t4t)/[0-9a-f]{32}|workspaces/[0-9a-f]{32}/[0-9a-f]{64})', key):
             raise R2StorageConfigurationError('invalid private object key')
         return key
 
@@ -150,6 +153,179 @@ class PrivateR2S3Storage:
             self._verify_head(key,before.st_size,sha)
             state['complete']=True;save(state)
             return identity
+
+    def bind_workspace(self, root, workspace_id):
+        """Namespace comes ONLY from broker-verified Owner workspace registry.
+
+        This reuses the existing Owner UUID; no email map or second identity DB.
+        Call before constructing the app or its path-existence guards.
+        """
+        parsed=uuid.UUID(workspace_id)
+        if str(parsed)!=workspace_id: raise R2StorageConfigurationError('noncanonical workspace')
+        root=Path(root)
+        if root.is_symlink() or not root.is_dir() or root.stat().st_mode & 0o077:
+            raise R2StorageConfigurationError('private Owner root required')
+        self._root=root.resolve(strict=True);self._workspace=parsed.hex
+        self._workspace_mutex=threading.RLock();self._workspace_depth=0
+        self._catalogue() # reject another Owner's catalogue before serving
+        return self
+
+    _MEDIA_ROOTS=frozenset(('Projects','Uploads','Sessions','Mastering','Music','Mixer','WizardUploads','Branding'))
+    _MEDIA_SUFFIXES=frozenset(('.mp4','.mov','.insv','.mkv','.webm','.wav','.mp3','.flac','.ogg','.opus','.wv','.m4a','.aif','.aiff','.png','.jpg','.jpeg'))
+
+    def _media_path(self, relative):
+        path=Path(relative)
+        if path.is_absolute() or not path.parts or any(p in ('.','..') for p in path.parts) or path.parts[0] not in self._MEDIA_ROOTS:
+            raise R2StorageConfigurationError('media outside Owner workspace')
+        current=self._root
+        for part in path.parts:
+            current=current/part
+            if current.is_symlink():raise R2StorageConfigurationError('linked media path')
+        return current
+
+    def _object_key(self,relative,sha):
+        return 'workspaces/'+self._workspace+'/'+hashlib.sha256((relative+'\0'+sha).encode()).hexdigest()
+
+    def _catalogue(self):
+        path=self._root/'.r2-media.json'
+        if path.is_symlink():raise R2StorageConfigurationError('linked catalogue')
+        if not path.exists():return dict(workspace=self._workspace,files={})
+        if path.stat().st_size>16*1024**2:raise R2StorageConfigurationError('catalogue exceeds limit')
+        data=json.loads(path.read_text())
+        if data.get('workspace')!=self._workspace or not isinstance(data.get('files'),dict):
+            raise R2StorageConfigurationError('catalogue Owner mismatch')
+        for relative,receipt in data['files'].items():
+            self._media_path(relative)
+            if not re.fullmatch('[a-f0-9]{64}',str(receipt.get('sha256'))) or type(receipt.get('size')) is not int or receipt['size']<=0 or receipt.get('key')!=self._object_key(relative,receipt['sha256']):
+                raise R2StorageConfigurationError('invalid Owner object reference')
+        return data
+
+    def _save_catalogue(self,data):
+        fd,name=tempfile.mkstemp(dir=self._root,prefix='.r2-catalogue-')
+        try:
+            with os.fdopen(fd,'w')as out:
+                json.dump(data,out);out.flush();os.fsync(out.fileno())
+            os.replace(name,self._root/'.r2-media.json')
+        finally:
+            if os.path.exists(name):os.unlink(name)
+
+    @contextmanager
+    def workspace_lock(self):
+        with self._workspace_mutex:
+            if self._workspace_depth:
+                yield
+                return
+            path=self._root/'.r2-media.lock'
+            if path.is_symlink():raise R2StorageConfigurationError('linked workspace lock')
+            with path.open('a')as lock:
+                os.chmod(path,0o600);fcntl.flock(lock,fcntl.LOCK_EX)
+                self._workspace_depth+=1
+                try:yield
+                finally:self._workspace_depth-=1
+
+    def archive_workspace_media(self, path):
+        """Publish one completed upload into the existing workspace catalogue."""
+        with self.workspace_lock():
+            path=Path(path);relative=str(path.relative_to(self._root));self._media_path(relative)
+            sha=hashlib.sha256()
+            with path.open('rb')as src:
+                for chunk in iter(lambda:src.read(1024**2),b''):sha.update(chunk)
+            key=self._object_key(relative,sha.hexdigest())
+            receipt=self.put_file(key,path,self._root/'.r2-journals'/key.rsplit('/',1)[1])
+            with self.processing_file(key,sha256=receipt['sha256'],size=receipt['size'],scratch=self._root):pass
+            data=self._catalogue();data['files'][relative]=receipt;self._save_catalogue(data)
+            return receipt
+
+    def checkpoint_workspace(self, *, idle, evict=True):
+        """Persist all managed audiovisual outputs and remove verified idle cache.
+
+        Caller must hold the existing job/admission barrier for this whole call.
+        HTTP response completion alone is NOT proof that async work is idle.
+        No metadata, captions, edits, original external files or symlinks removed.
+        """
+        if not callable(idle):raise R2StorageConfigurationError('idle proof required')
+        with self.workspace_lock(), ExitStack() as barriers:
+            if not idle():raise R2StorageConfigurationError('workspace has active work')
+            for area in self._MEDIA_ROOTS:
+                folder=self._root/area
+                if not folder.exists():continue
+                for name in ('worker.lock','.pipeline.lock'):
+                    for lock_path in folder.rglob(name):
+                        self._media_path(str(lock_path.relative_to(self._root)))
+                        handle=barriers.enter_context(lock_path.open('a'))
+                        try:fcntl.flock(handle,fcntl.LOCK_EX|fcntl.LOCK_NB)
+                        except BlockingIOError as exc:raise R2StorageConfigurationError('active processing lock')from exc
+            for group,filename in (('Sessions','session.json'),('Mastering','job.json')):
+                for record in (self._root/group).glob('*/'+filename):
+                    if record.is_symlink() or record.stat().st_size>8*1024**2:raise R2StorageConfigurationError('unsafe job metadata')
+                    job=json.loads(record.read_text())
+                    if job.get('status') in ('detecting','preparing','rendering','running','queued','cancelling'):
+                        raise R2StorageConfigurationError('persisted job remains active')
+            data=self._catalogue();candidates=[]
+            for area in sorted(self._MEDIA_ROOTS):
+                folder=self._root/area
+                if folder.is_symlink():raise R2StorageConfigurationError('linked media root')
+                if not folder.exists():continue
+                for directory,dirs,files in os.walk(folder,followlinks=False):
+                    dirs[:]=[d for d in dirs if not (Path(directory)/d).is_symlink()]
+                    for name in files:
+                        path=Path(directory)/name
+                        if path.is_symlink() or path.suffix.lower() not in self._MEDIA_SUFFIXES or not path.stat().st_size:continue
+                        relative=str(path.relative_to(self._root));self._media_path(relative)
+                        candidates.append((relative,path))
+            if len(candidates)>50000:raise R2StorageConfigurationError('workspace media limit')
+            removed=0
+            for relative,path in candidates:
+                if not idle():raise R2StorageConfigurationError('workspace became busy')
+                before=path.stat();sha=hashlib.sha256()
+                with path.open('rb')as src:
+                    for chunk in iter(lambda:src.read(1024**2),b''):sha.update(chunk)
+                key=self._object_key(relative,sha.hexdigest())
+                journal=self._root/'.r2-journals'/key.rsplit('/',1)[1]
+                receipt=self.put_file(key,path,journal)
+                # Full remote readback precedes any local deletion; HEAD alone
+                # is insufficient proof that a recoverable copy was saved.
+                if evict:
+                    with self.processing_file(key,sha256=receipt['sha256'],size=receipt['size'],scratch=self._root)as verified:
+                        pass
+                data['files'][relative]=receipt;self._save_catalogue(data)
+                if evict:
+                    after=path.stat()
+                    if not idle() or (before.st_ino,before.st_size,before.st_mtime_ns)!=(after.st_ino,after.st_size,after.st_mtime_ns):
+                        raise R2StorageConfigurationError('media changed; local cache retained')
+                    self._media_path(relative);path.unlink();removed+=before.st_size
+            return dict(files=len(candidates),removed_bytes=removed)
+
+    def hydrate_workspace(self, paths):
+        """Restore selected projects/media and their JSON references, before guards."""
+        with self.workspace_lock():
+            data=self._catalogue();wanted=set();seen=set();pending=list(paths)
+            def refs(value):
+                if isinstance(value,str) and value.startswith(str(self._root)+os.sep):pending.append(value)
+                elif isinstance(value,dict):
+                    for v in value.values():refs(v)
+                elif isinstance(value,list):
+                    for v in value:refs(v)
+            while pending:
+                value=Path(pending.pop())
+                try:relative=str(value.relative_to(self._root))
+                except ValueError:raise R2StorageConfigurationError('foreign workspace reference')
+                if relative in seen:continue
+                seen.add(relative);path=self._media_path(relative)
+                wanted.update(k for k in data['files'] if k==relative or k.startswith(relative+os.sep))
+                records=[path] if path.suffix=='.json' else list(path.rglob('*.json')) if path.is_dir() else []
+                if len(records)>10000:raise R2StorageConfigurationError('project metadata limit')
+                for record in records:
+                    if record.is_symlink() or record.stat().st_size>8*1024**2:raise R2StorageConfigurationError('unsafe project metadata')
+                    refs(json.loads(record.read_text()))
+            missing=[(r,self._media_path(r),data['files'][r])for r in wanted if not self._media_path(r).exists()]
+            required=sum(v['size']for _,_,v in missing)
+            if shutil.disk_usage(self._root).free<required+512*1024**2:raise R2StorageConfigurationError('insufficient processing scratch')
+            for relative,path,receipt in missing:
+                path.parent.mkdir(mode=0o700,parents=True,exist_ok=True)
+                self._media_path(relative)
+                self.download_file(receipt['key'],path,sha256=receipt['sha256'],size=receipt['size'])
+            return dict(files=len(missing),bytes=required)
 
     def abort_upload(self,key,journal):
         """Explicit cancellation of this incomplete upload only; no object purge."""

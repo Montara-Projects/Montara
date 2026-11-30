@@ -88,8 +88,11 @@ class SystemdDirect:
 
 
 class DemoBroker:
-    def __init__(self,bundle,*,jm_bundle=None,resources=None,private_preview_limit_mib=256,worker_script=None,ledger_path=None,instance=H4Instance()):
+    def __init__(self,bundle,*,jm_bundle=None,resources=None,private_preview_limit_mib=256,worker_script=None,ledger_path=None,instance=H4Instance(),private_media_factory=None):
         self.bundle=Path(bundle)
+        if private_media_factory is not None and (instance.name!='jmlab' or not callable(private_media_factory)):
+            raise ValueError('R2 lifecycle is restricted to operator-configured LAB-JM')
+        self.private_media_factory=private_media_factory
         # Only an operator-selected, root-owned script may enter this
         # existing systemd worker launcher; never a browser value.
         self.worker_script=trusted_operator_worker_script(
@@ -111,8 +114,25 @@ class DemoBroker:
             except Exception:
                 pass  # retain orphaned/stopping state; deny new launch
 
+    def owner_media(self,owner_id,project_id):
+        factory=getattr(self,'private_media_factory',None)
+        if factory is None:return None
+        from urano.worker_state_policy import owner_state_directory
+        root=Path('/var/lib/private')/owner_state_directory(owner_id,instance=self.ledger.instance)
+        # No root or object key may be supplied by the browser. Owner and
+        # workspace were independently verified by existing admission.
+        if not root.exists():return None
+        return factory().bind_workspace(root,project_id)
+
     @guarded_owner_start
     def demo_start(self, owner_id=OWNER, project_id=PROJECT):
+        if getattr(self,'private_media_factory',None) is not None:
+            if self.ledger.unverified_for_owner(owner_id):raise BusyOwner('Owner has unfinished work')
+            media=self.owner_media(owner_id,project_id)
+            if media is not None:
+                settings=media._root/'config.json'
+                selected=json.loads(settings.read_text()).get('last_project_path') if settings.exists() else None
+                if selected:media.hydrate_workspace([selected])
         lease=self.ledger.start_trusted(owner_id,project_id)
         unit=self.ledger.reserve_target_unit(lease)
         try:
@@ -270,6 +290,13 @@ class DemoBroker:
             raise StaleJob("Job already stopped")
         if not self.control.stop_verified(current):
             raise UnverifiedTarget("Cgroup not empty")
+        media=self.owner_media(owner_id,project_id)
+        if media is not None:
+            # The existing barrier has independently proved the exact cgroup
+            # empty, and the stopping ledger prevents a new Owner launch.
+            # Network IO remains in the host broker; no bucket credential is
+            # passed to a PrivateNetwork worker. Failure retains stopping state.
+            media.checkpoint_workspace(idle=lambda:True)
         self.ledger.confirm_stopped(current,verified_cgroup_empty=True)
         return {"ok":True,"state":"stopped","project_id":project_id}
 

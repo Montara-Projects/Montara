@@ -243,7 +243,7 @@ def register_resumable_upload(app, data_root, classify):
     def upload_create():
         if app.config.get('MONTARA_STORAGE_BACKEND') == 'r2' and (
                 app.extensions.get('montara_r2_storage') is None or
-                app.config.get('MONTARA_R2_OWNER_SCOPE') not in ('amehc', 't4t', 'fergardel')):
+                not (app.config.get('MONTARA_R2_OWNER_SCOPE') in ('amehc', 't4t', 'fergardel') or getattr(app.extensions.get('montara_r2_storage'), '_workspace', None) == str(app.config.get('MONTARA_R2_OWNER_SCOPE', '')).replace('-', ''))):
             return failure('Private cloud storage is not configured. No upload started.', 503)
         body = request.get_json(silent=True) or {}
         name, size, fingerprint = body.get('name'), body.get('size'), body.get('fingerprint')
@@ -434,11 +434,11 @@ def register_resumable_upload(app, data_root, classify):
                     # take bucket, credentials or tenant scope from request JSON.
                     storage = app.extensions.get('montara_r2_storage')
                     scope = app.config.get('MONTARA_R2_OWNER_SCOPE')
-                    if storage is None or scope not in ('amehc', 't4t', 'fergardel'):
+                    if storage is None or not (scope in ('amehc', 't4t', 'fergardel') or getattr(storage, '_workspace', None) == str(scope).replace('-', '')):
                         return failure('Private cloud storage is not configured. Upload not published.', 503)
                     try:
-                        receipt = storage.put_file('pilot/' + scope + '/' + upload_id,
-                            path, work / 'r2-upload.json')
+                        receipt = (storage.archive_workspace_media(path) if getattr(storage, '_workspace', None) else
+                            storage.put_file('pilot/' + scope + '/' + upload_id, path, work / 'r2-upload.json'))
                     except Exception:
                         # Retain bytes for an explicit retry, never report local
                         # persistence as a successful R2 upload or log credentials.

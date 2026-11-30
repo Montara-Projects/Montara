@@ -29,7 +29,7 @@ class NativeWorkerBindingError(RuntimeError):
 
 
 def bind_native_owner_application(*, app_factory: Callable,
-                                  data_root: Path, workspace_id: str):
+                                  data_root: Path, workspace_id: str, private_media=None):
     """Return (app, read_snapshot) for a privately mounted Chema Flask app.
 
     app_factory is the ORIGINAL Chema create_montara_app(data_root,
@@ -54,7 +54,19 @@ def bind_native_owner_application(*, app_factory: Callable,
     # The sole application entrypoint is Chema's existing app. In particular
     # there is no Owner-generated "Projects/<uuid>/project.json" bootstrap
     # and no POST /wizard/projects/open that overrides Chema's last edit.
+    if private_media is not None:
+        private_media.bind_workspace(root, workspace_id)
+        settings=root/'config.json'
+        if settings.is_file():
+            import json
+            selected=json.loads(settings.read_text()).get('last_project_path')
+            if selected:
+                private_media.hydrate_workspace([selected])
     app = app_factory(root, samples=False)
+    if private_media is not None:
+        app.extensions['montara_r2_storage']=private_media
+        app.config['MONTARA_STORAGE_BACKEND']='r2'
+        app.config['MONTARA_R2_OWNER_SCOPE']=workspace_id
     state = app.config.get("ZUCKER_STATE")
     if state is None:
         raise NativeWorkerBindingError("Original Chema project state unavailable")
@@ -66,7 +78,13 @@ def bind_native_owner_application(*, app_factory: Callable,
             raise NativeWorkerBindingError(
                 "Initial project is outside Owner workspace") from exc
 
-    app.wsgi_app = NativeOwnerWorkspaceGate(app.wsgi_app, data_root=root)
+    # Destructive cache eviction belongs to the existing host broker AFTER
+    # its exact cgroup-empty proof, never a response or a worker finally block.
+    # private_media, when supplied in a worker, must be an authorized host-IPC
+    # adapter; bucket-wide credentials must remain in the host controller.
+    app.wsgi_app = NativeOwnerWorkspaceGate(app.wsgi_app, data_root=root,
+        private_media=private_media, current_project=lambda:getattr(
+            getattr(app.config.get('ZUCKER_STATE'),'project',None),'folder',None))
 
     def read_snapshot():
         return native_owner_stage_snapshot(

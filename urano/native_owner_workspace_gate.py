@@ -127,7 +127,7 @@ def verified_private_media(data_root: Path, supplied: str) -> Path:
 class NativeOwnerWorkspaceGate:
     """Minimal request validation; do not replace Chema's New/Latest logic."""
 
-    def __init__(self, application, *, data_root: Path):
+    def __init__(self, application, *, data_root: Path, private_media=None, current_project=lambda:None):
         root = Path(data_root)
         if root.is_symlink() or not root.is_dir():
             raise UntrustedNativeWorkspace("Private workspace unavailable")
@@ -137,8 +137,50 @@ class NativeOwnerWorkspaceGate:
         if not callable(application):
             raise TypeError("A native WSGI application is required")
         self.app = application
+        self.private_media = private_media
+        self.current_project = current_project
 
     def __call__(self, environ, start_response):
+        if self.private_media is None:
+            return self._dispatch(environ,start_response)
+        def serve():
+            with self.private_media.workspace_lock():
+                needed=[]
+                try:
+                    selected=self.current_project()
+                    if selected:needed.append(selected)
+                    from urllib.parse import parse_qs
+                    query=parse_qs(environ.get('QUERY_STRING',''))
+                    needed.extend(v for values in query.values()for v in values if v.startswith(str(self.root)+'/'))
+                    if environ.get('CONTENT_TYPE','').startswith('application/json'):
+                        size=int(environ.get('CONTENT_LENGTH') or 0)
+                        if 0<size<=_MAX_BODY:
+                            raw=environ['wsgi.input'].read(size);environ['wsgi.input']=io.BytesIO(raw)
+                            def refs(value):
+                                if isinstance(value,str) and value.startswith(str(self.root)+'/'):needed.append(value)
+                                elif isinstance(value,dict):
+                                    for item in value.values():refs(item)
+                                elif isinstance(value,list):
+                                    for item in value:refs(item)
+                            refs(json.loads(raw))
+                    path=environ.get('PATH_INFO','')
+                    for mode,area in (('mix','Mixer'),('master','Mastering'),('session','Sessions')):
+                        match=re.match('/montara/'+mode+'/([a-f0-9]{12})(?:/|$)',path)
+                        if match:needed.append(self.root/area/match.group(1))
+                    if path.startswith('/montara/music/'):
+                        needed.append(self.root/'Music')
+                    self.private_media.hydrate_workspace(needed)
+                except Exception:
+                    yield from Response('Private cloud media could not be recovered. Retry; no local fallback.',status=503)(environ,start_response)
+                    return
+                response=self._dispatch(environ,start_response)
+                try:yield from response
+                finally:
+                    close=getattr(response,'close',None)
+                    if close:close()
+        return serve()
+
+    def _dispatch(self, environ, start_response):
         method = environ.get("REQUEST_METHOD")
         path = environ.get("PATH_INFO")
         if method == "GET" and path == "/montara/audio":
