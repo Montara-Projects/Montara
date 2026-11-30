@@ -393,6 +393,9 @@ def native_owner_gateway_blueprint(
                         if value.startswith('/var/lib/'):references.append(value)
                 match=re.match(r'/montara/(mix|master|session)/([a-f0-9]{12})(?:/|$)',upstream_path)
                 if match:references.append({'mix':'Mixer','master':'Mastering','session':'Sessions'}[match[1]]+'/'+match[2])
+                audio_project=re.fullmatch(r'/montara/mix/projects/([a-f0-9]{32})',upstream_path)
+                if audio_project:references.append('AudioProjects/'+audio_project[1]+'.json')
+                if upstream_path=='/montara/music' or upstream_path.startswith('/montara/music/'):references.append('library')
                 media_worker(token,csrf,workspace.workspace_id,int(generation),'hydrate',list(dict.fromkeys(references)))
             failure_phase="worker_preflight"
             def private_json(method,url):
@@ -553,7 +556,7 @@ def native_owner_gateway_blueprint(
         if media_worker is not None and 200<=code<300 and upstream_path=='/api/v1/wizard/result':
             try:media_worker(token,csrf,workspace.workspace_id,int(generation),'archive',['@active'])
             except Exception:return jsonify(error='Private cloud render could not be saved; retry.'),503
-        if media_worker is not None and 200<=code<300 and kind in ('upload-finish','upload-direct','json','session-json','product-write') and content_type.startswith('application/json'):
+        if media_worker is not None and 200<=code<300 and kind in ('upload-finish','upload-direct','audio-import','json','session-json','product-write') and content_type.startswith('application/json'):
             saved=[]
             def completed_media(value):
                 if isinstance(value,str) and value.startswith('/var/lib/') and re.search(r'\.(?:mp4|mov|webm|wav|mp3|flac|ogg|opus|wv|m4a|aif|aiff)$',value,re.I):saved.append(value)

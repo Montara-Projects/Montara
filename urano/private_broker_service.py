@@ -151,7 +151,7 @@ class DemoBroker:
                     continue
                 supplied=Path(value)
                 relative=str(supplied.relative_to(media._root)) if supplied.is_absolute()else value
-                paths.append(media._media_path(relative))
+                paths.append(media.referenced_media_path(relative))
             if action=='hydrate':
                 result=media.hydrate_workspace(paths)
                 # Restored bytes belong to this already-verified DynamicUser,

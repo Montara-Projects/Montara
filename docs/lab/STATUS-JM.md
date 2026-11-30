@@ -1,22 +1,23 @@
 # STATUS — laboratorio Chema / JM
 
 ## Runtime público preservado
-- Montara **99db0ed**, Engine **e8d50a4**, Mixer **f15ff91**. MAIN/FER/Companion/Core #415 sin cambios.
-- Rama feat/jm-r2-private-media-20261130; R2 candidato **NO activado públicamente**.
+- Montara **99db0ed**, Engine **e8d50a4**, Mixer **f15ff91**. MAIN/FER/Companion/Core415 sin cambios.
+- Rama feat/jm-r2-private-media-20261130; candidato R2 **NO activado públicamente**.
 
-## R2 — Stage 503 resuelto, 30/11/2026
-- Base d0d4297. Reproducción RED: gateway falla en hydrate antes de consultar al Engine.
-- Causa: Stage persiste normalized.path y reel_framing.source_path en Cache del mismo Owner; R2 omitía Cache.
-- Corrección: Cache dentro del mismo root privado, sin ampliar rutas externas, symlinks, credenciales o permisos entre usuarios.
-- Diagnósticos por fase/categoría sin mensajes SDK/identidades; ningún timeout cambiado ni fallback.
-- Mismas muestras TuneUp; originales intactos, sin repetir multipart/tokens/recuperación fría.
-- **PASS Linux real API:** import → sync → edit/save → Stage render → reopen review idéntica → download.
-- MP4 **12 s / 26.632.523 bytes**, H.264 **1920×1080**, AAC **48 kHz estéreo**, decode completo exit 0.
-- SHA **e70774dd9b3bdc74370c6b7d2a9ddc8cc2a31742a44df541bee40b03e016a4a1** coincide con recibo R2.
-- Driver retira sólo objetos/workers propios QA al terminar; metadatos/evidencias privadas conservados.
-- **35 PASS + 34 subtests Mac**; **34 PASS + 30 subtests Linux**, sin skips.
-- H3 Mac bloqueado por AF_UNIX/SO_PEERCRED: Linux repetido PASS; no nueva aceptación Brave/Google.
-- Driver existente tiene --stage-only; no ejecutó Push/Music/Mixer ni recuperación fría.
-- Público portal/broker JM activos; **43 GiB libres redondeados**. VM arrancada al encontrarla TERMINATED, idle intacto.
-- Informe nuevo: docs/lab/JM_R2_STAGE_503_20261130.md. El bloqueo anterior de JM_R2_REAL_EDITOR_20261130.md queda superado para Stage.
-- Próxima fase: Push/Music/Mixer real, concurrencia S3 larga y preflight/rollback antes de cualquier activación pública.
+## R2 — Music/Mixer completos por API, 30/11/2026
+- Base a8737f5. Stage 503/sync/render ya PASS; no repetido en esta intervención.
+- **Music PASS Linux real:** mastering → import/playback → cierre/evicción → nueva generación → recuperación byte-idéntica.
+- **Mixer PASS Linux real:** import/análisis → edición fader/pan → save → render → R2 → cierre/evicción → controles+master recuperados sin rerender.
+- Dos cierres: **7 archivos / 6.163.288 bytes** por cierre, **0 medios locales restantes**; no contar dos veces como ahorro único.
+- Mezcla/máster descargados antes/después idénticos; decode completo PASS.
+- Muestras TuneUp originales intactas. WAV anteriores de instrumento eran silencio; prueba Mixer usa L/R del máster existente, no instrumentos independientes.
+- Contratos conectados: library Music, manifiestos AudioProjects y alias exactos Mixer→Uploads registrados.
+- WorkspaceGate sólo admite mix.mp3 regular referenciado por AudioProject del mismo Owner; rutas/symlinks ajenos rechazados.
+- **Push parcial:** edición/render/captions/descarga PASS; comparación review cold falla. NO aceptación completa de recuperación.
+- Driver guarda diagnósticos antes/después para separar metadatos efímeros de cortes; siguiente fase exacta.
+- **22 PASS Mac**, **13 PASS Linux**, focales de almacenamiento/audio/guard; sin repetir benchmark multipart, tokens, IPC ni Stage.
+- API real aislada con SessionStore QA; no nueva aceptación visual Brave/Google.
+- PrivateNetwork/DynamicUser y host-only S3 conservados; objetos/medios/worker sólo propios QA limpiados.
+- Portal/broker JM activos, **43 GiB libres redondeados**. VM ya RUNNING, sin reinicios públicos.
+- Informe: docs/lab/JM_R2_PRODUCTS_20261130.md. Referencias G07/G08 consultadas sin restauración masiva.
+- Continuación: resolver comparación Push cold, luego concurrencia S3 y preflight/rollback antes de activar público.

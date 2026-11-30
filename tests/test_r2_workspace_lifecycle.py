@@ -91,3 +91,63 @@ def test_normalized_cache_symlinks_still_fail_closed(tmp_path):
  root=tmp_path/'owner';s=setup(root);outside=tmp_path/'outside';outside.mkdir()
  (root/'Cache').symlink_to(outside,target_is_directory=True)
  with pytest.raises(R2StorageConfigurationError):s.hydrate_workspace([root/'Cache'/'camera.mp4'])
+
+
+def test_audio_project_and_music_library_restore_their_own_media(tmp_path):
+ root=tmp_path/'owner';s=setup(root)
+ source=root/'Uploads'/('a'*32)/'track.wav';source.parent.mkdir(parents=True);source.write_bytes(b'original-track')
+ mixed=root/'Mixer'/('b'*12)/'mix.mp3';mixed.parent.mkdir(parents=True);mixed.write_bytes(b'mixed-result')
+ music=root/'library'/('c'*64+'.mp3');music.parent.mkdir();music.write_bytes(b'library-result')
+ project=root/'AudioProjects'/('d'*32+'.json');project.parent.mkdir();project.write_text(json.dumps({'sources':[str(source)],'master_path':str(mixed),'controls':{'track.wav':{'pan':-.25}}}));before=project.read_bytes()
+ assert s.checkpoint_workspace(idle=lambda:True)['files']==3
+ assert not source.exists() and not mixed.exists() and not music.exists()
+ assert s.hydrate_workspace([project])['files']==2
+ assert source.read_bytes()==b'original-track' and mixed.read_bytes()==b'mixed-result' and project.read_bytes()==before
+ assert s.hydrate_workspace([root/'library'])['files']==1 and music.read_bytes()==b'library-result'
+
+
+def test_unknown_audio_project_reaches_native_not_found_handler(tmp_path):
+ root=tmp_path/'owner';s=setup(root)
+ assert s.hydrate_workspace([root/'AudioProjects'/('a'*32+'.json')])=={'files':0,'bytes':0}
+ with pytest.raises(R2StorageConfigurationError):s.hydrate_workspace([root/'AudioProjects'/'..'/'private.json'])
+
+
+def test_mixer_internal_upload_alias_is_hydrated_but_never_an_external_link(tmp_path):
+ root=tmp_path/'owner';s=setup(root)
+ upload=root/'Uploads'/('a'*32)/'track.wav';upload.parent.mkdir(parents=True);upload.write_bytes(b'original')
+ (upload.parent/'upload.json').write_text(json.dumps({'name':'track.wav','complete':True}))
+ job=root/'Mixer'/('b'*12);(job/'tracks').mkdir(parents=True)
+ link=job/'tracks'/'track.wav';link.symlink_to(upload)
+ (job/'plan.json').write_text(json.dumps({'tracks':[{'path':str(link)}]}))
+ s.checkpoint_workspace(idle=lambda:True)
+ assert not upload.exists() and link.is_symlink()
+ assert s.hydrate_workspace([job])['files']==1 and link.read_bytes()==b'original'
+ assert s.hydrate_workspace([s.referenced_media_path(str(link.relative_to(root)))])['files']==0
+ with pytest.raises(R2StorageConfigurationError):s._media_path(str(link.relative_to(root)))
+ link.unlink();foreign=tmp_path/'other-owner.wav';foreign.write_bytes(b'protected');link.symlink_to(foreign)
+ with pytest.raises(R2StorageConfigurationError):s.hydrate_workspace([job])
+ assert foreign.read_bytes()==b'protected'
+
+
+def test_broker_archive_uses_verified_mixer_alias_target(tmp_path):
+ from types import SimpleNamespace
+ from urano.private_broker_service import DemoBroker
+ root=tmp_path/'owner';s=setup(root)
+ source=root/'Uploads'/('a'*32)/'track.wav';source.parent.mkdir(parents=True);source.write_bytes(b'registered')
+ (source.parent/'upload.json').write_text(json.dumps({'name':'track.wav','complete':True}))
+ link=root/'Mixer'/('b'*12)/'tracks'/'track.wav';link.parent.mkdir(parents=True);link.symlink_to(source)
+ broker=DemoBroker.__new__(DemoBroker);broker.editor_connect_owner=lambda *a:SimpleNamespace(close=lambda:None);broker.owner_media=lambda *a:s
+ assert broker.media_owner('owner',str(uuid.uuid4()),1,'archive',[str(link)])=={'ok':True,'files':1}
+ assert str(source.relative_to(root)) in s._catalogue()['files'] and str(link.relative_to(root)) not in s._catalogue()['files']
+ (source.parent/'upload.json').write_text(json.dumps({'name':'track.wav','complete':False}))
+ with pytest.raises(RuntimeError,match='Private cloud media unavailable'):broker.media_owner('owner',str(uuid.uuid4()),1,'archive',[str(link)])
+
+
+def test_saved_mix_playback_requires_own_project_reference(tmp_path):
+ from urano.native_owner_workspace_gate import verified_private_media,UntrustedNativeWorkspace
+ root=tmp_path/'owner';root.mkdir();mixed=root/'Mixer'/('a'*12)/'mix.mp3';mixed.parent.mkdir(parents=True);mixed.write_bytes(b'mix')
+ with pytest.raises(UntrustedNativeWorkspace):verified_private_media(root,str(mixed))
+ records=root/'AudioProjects';records.mkdir();key='b'*32;(records/(key+'.json')).write_text(json.dumps({'kind':'audio','id':key,'master_path':str(mixed)}))
+ assert verified_private_media(root,str(mixed))==mixed
+ foreign=tmp_path/'other.mp3';foreign.write_bytes(b'private')
+ with pytest.raises(UntrustedNativeWorkspace):verified_private_media(root,str(foreign))

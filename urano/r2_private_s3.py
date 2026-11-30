@@ -172,7 +172,7 @@ class PrivateR2S3Storage:
 
     # Engine persists normalized video/reel_framing sources under Owner Cache.
     # These remain fenced by the same workspace, symlink and media-type guards.
-    _MEDIA_ROOTS=frozenset(('Cache','Projects','Uploads','Sessions','Mastering','Music','Mixer','WizardUploads','Branding'))
+    _MEDIA_ROOTS=frozenset(('AudioProjects','library','Cache','Projects','Uploads','Sessions','Mastering','Music','Mixer','WizardUploads','Branding'))
     _MEDIA_SUFFIXES=frozenset(('.mp4','.mov','.insv','.mkv','.webm','.wav','.mp3','.flac','.ogg','.opus','.wv','.m4a','.aif','.aiff','.png','.jpg','.jpeg'))
 
     def _media_path(self, relative):
@@ -184,6 +184,32 @@ class PrivateR2S3Storage:
             current=current/part
             if current.is_symlink():raise R2StorageConfigurationError('linked media path')
         return current
+
+
+    def referenced_media_path(self, relative):
+        referenced=self._root/relative
+        relative=Path(relative)
+        # Mixer deliberately links tracks to registered uploads instead
+        # of duplicating originals. Resolve only that exact internal
+        # alias, never arbitrary symlinks supplied by a browser.
+        if (len(relative.parts)==4 and relative.parts[0]=='Mixer' and
+                re.fullmatch('[a-f0-9]{12}',relative.parts[1]) and
+                relative.parts[2]=='tracks' and referenced.is_symlink()):
+            self._media_path(str(relative.parent))
+            target=referenced.resolve(strict=False)
+            try:target_relative=target.relative_to(self._root)
+            except ValueError:raise R2StorageConfigurationError('foreign Mixer source')
+            if (len(target_relative.parts)!=3 or target_relative.parts[0]!='Uploads' or
+                    not re.fullmatch('[a-f0-9]{32}',target_relative.parts[1]) or target.name!=referenced.name):
+                raise R2StorageConfigurationError('unregistered Mixer source')
+            self._media_path(str(target_relative))
+            record=target.parent/'upload.json'
+            if record.is_symlink() or record.stat().st_size>256*1024:raise R2StorageConfigurationError('unsafe upload record')
+            upload=json.loads(record.read_text())
+            if upload.get('complete') is not True or upload.get('restored',upload.get('name'))!=target.name:
+                raise R2StorageConfigurationError('incomplete Mixer source')
+            referenced=target
+        return self._media_path(str(referenced.relative_to(self._root)))
 
     def _object_key(self,relative,sha):
         return 'workspaces/'+self._workspace+'/'+hashlib.sha256((relative+'\0'+sha).encode()).hexdigest()
@@ -308,7 +334,8 @@ class PrivateR2S3Storage:
         with self.workspace_lock():
             data=self._catalogue();wanted=set();seen=set();pending=list(paths)
             def refs(value):
-                if isinstance(value,str) and value.startswith(str(self._root)+os.sep):pending.append(value)
+                if isinstance(value,str) and value.startswith(str(self._root)+os.sep):
+                    pending.append(self.referenced_media_path(str(Path(value).relative_to(self._root))))
                 elif isinstance(value,dict):
                     for v in value.values():refs(v)
                 elif isinstance(value,list):
@@ -320,7 +347,7 @@ class PrivateR2S3Storage:
                 if relative in seen:continue
                 seen.add(relative);path=self._media_path(relative)
                 wanted.update(k for k in data['files'] if k==relative or k.startswith(relative+os.sep))
-                records=[path] if path.suffix=='.json' else list(path.rglob('*.json')) if path.is_dir() else []
+                records=[path] if path.suffix=='.json' and path.is_file() else list(path.rglob('*.json')) if path.is_dir() else []
                 if len(records)>10000:raise R2StorageConfigurationError('project metadata limit')
                 for record in records:
                     if record.is_symlink() or record.stat().st_size>8*1024**2:raise R2StorageConfigurationError('unsafe project metadata')

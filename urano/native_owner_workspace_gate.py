@@ -79,7 +79,7 @@ def verified_private_media(data_root: Path, supplied: str) -> Path:
         relative = path.relative_to(root)
         parts = relative.parts
         if len(parts) < 2 or parts[0] not in (
-                "WizardUploads", "Uploads", "Sessions", "Projects"):
+                "WizardUploads", "Uploads", "Sessions", "Projects", "Mixer"):
             raise UntrustedNativeWorkspace("Untrusted private media")
         # Reject a linked intermediate folder even when the canonical file
         # appears to be regular or points back into this owner namespace.
@@ -105,6 +105,22 @@ def verified_private_media(data_root: Path, supplied: str) -> Path:
             if (not isinstance(info, dict) or info.get("complete") is not True
                     or parts[2] != info.get("restored", info.get("name"))):
                 raise UntrustedNativeWorkspace("Unverified upload")
+        elif parts[0] == "Mixer":
+            if len(parts)!=3 or not _SESSION_ID.fullmatch(parts[1]) or parts[2]!='mix.mp3':
+                raise UntrustedNativeWorkspace("Unknown saved mix")
+            projects=root/'AudioProjects'
+            if projects.is_symlink():raise UntrustedNativeWorkspace("Untrusted audio projects")
+            records=list(projects.glob('*.json'))
+            if len(records)>2000:raise UntrustedNativeWorkspace("Audio project limit")
+            matched=False
+            for record in records:
+                if record.is_symlink() or not 0<record.stat().st_size<=256*1024:continue
+                doc=json.loads(record.read_text())
+                if (isinstance(doc,dict) and doc.get('kind')=='audio' and
+                        _UPLOAD_ID.fullmatch(record.stem) and doc.get('id')==record.stem and
+                        doc.get('master_path')==str(path)):
+                    matched=True;break
+            if not matched:raise UntrustedNativeWorkspace("Mix is not referenced by a saved project")
         elif parts[0] == "Sessions":
             if len(parts) < 3 or not _SESSION_ID.fullmatch(parts[1]):
                 raise UntrustedNativeWorkspace("Unknown private session")
@@ -167,8 +183,10 @@ class NativeOwnerWorkspaceGate:
                     for mode,area in (('mix','Mixer'),('master','Mastering'),('session','Sessions')):
                         match=re.match('/montara/'+mode+'/([a-f0-9]{12})(?:/|$)',path)
                         if match:needed.append(self.root/area/match.group(1))
-                    if path.startswith('/montara/music/'):
-                        needed.append(self.root/'Music')
+                    audio_project=re.fullmatch('/montara/mix/projects/([a-f0-9]{32})',path)
+                    if audio_project:needed.append(self.root/'AudioProjects'/(audio_project[1]+'.json'))
+                    if path=='/montara/music' or path.startswith('/montara/music/'):
+                        needed.append(self.root/'library')
                     self.private_media.hydrate_workspace(needed)
                 except Exception:
                     yield from Response('Private cloud media could not be recovered. Retry; no local fallback.',status=503)(environ,start_response)

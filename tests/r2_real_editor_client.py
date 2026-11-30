@@ -18,8 +18,10 @@ app.register_blueprint(native_owner_gateway_blueprint(sessions,registry,https_or
 out=Path(p['output']);out.mkdir(mode=0o700,exist_ok=True);client=app.test_client();client.set_cookie(SESSION_COOKIE,p['a']['token'],domain='montara-acceptance.test');headers={'Origin':ORIGIN,'X-Urano-CSRF':p['a']['csrf']}
 def ensure():
  r=client.post('/urano/v1/native/ensure',headers=headers,base_url=ORIGIN);assert r.status_code==200,(r.status_code,r.data);headers['X-Montara-Engine-Generation']=str(r.json['generation']);return r.json
-ensure();report={};projects={}
+ensure();report={};projects={};renders=0
 def rpc(method,path,body=None,**kw):
+ global renders
+ if method=="POST" and (path.endswith("/render") or path.endswith("/compose")):renders+=1
  r=client.open('/urano/v1/native/rpc/'+path,method=method,headers=headers,base_url=ORIGIN,**({'json':body}if body is not None else{}),**kw)
  assert r.status_code<300,(method,path,r.status_code,r.data[:600]);return r
 
@@ -42,9 +44,10 @@ def resumable(f):
  doc=rpc('POST','montara/uploads/'+u+'/finish',{}).json
  return next(x['path']for values in doc.values()if isinstance(values,list)for x in values if isinstance(x,dict)and x.get('path'))
 try:
- paths=[upload(CODE/'media'/name)for name in ('camera-a.mp4','sphere.mp4','master.wav')];report['import_real_video_audio']=True
+ paths=[] if p.get('audio_only') else [upload(CODE/'media'/name)for name in ('camera-a.mp4','sphere.mp4','master.wav')]
+ report['import_real_video_audio']=bool(paths)
  report['concurrency_live']='pending: transfer instrumentation did not identify archived upload'
- for mode,platform in ([('stage','youtube')] if p.get('stage_only') else [('stage','youtube'),('push','reel')]):
+ for mode,platform in ([] if p.get('audio_only') else [('push','reel')] if p.get('push_only') else [('stage','youtube')] if p.get('stage_only') else [('stage','youtube'),('push','reel')]):
   rpc('POST','api/v1/wizard/projects/new',{});data={'name':'R2 Real '+mode,'platform':platform,'master':paths[2],'songs':'','videos':paths[:2],'audio_paths':[paths[2]]};project=rpc('POST','api/v1/wizard/draft',data).json['project_id'];data['project_id']=project
   rpc('POST','montara/branding',{'mode':'none'});rpc('POST','api/v1/settings/camera-types',{'project_id':project,'camera_types':{paths[0]:'fixed',paths[1]:'360'}})
   if mode=='stage':rpc('POST','api/v1/wizard/prepare',data);wait(stops=('waiting_choice','waiting_review'));report['sync_real_audio']=True
@@ -65,18 +68,57 @@ try:
   report['stage_persisted_review']=True
   (out/'report.json').write_text(json.dumps(report,indent=2));print(json.dumps(report),flush=True)
   sys.exit(0)
+ if p.get('push_only'):
+  review=rpc('GET','api/v1/wizard/review?render=0').json
+  captions=rpc('GET','api/v1/wizard/compose').json
+  render_count=renders
+  closed=broker_request('close_owner',p['a']['token'],p['a']['csrf'],p['workspace'],control_socket=p['socket'])
+  assert closed['state']=='stopped';report['push_closed']=True;ensure()
+  rpc('POST','api/v1/wizard/projects/open',{'path':project})
+  reopened_review=rpc('GET','api/v1/wizard/review?render=0').json
+  (out/'push-review-before.json').write_text(json.dumps(review))
+  (out/'push-review-after.json').write_text(json.dumps(reopened_review))
+  assert reopened_review==review,'push review differs; inspect saved before/after'
+  assert rpc('GET','api/v1/wizard/compose').json==captions
+  download=rpc('GET','api/v1/wizard/result').data
+  assert hashlib.sha256(download).hexdigest()==projects['push']['sha256'] and renders==render_count
+  report.update(push_cold_download_no_render=True,push_cuts_captions_framing_restored=True)
+  (out/'report.json').write_text(json.dumps(report,indent=2));print(json.dumps(report),flush=True);sys.exit(0)
  # Real Music/Mixer via original handlers.
- tracks=[resumable(CODE/'media'/f'track-{n}.wav')for n in range(2)]
+ # The original two 12 s TuneUp stem excerpts were digital silence.
+ # Reuse the audible existing master, keeping those original excerpts intact.
+ import subprocess
+ stereo=[]
+ for n in range(2):
+  channel=out/f'mix-channel-{n}.wav'
+  subprocess.run(['ffmpeg','-v','error','-i',str(CODE/'media/master.wav'),'-af',f'pan=mono|c0=c{n}','-c:a','pcm_s16le',str(channel)],check=True)
+  stereo.append(channel)
+ tracks=[resumable(channel)for channel in stereo]
+ report['mixer_sources']='two channels of existing TuneUp master, not independent instrument recordings'
  job=rpc('POST','montara/mix',{'tracks':tracks,'track_types':{}}).json;key=job['id'];ready=wait('montara/mix/'+key,('ready',));controls={t['file']:{'fader_db':-4.5,'pan':-.25,'mute':False,'fx':{}}for t in ready['plan']['tracks']}
  saved=rpc('POST','montara/mix/projects',{'name':'R2 Real Mix','sources':tracks,'track_types':{},'controls':controls}).json
- rpc('POST','montara/mix/'+key+'/render',{'faders':dict.fromkeys(controls,-4.5),'mutes':dict.fromkeys(controls,False),'pans':dict.fromkeys(controls,-.25),'effects':{}});wait('montara/mix/'+key,('done',));mixed=rpc('GET','montara/mix/'+key+'/result').data;(out/'mix.mp3').write_bytes(mixed);report['mixer']=True
+ rpc('POST','montara/mix/'+key+'/render',{'faders':dict.fromkeys(controls,-4.5),'mutes':dict.fromkeys(controls,False),'pans':dict.fromkeys(controls,-.25),'effects':{}});finished_mix=wait('montara/mix/'+key,('done',));mixed=rpc('GET','montara/mix/'+key+'/result').data;(out/'mix.mp3').write_bytes(mixed);report['mixer']=True
+ saved=rpc('POST','montara/mix/projects',{'project_id':saved['id'],'revision':saved['revision'],'name':'R2 Real Mix','sources':tracks,'track_types':{},'controls':controls,'master_path':finished_mix['master_path']}).json
+ audio_project=rpc('GET','montara/mix/projects/'+saved['id']).json
+ mix_digest=hashlib.sha256(mixed).hexdigest()
  master_src=resumable(out/'mix.mp3');m=rpc('POST','montara/master',{'tracks':[master_src]}).json;wait('montara/master/'+m['id'],('done',));final=rpc('GET','montara/master/'+m['id']+'/result').data;(out/'master.mp3').write_bytes(final)
  music=rpc('POST','montara/music/import',data={'file':(io.BytesIO(final),'R2 music.mp3')},content_type='multipart/form-data').json;assert rpc('GET','montara/music/file/'+music['id']).data;report['music_mastering']=True
+ render_count=renders
+ music_bytes=rpc('GET','montara/music/file/'+music['id']).data
  # Close through authenticated existing path; each subsequent access must restore.
  closed=broker_request('close_owner',p['a']['token'],p['a']['csrf'],p['workspace'],control_socket=p['socket']);assert closed['state']=='stopped';report['closed']=True;ensure()
  for mode,item in projects.items():
   rpc('POST','api/v1/wizard/projects/open',{'path':item['path']});assert rpc('GET','api/v1/wizard/status').json['status']in('done','completed');download=rpc('GET','api/v1/wizard/result').data;assert hashlib.sha256(download).hexdigest()==item['sha256'];report[mode+'_cold_download_no_render']=True
- assert rpc('GET','montara/mix/projects/'+saved['id']).json['controls']==controls;report['mix_controls_recovered']=True
+ restored=rpc('GET','montara/mix/projects/'+saved['id']).json
+ assert restored==audio_project and restored['controls']==controls
+ from urllib.parse import urlencode
+ assert rpc('GET','montara/master/'+m['id']+'/result').data==final
+ assert rpc('GET','montara/music/file/'+music['id']).data==music_bytes
+ assert renders==render_count
+ recovered_mix=rpc('GET','montara/audio?'+urlencode({'path':restored['master_path']})).data
+ assert hashlib.sha256(recovered_mix).hexdigest()==mix_digest
+ report.update(mix_controls_recovered=True,mix_result_cold_download_no_render=True,music_cold_playback=True,master_cold_download_no_render=True)
+ (out/'progress.json').write_text(json.dumps(report))
  (out/'report.json').write_text(json.dumps(report,indent=2));print(json.dumps(report),flush=True)
 except Exception as e:
  (out/'failure.txt').write_text(repr(e));raise
