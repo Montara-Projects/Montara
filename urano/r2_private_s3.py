@@ -170,7 +170,9 @@ class PrivateR2S3Storage:
         self._catalogue() # reject another Owner's catalogue before serving
         return self
 
-    _MEDIA_ROOTS=frozenset(('Projects','Uploads','Sessions','Mastering','Music','Mixer','WizardUploads','Branding'))
+    # Engine persists normalized video/reel_framing sources under Owner Cache.
+    # These remain fenced by the same workspace, symlink and media-type guards.
+    _MEDIA_ROOTS=frozenset(('Cache','Projects','Uploads','Sessions','Mastering','Music','Mixer','WizardUploads','Branding'))
     _MEDIA_SUFFIXES=frozenset(('.mp4','.mov','.insv','.mkv','.webm','.wav','.mp3','.flac','.ogg','.opus','.wv','.m4a','.aif','.aiff','.png','.jpg','.jpeg'))
 
     def _media_path(self, relative):

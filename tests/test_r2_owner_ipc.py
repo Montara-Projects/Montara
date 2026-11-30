@@ -56,3 +56,17 @@ def test_slow_owner_does_not_block_two_other_owner_operations():
   a=pool.submit(broker.operation,'owner-b');b=pool.submit(broker.operation,'owner-c')
   try:assert a.result(timeout=.5)=='owner-b'and b.result(timeout=.5)=='owner-c'and not first.done()
   finally:release.set()
+
+
+def test_media_diagnostics_never_echo_sdk_exception_details(tmp_path, caplog):
+ from types import SimpleNamespace
+ from urano.private_broker_service import DemoBroker
+ root=tmp_path/'owner';root.mkdir()
+ def rejected(paths):raise RuntimeError('sensitive-identity-and-signed-token')
+ b=DemoBroker.__new__(DemoBroker)
+ b.editor_connect_owner=lambda *args:SimpleNamespace(close=lambda:None)
+ b.owner_media=lambda *args:SimpleNamespace(_root=root,hydrate_workspace=rejected)
+ with pytest.raises(RuntimeError,match='Private cloud media unavailable'):
+  b.media_owner('owner',str(uuid.uuid4()),1,'hydrate',['@active'])
+ assert 'PRIVATE_MEDIA_FAILURE action=hydrate category=RuntimeError' in caplog.text
+ assert 'sensitive-identity' not in caplog.text and 'signed-token' not in caplog.text

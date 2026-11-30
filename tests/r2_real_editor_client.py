@@ -44,7 +44,7 @@ def resumable(f):
 try:
  paths=[upload(CODE/'media'/name)for name in ('camera-a.mp4','sphere.mp4','master.wav')];report['import_real_video_audio']=True
  report['concurrency_live']='pending: transfer instrumentation did not identify archived upload'
- for mode,platform in [('stage','youtube'),('push','reel')]:
+ for mode,platform in ([('stage','youtube')] if p.get('stage_only') else [('stage','youtube'),('push','reel')]):
   rpc('POST','api/v1/wizard/projects/new',{});data={'name':'R2 Real '+mode,'platform':platform,'master':paths[2],'songs':'','videos':paths[:2],'audio_paths':[paths[2]]};project=rpc('POST','api/v1/wizard/draft',data).json['project_id'];data['project_id']=project
   rpc('POST','montara/branding',{'mode':'none'});rpc('POST','api/v1/settings/camera-types',{'project_id':project,'camera_types':{paths[0]:'fixed',paths[1]:'360'}})
   if mode=='stage':rpc('POST','api/v1/wizard/prepare',data);wait(stops=('waiting_choice','waiting_review'));report['sync_real_audio']=True
@@ -57,6 +57,14 @@ try:
    rpc('POST','api/v1/wizard/compose',{'cues':cues,'style':'clean_bottom','lang':'en','texts':[],'images':[],'videos':[],'header':{'title_enabled':False,'title':'','logo_source':'none'},'letterbox':{'enabled':False}});wait(stops=('done','completed'));assert rpc('GET','api/v1/wizard/compose').json['cue_track']['cues']==cues
   result=rpc('GET','api/v1/wizard/result').data;(out/(mode+'.mp4')).write_bytes(result);meta=rpc('GET','api/v1/wizard/editor-state').json;rpc('POST','api/v1/wizard/editor-state',{'project_id':project,'revision':meta['revision'],'state':{'step':'result'}})
   projects[mode]={'path':project,'sha256':hashlib.sha256(result).hexdigest()};report[mode+'_render']=True;(out/'progress.json').write_text(json.dumps(report));print(mode+'_PASS',flush=True)
+ if p.get('stage_only'):
+  before=rpc('GET','api/v1/wizard/review?render=0').json
+  rpc('POST','api/v1/wizard/projects/open',{'path':project})
+  after=rpc('GET','api/v1/wizard/review?render=0').json
+  assert before==after,'saved review changed on reopen'
+  report['stage_persisted_review']=True
+  (out/'report.json').write_text(json.dumps(report,indent=2));print(json.dumps(report),flush=True)
+  sys.exit(0)
  # Real Music/Mixer via original handlers.
  tracks=[resumable(CODE/'media'/f'track-{n}.wav')for n in range(2)]
  job=rpc('POST','montara/mix',{'tracks':tracks,'track_types':{}}).json;key=job['id'];ready=wait('montara/mix/'+key,('ready',));controls={t['file']:{'fader_db':-4.5,'pan':-.25,'mute':False,'fx':{}}for t in ready['plan']['tracks']}
@@ -70,7 +78,7 @@ try:
   rpc('POST','api/v1/wizard/projects/open',{'path':item['path']});assert rpc('GET','api/v1/wizard/status').json['status']in('done','completed');download=rpc('GET','api/v1/wizard/result').data;assert hashlib.sha256(download).hexdigest()==item['sha256'];report[mode+'_cold_download_no_render']=True
  assert rpc('GET','montara/mix/projects/'+saved['id']).json['controls']==controls;report['mix_controls_recovered']=True
  (out/'report.json').write_text(json.dumps(report,indent=2));print(json.dumps(report),flush=True)
-except BaseException as e:
+except Exception as e:
  (out/'failure.txt').write_text(repr(e));raise
 finally:
  try:broker_request('close_owner',p['a']['token'],p['a']['csrf'],p['workspace'],control_socket=p['socket'])

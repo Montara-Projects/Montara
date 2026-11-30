@@ -377,6 +377,7 @@ def native_owner_gateway_blueprint(
                     return jsonify(error="Private proxy metadata rejected"),400
         # Chema's original GET /montara/uploads reports the real private
         # disk quota and negotiated chunk size. Never fabricate that reply.
+        failure_phase="hydrate"
         try:
             if media_worker is not None:
                 references=['@active']
@@ -393,6 +394,7 @@ def native_owner_gateway_blueprint(
                 match=re.match(r'/montara/(mix|master|session)/([a-f0-9]{12})(?:/|$)',upstream_path)
                 if match:references.append({'mix':'Mixer','master':'Mastering','session':'Sessions'}[match[1]]+'/'+match[2])
                 media_worker(token,csrf,workspace.workspace_id,int(generation),'hydrate',list(dict.fromkeys(references)))
+            failure_phase="worker_preflight"
             def private_json(method,url):
                 with closing(connect_worker(token,csrf,workspace.workspace_id,int(generation)))as proof:
                     proof.request(method,url,body=b"{}"if method=="POST"else None,headers={"Content-Type":"application/json"})
@@ -413,6 +415,7 @@ def native_owner_gateway_blueprint(
                 active=private_json("GET","/api/v1/wizard/status")
                 if active.get("project_path")!=value["project_id"]:
                     return jsonify(error="Reopen this private project before editing"),409
+            failure_phase="connect"
             g._montara_stage_connect=time.monotonic()
             with closing(connect_worker(token,csrf,workspace.workspace_id,
                                          int(generation))) as conn:
@@ -509,12 +512,15 @@ def native_owner_gateway_blueprint(
                                          ranged) is None):
                         return jsonify(error="Unsupported private preview range"),416
                     headers["Range"]=ranged
+                failure_phase="request"
                 conn.request(upstream_method,target,body=body,headers=headers)
+                failure_phase="response_headers"
                 upstream=conn.getresponse()
                 read_limit=(_MAX_PREVIEW if kind in (
                     "render-media","review-media","audio-media","shot-frame","native-master",
                     "native-source","session-media","mix-media") else
                     _MAX_SESSION_JSON if kind=="session-json" else _MAX_REPLY)
+                failure_phase="response_body"
                 reply=upstream.read(read_limit+1)
                 code=upstream.status
                 # Diagnostic is an allowlisted category only: no email, tokens,
@@ -539,7 +545,10 @@ def native_owner_gateway_blueprint(
                 content_range=upstream.getheader("Content-Range")
                 accept_ranges=upstream.getheader("Accept-Ranges")
                 g._montara_stage_worker_done=time.monotonic()
-        except (OSError,ValueError,TimeoutError,RuntimeError,HTTPException):
+        except (OSError,ValueError,TimeoutError,RuntimeError,HTTPException) as exc:
+            import logging
+            logging.getLogger("montara.private_gateway").warning(
+                "PRIVATE_EDITOR_FAILURE phase=%s category=%s",failure_phase,type(exc).__name__)
             return jsonify(error="Private original editor unavailable"),503
         if media_worker is not None and 200<=code<300 and upstream_path=='/api/v1/wizard/result':
             try:media_worker(token,csrf,workspace.workspace_id,int(generation),'archive',['@active'])

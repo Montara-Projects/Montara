@@ -179,7 +179,12 @@ class DemoBroker:
                 if path.suffix.lower()not in media._MEDIA_SUFFIXES or not path.is_file():raise ValueError('Registered media required')
                 media.archive_workspace_media(path)
             return dict(ok=True,files=len(selected))
-        except Exception:
+        except Exception as exc:
+            import logging,traceback
+            frames=traceback.extract_tb(exc.__traceback__)[-3:]
+            logging.getLogger("montara.private_media").warning(
+                "PRIVATE_MEDIA_FAILURE action=%s category=%s frames=%s",action,
+                type(exc).__name__,','.join(Path(f.filename).name+':'+str(f.lineno) for f in frames))
             # Cloud SDK errors may contain signed request details. Normalize
             # here so a failed cloud operation cannot terminate the broker or
             # disclose credentials through its bounded control reply.

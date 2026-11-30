@@ -73,3 +73,21 @@ def test_persisted_render_and_real_processing_lock_protect_local_files(tmp_path)
   fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
   with pytest.raises(R2StorageConfigurationError):s.checkpoint_workspace(idle=lambda:True)
  assert p.read_bytes()==b'pending'
+
+
+def test_stage_normalized_cache_references_are_valid_owner_media(tmp_path):
+ root=tmp_path/'owner';s=setup(root)
+ project=root/'Projects'/'stage.zuckervid';project.mkdir(parents=True)
+ normalized=root/'Cache'/'normalized'/'camera.mp4';normalized.parent.mkdir(parents=True);normalized.write_bytes(b'normalized-camera')
+ metadata=project/'project.json';metadata.write_text(json.dumps({'inputs':{'videos':[{'normalized':{'path':str(normalized)},'reel_framing':{'source_path':str(normalized)}}]}}));before=metadata.read_bytes()
+ # Real Stage metadata used to reject this before the GET status reached Engine.
+ assert s.hydrate_workspace([project])=={'files':0,'bytes':0}
+ receipt=s.archive_workspace_media(normalized)
+ assert receipt['size']==len(b'normalized-camera') and metadata.read_bytes()==before
+ with pytest.raises(R2StorageConfigurationError):s.hydrate_workspace([root/'Credentials'/'secret.json'])
+
+
+def test_normalized_cache_symlinks_still_fail_closed(tmp_path):
+ root=tmp_path/'owner';s=setup(root);outside=tmp_path/'outside';outside.mkdir()
+ (root/'Cache').symlink_to(outside,target_is_directory=True)
+ with pytest.raises(R2StorageConfigurationError):s.hydrate_workspace([root/'Cache'/'camera.mp4'])

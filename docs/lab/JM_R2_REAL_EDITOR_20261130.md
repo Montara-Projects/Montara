@@ -30,3 +30,6 @@ AMEHC no estaba montado. El propietario autorizó TuneUp. Se leyeron originales 
 5. Activación pública sigue prohibida hasta aceptación. Rollback actual: no activar candidato; público conserva 99db0ed. Harness retira sólo sus objetos y unidades de QA. Originales autorizados intactos.
 
 Incidencia: montara-idle apagó la VM a 12:56:34 UTC durante preparación. Se arrancó la instancia existente, sin cambiar idle, recursos o configuración; no se creó infraestructura.
+
+## Actualización posterior — 503 resuelto
+La intervención desde d0d4297 identificó Cache normalizado omitido por el adaptador y completó Stage sync/edit/render/reopen/download con MP4 verificado. Véase **JM_R2_STAGE_503_20261130.md**. Este informe conserva el fallo histórico; ya no es el bloqueo vigente de Stage. Push/Music/Mixer/concurrencia siguen fuera de esa aceptación focalizada.
