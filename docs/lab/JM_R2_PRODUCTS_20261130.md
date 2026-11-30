@@ -31,3 +31,12 @@ Evidencias privadas por ejecución: report.json, closure-proof.json, salidas MP3
 Rollback: no activar candidato; público conserva su configuración y pines. No usar un runtime sin adaptador R2 sobre un workspace ya evictado. Sin despliegue/reinicio público; servicios JM activos, disco 43 GiB libres redondeados.
 
 Continuación exacta: terminar Push cold (review/captions/cortes/MP4) con diagnósticos guardados; no repetir Stage ni inventarios/tokens. Antes de público siguen pendientes concurrencia S3 larga, aceptación visual y preflight/rollback del candidato completo. No se ejecutan esas fases en esta intervención.
+
+## MP3 verificados en la ejecución final
+
+| Archivo | Bytes | Duración | Streams | SHA-256 |
+|---|---:|---:|---|---|
+| mix.mp3 | 386.193 | 12,042449 s | MP3 44,1 kHz, estéreo | `2329f0a9e11283c989dfe73c411bba6de6b983ecc7014c43adfb83f4cb8e9a14` |
+| master.mp3 | 482.925 | 12,048000 s | MP3 48 kHz, estéreo | `97582d0255b6d4dddbc64becf44d3cf32a71b6f34e1b4be88e67b5964c00bfb9` |
+
+Ambos descargados y recuperados byte-idénticos, ffprobe y decodificación completa PASS. Los pequeños márgenes sobre 12 s corresponden a los archivos MP3 observados; no se declara duración exactamente 12,000000 s.
