@@ -1,35 +1,24 @@
 # STATUS — laboratorio Chema / JM
 
-## Music/Mixer — 29/11/2026
-- Desplegado solo JM **99db0ed**, Engine **e8d50a4**, Mixer **f15ff91** sin cambios.
-- Rama `fix/jm-music-mixer-stability-20261129`; base 296bde1, arreglos anteriores conservados.
-- Corrección: carga lossless compara nombre WAV restaurado exacto; conserva guardas Owner de previews.
-- Corrección: Music omite Range vacío; gateway reenvía Range válido para mix-media con validador existente.
-- Linux baseline proyectos/mastering/pan **14 PASS**; fuentes/Range **12 PASS**; supervisor Mac **9 PASS**.
-- Owner API real aislada **PASS**: importación, análisis, previews, edición, render, recuperación tras recrear worker, mastering, Music/Range.
-- Stage/Push: registro del máster PASS; no nuevos renders de vídeo en esta intervención.
-- Brave autenticado servido **PASS**: tres pistas lossless/roles, escucha independiente, auto-mix, reproducción, master y descarga.
-- MP3 descargado en Mac: 8 s, estéreo 44.1 kHz; ffprobe y decode completo PASS.
-- Recuperación de controles API PASS; cierre/reapertura visual y Full Session largo PENDIENTES.
-- Fixtures sintéticos cortos; sin nueva aceptación Google, actuación real ni Companion de exportación.
-- Cierre previo Owner confirmado; cero trabajos antes de activar, rollback preparado, solo portal/broker JM reiniciados.
-- Salud PASS y otros servicios/PID intactos; libre **1.23 GiB** (antes 1.24). Sin Chromium/limpieza.
-- Stage/Push anteriores: 296bde1/e8d50a4, dos MP4 ffprobe/decode PASS; informe JM_STAGE_PUSH_20261129.md.
-- Informe/hashes/continuación: docs/lab/JM_MUSIC_MIXER_20261129.md.
-- Sin MAIN/FER/Companion, datos personales ni cambios de arquitectura.
+## Runtime público preservado
+- Montara **99db0ed**, Engine **e8d50a4**, Mixer **f15ff91**; sin cambios MAIN/FER/Companion.
+- Music/Mixer y Stage/Push anteriores: informes JM_MUSIC_MIXER_20261129.md y JM_STAGE_PUSH_20261129.md.
 
-## Almacenamiento / R2 — 30/11/2026
-- Limpieza previa autorizada: VM 43 GiB libres; runtime público sigue **99db0ed/e8d50a4/f15ff91**.
-- Rama aislada `feat/jm-r2-private-media-20261130`; transporte real R2 validado, integración pública NO activada.
-- Bucket WEUR / jurisdiction default comprobado; propietario autorizó prueba real en ese bucket.
-- Token exclusivo JM Object Read & Write, un bucket; credenciales privadas 0600 fuera de Git/logs.
-- Montara resumable → R2 → recuperación real: 1.065.774 bytes PASS.
-- INSV 90.362.209 bytes: multipart, interrupción/reanudación y SHA completo PASS; originales AMEHC rehasheados iguales.
-- Linux Owner/CSRF/socket → upload handler → R2 PASS; segundo owner 404 y sin CSRF 403; no nuevo Google real.
-- Recuperación fría con SHA/ffprobe temporal idénticos, scratch retirado; cancelación multipart real PASS.
-- Mac 28 tests PASS; Linux transporte 10 PASS, repetidos con el ajuste incomplete.
-- Hook opt-in no permite éxito local silencioso si R2 falla; no habilitado en servicio público.
-- PENDIENTE: mapa Owner→scope, credenciales DynamicUser, hidratación antes de guardas de archivos, resultados/descargas y ciclo completo de jobs.
-- No limpiar caches VM existentes hasta completar recuperación R2 y locks/referencias de trabajos; no borrar en after_request.
-- Ningún despliegue/reinicio, MAIN/FER/Companion o nuevos recursos. Portal/broker JM activos; VM **42.54 GiB** libres.
-- Informe/continuación: docs/lab/JM_R2_INTEGRATION_20261130.md; referencias #324/#325/#403.
+## R2 — continuación 30/11/2026
+- Rama `feat/jm-r2-private-media-20261130`, candidato **d41aa8d**; NO desplegado.
+- Token anterior y bucket WEUR/default conservados; autorización de propietario para pruebas reales vigente.
+- Catálogo JSON Owner/workspace en StateDirectory existente: refs, SHA y recuperación por proyecto, sin nueva DB/servicio.
+- Checkpoint valida copia remota íntegra antes de evicción; conserva JSON/ediciones y rechaza symlinks, locks y estados activos.
+- Hook de hidratación antes del guard + carga inicial y referencia de uploads opt-in implementados.
+- Broker opt-in jmlab archiva tras cgroup vacío y antes de liberar ledger; error R2 conserva stopping.
+- Mac **79 PASS + 53 subtests**; Linux **20 PASS** de transporte/workspace/broker.
+- Registro Owner real: 2 asociaciones correctas/únicas verificadas read-only; sin SQLite modificada.
+- AMEHC: 8 archivos / **96.557.945 bytes** retirados y recuperados en instancia fría, SHA y ediciones iguales.
+- MP4/MP3 restaurados: ffprobe/decode PASS; originales rehasheados iguales.
+- 360: INSV raw preservado; NO aceptación de edición 360 cosida. Audio de mismo reloj extraído del vídeo real.
+- Prueba host QA, NO recorridos completos de API Stage/Push/Mixer ni navegador público.
+- BLOQUEO DE ACTIVACIÓN: worker PrivateNetwork=yes; falta factory/IPC Owner hacia almacenamiento en broker host.
+- No desactivar PrivateNetwork ni entregar credencial global del bucket a workers; callbacks aún no habilitados en runtime.
+- Pendiente: archivo/hidratación por petición y descarga real, prueba completa de cierre/reapertura, entonces despliegue JM.
+- VM encontrada TERMINATED, misma instancia arrancada; idle intacto, portal/broker activos; libre **42.87 GiB**.
+- Informe y continuación exacta: docs/lab/JM_R2_LIFECYCLE_20261130.md.
