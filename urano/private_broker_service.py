@@ -128,7 +128,10 @@ class DemoBroker:
                     settings=media._root/'config.json'
                     if settings.is_symlink():raise ValueError('Linked project configuration')
                     selected=json.loads(settings.read_text()).get('last_project_path') if settings.exists()else None
-                    if selected:paths.append(Path(selected))
+                    if selected:
+                        selected_path=Path(selected)
+                        relative=str(selected_path.relative_to(media._root))
+                        paths.append(media._media_path(relative))
                     continue
                 supplied=Path(value)
                 relative=str(supplied.relative_to(media._root)) if supplied.is_absolute()else value

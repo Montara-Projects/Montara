@@ -31,3 +31,12 @@ def test_worker_generation_checked_before_storage():
  b=DemoBroker.__new__(DemoBroker);b.editor_connect_owner=lambda *a:(_ for _ in ()).throw(PermissionError('stale generation'))
  b.owner_media=lambda *a:(_ for _ in ()).throw(AssertionError('storage must not be reached'))
  with pytest.raises(PermissionError):b.media_owner('a',str(uuid.uuid4()),2,'hydrate',['@active'])
+
+
+def test_active_project_reference_fenced_before_directory_scan(tmp_path):
+ from types import SimpleNamespace
+ from urano.private_broker_service import DemoBroker
+ root=tmp_path/'owner';root.mkdir();(root/'config.json').write_text(json.dumps({'last_project_path':'/etc'}))
+ b=DemoBroker.__new__(DemoBroker);b.editor_connect_owner=lambda *args:SimpleNamespace(close=lambda:None)
+ b.owner_media=lambda *args:SimpleNamespace(_root=root,_media_path=lambda p:(_ for _ in ()).throw(AssertionError('foreign root must fail before lookup')))
+ with pytest.raises(RuntimeError):b.media_owner('a',str(uuid.uuid4()),1,'archive',['@active'])
