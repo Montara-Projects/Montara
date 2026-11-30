@@ -91,3 +91,41 @@ def test_existing_listener_bounds_running_and_queued_connections(tmp_path):
   for c in connections:c.close()
   stop.set();runner.join(3);server.close()
  assert not runner.is_alive()and metrics['inflight']==0
+
+
+def test_media_lane_reserves_control_capacity_and_bounds_queue(tmp_path):
+ import socket,threading,time
+ from urano.private_broker_service import serve_broker_connections,BusyOwner
+ server=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM);path=str(tmp_path/'media.sock');server.bind(path);server.listen(16)
+ stop=threading.Event();release=threading.Event();metrics={};clients=[];active=[];lock=threading.Lock()
+ def work():
+  with lock:active.append(1)
+  assert release.wait(3)
+  return b'D'
+ def handler(conn,listener,submit):
+  kind=conn.recv(1)
+  if kind==b'M':
+   try:future=submit(work)
+   except BusyOwner:conn.sendall(b'B');conn.close();return
+   def done(f):
+    try:conn.sendall(f.result())
+    finally:conn.close()
+   future.add_done_callback(done);return future
+  with conn:conn.sendall(b'C')
+ thread=threading.Thread(target=serve_broker_connections,args=([server],handler),kwargs={'stop_event':stop,'metrics':metrics,'defer_media':True});thread.start()
+ def client(kind):
+  c=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM);c.settimeout(1);c.connect(path);c.sendall(kind);clients.append(c);return c
+ try:
+  for _ in range(4):client(b'M')
+  until=time.monotonic()+1
+  while (metrics.get('media_inflight',0)<4 or len(active)<2) and time.monotonic()<until:time.sleep(.005)
+  assert metrics['media_inflight']==4 and len(active)==2
+  assert client(b'M').recv(1)==b'B'
+  # Even a full transfer queue leaves the existing control executors available.
+  for _ in range(4):assert client(b'C').recv(1)==b'C'
+  assert metrics['media_rejected']==1 and metrics['media_peak']==4
+ finally:
+  release.set();stop.set();thread.join(4)
+  for c in clients:c.close()
+  server.close()
+ assert not thread.is_alive()and metrics['inflight']==metrics['media_inflight']==0

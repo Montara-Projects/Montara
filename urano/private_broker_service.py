@@ -20,7 +20,7 @@ import subprocess
 import time
 import threading
 from functools import wraps
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, Future
 from pathlib import Path
 
 from urano.private_owner_admission import verify_owner_and_project,OwnerAdmissionDenied
@@ -417,7 +417,7 @@ def dispatch(conn: socket.socket, trusted_uid: int, web_uid: int,
     raise ValueError("Operation not allowed")
 
 
-def dispatch_owner(conn, web_uid:int, owner_db_root:Path, broker:DemoBroker, *, h4_gid=None):
+def dispatch_owner(conn, web_uid:int, owner_db_root:Path, broker:DemoBroker, *, h4_gid=None, media_submit=None):
     """Independent session, CSRF and project verification in the root broker."""
     import struct
     raw=conn.getsockopt(socket.SOL_SOCKET,socket.SO_PEERCRED,struct.calcsize("3i"))
@@ -448,6 +448,7 @@ def dispatch_owner(conn, web_uid:int, owner_db_root:Path, broker:DemoBroker, *, 
     if envelope.get('op')=='media_owner':
         from urano.private_editor_connect_admission import verify_owner_media_request
         owner,workspace,generation,action,references=verify_owner_media_request(data,owner_db_root=owner_db_root)
+        if media_submit is not None:return media_submit(broker.media_owner,owner,workspace,generation,action,references)
         return broker.media_owner(owner,workspace,generation,action,references)
     if len(data)>384:raise ValueError('Owner frame denied')
     if envelope.get("op")=="connect_editor":
@@ -474,17 +475,36 @@ def dispatch_owner(conn, web_uid:int, owner_db_root:Path, broker:DemoBroker, *, 
     raise ValueError("Invalid owner operation")
 
 
-def serve_broker_connections(listeners,handler,*,stop_event=None,metrics=None):
-    """Existing bounded listener, reusable by isolated acceptance tests."""
+def serve_broker_connections(listeners,handler,*,stop_event=None,metrics=None,defer_media=False):
+    """Bounded existing listener: media cannot occupy the control executors."""
     counts=metrics if metrics is not None else {}
-    counts.update(admitted=0,rejected=0,inflight=0,peak=0)
-    capacity=threading.BoundedSemaphore(8);guard=threading.Lock()
-    def run(conn,listener):
-        try:handler(conn,listener)
-        finally:
+    counts.update(admitted=0,rejected=0,inflight=0,peak=0,media_peak=0,media_inflight=0,media_rejected=0)
+    capacity=threading.BoundedSemaphore(8);media_capacity=threading.BoundedSemaphore(4);guard=threading.Lock()
+    with ThreadPoolExecutor(max_workers=4,thread_name_prefix='montara-control')as executor, ThreadPoolExecutor(max_workers=2,thread_name_prefix='montara-media')as media:
+        def submit_media(fn,*args):
+            if not media_capacity.acquire(blocking=False):
+                with guard:counts['media_rejected']+=1
+                raise BusyOwner('Media admission full')
+            with guard:
+                counts['media_inflight']+=1
+                counts['media_peak']=max(counts['media_peak'],counts['media_inflight'])
+            def work():
+                try:return fn(*args)
+                finally:
+                    with guard:counts['media_inflight']-=1
+                    media_capacity.release()
+            return media.submit(work)
+        def release(_=None):
             with guard:counts['inflight']-=1
             capacity.release()
-    with ThreadPoolExecutor(max_workers=4,thread_name_prefix='montara-owner-control')as executor:
+        def run(conn,listener):
+            deferred=False
+            try:
+                result=handler(conn,listener,submit_media)if defer_media else handler(conn,listener)
+                if isinstance(result,Future):
+                    deferred=True;result.add_done_callback(release)
+            finally:
+                if not deferred:release()
         while stop_event is None or not stop_event.is_set():
             ready,_,_=select.select(listeners,[],[],.2)
             for listener in ready:
@@ -604,30 +624,25 @@ def main():
         listeners=[srv]+([owner_srv] if owner_srv is not None else [])
         # Bounded concurrency on the existing listener. A slow R2 operation
         # cannot occupy the sole control thread for unrelated Owners.
-        def handle_connection(conn,listener):
-            with conn:
-                conn.settimeout(6)
-                try:
-                    if listener is srv:
-                        reply=dispatch(conn,args.trusted_uid,args.web_uid,broker)
-                    else:
-                        reply=dispatch_owner(conn,args.web_uid,
-                            Path(args.owner_db_root),broker,
-                            h4_gid=args.web_gid if args.h4_native_isolated else None)
-                except (ValueError,TypeError,PermissionError,BusyOwner,StaleJob,
-                        UnverifiedTarget,RuntimeError,subprocess.SubprocessError,
-                        TimeoutError,KeyError,sqlite3.Error,PrivateEngineRouteDenied) as exc:
-                    reply={"ok":False,"error":type(exc).__name__}
-                try:
-                    if isinstance(reply, EditorFdLease):
-                        # Root passes only a connected kernel descriptor;
-                        # the web process handles the media stream itself.
-                        send_editor_fd(conn, reply)
-                    else:
-                        conn.sendall(json.dumps(reply,separators=(",",":")).encode()+b"\n")
-                except (BrokenPipeError,ConnectionResetError,OSError):
-                    pass
-        serve_broker_connections(listeners,handle_connection)
+        def handle_connection(conn,listener,media_submit):
+            def reply(result):
+                with conn:
+                    try:
+                        if isinstance(result,EditorFdLease):send_editor_fd(conn,result)
+                        else:conn.sendall(json.dumps(result,separators=(",",":")).encode()+b"\n")
+                    except OSError:pass
+            conn.settimeout(6)
+            try:
+                result=dispatch(conn,args.trusted_uid,args.web_uid,broker)if listener is srv else dispatch_owner(conn,args.web_uid,Path(args.owner_db_root),broker,h4_gid=args.web_gid if args.h4_native_isolated else None,media_submit=media_submit)
+            except Exception as exc:result={"ok":False,"error":type(exc).__name__}
+            if isinstance(result,Future):
+                def completed(f):
+                    try:r=f.result()
+                    except Exception as exc:r={"ok":False,"error":type(exc).__name__}
+                    reply(r)
+                result.add_done_callback(completed);return result
+            reply(result)
+        serve_broker_connections(listeners,handle_connection,defer_media=True)
 
     finally:
         srv.close()
