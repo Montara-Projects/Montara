@@ -232,7 +232,7 @@ def register_resumable_upload(app, data_root, classify):
                     break
                 except FileNotFoundError:
                     continue
-        return dict(id=work.name, received=received, size=data['size'], complete=data.get('complete', False), chunk_size=chunk_size(data))
+        return dict(id=work.name, received=received, size=data['size'], complete=bool(data.get('complete') and (data.get('storage_backend') != 'r2' or data.get('r2'))), chunk_size=chunk_size(data))
 
     @app.get('/montara/uploads')
     def upload_limits():

@@ -58,6 +58,7 @@ def test_r2_failure_never_reports_local_success(tmp_path):
  u=c.post('/montara/uploads',json={'name':'test.mp4','size':len(raw),'fingerprint':fp}).json['id'];url='/montara/uploads/'+u
  c.put(url,data=raw,headers={'Upload-Offset':'0'})
  assert c.post(url+'/finish',json={}).status_code==503 and not called
+ assert c.get(url).json['complete'] is False
  assert (tmp_path/'Uploads'/u/'test.mp4').read_bytes()==raw # explicit retry, not successful fallback
 
 def test_explicit_cancel_aborts_only_unfinished_upload(tmp_path):
