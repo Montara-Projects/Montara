@@ -45,7 +45,7 @@ Se crean directorios nuevos root-owned, archivos 0444/directorios 0555, nunca se
 ## Limpieza, pruebas y continuación
 Cierre A/B confirmado por broker: medios locales ausentes después de readback SHA. Fallo de get_object provocado sobre R2 real: excepción explícita y fuente local conservada. Posterior verificación real y checkpoint retiraron únicamente esa copia QA. Original TuneUp Mac rehasheado idéntico. Objetos R2 propios de QA retirados; metadatos de evidencia conservados. Nunca borrar por HEAD/estado done/antigüedad solamente.
 
-**41 PASS Mac y 41 PASS Linux**, incluidos media queue llena/control disponible, aislamiento Owner, cgroup antes de cleanup, error remoto conserva slot/copia, locks/trabajos persistidos y transporte. Intentos iniciales Linux carecían de pytest/site/source en PYTHONPATH: corregido sólo entorno aislado de tests. Sin skips ni expectativas debilitadas. En Mac primer intento socket Unix excedía longitud de ruta temporal: repetido con basetemp corto, PASS.
+**41 PASS Mac y 41 PASS Linux**, incluidos media queue llena/control disponible, aislamiento Owner, cgroup antes de cleanup, error remoto conserva slot/copia, locks/trabajos persistidos y transporte. Intentos iniciales Linux carecían de pytest/site/source o r2-vendor en PYTHONPATH: corregido sólo entorno aislado de tests. Sin skips ni expectativas debilitadas. En Mac primer intento socket Unix excedía longitud de ruta temporal: repetido con basetemp corto, PASS.
 
 Pendiente de siguiente intervención: actualizar preflight de Owners/espacio/trabajos, backup consistente de metadatos y activación coordinada **sólo JM**, validar gateway real con esas cuotas/ReadWritePaths, aceptación visual y rollback público. No activar basándose sólo en sintaxis de units. Evidencia numérica: `docs/lab/evidence/JM_R2_CANDIDATE_20261130.json`. Informes privados de preparación, hashes y configuración permanecen en host QA; nunca publican credenciales.
 
@@ -56,3 +56,5 @@ Pendiente de siguiente intervención: actualizar preflight de Owners/espacio/tra
 - Ambas configuraciones systemd y manifests verificados; lista final preparada de 28 raíces exactas jmlab. No reinicio/carga de units públicas.
 - Portal público PID 1158 y broker PID 687, activos, mismos inicios 17:38:34/17:38:11 UTC y bundle 99db0ed. Libre final **45.117.157.376 bytes / 42,02 GiB**.
 - Scripts de construcción/preflight y deltas Git conservados de forma privada en el host de aceptación para reproducir el bundle sin mutar referencias.
+
+Repetición focal final desde el **bundle inmutable 2033397** y su propio r2-vendor: **41/41 Linux PASS**. El primer comando omitió r2-vendor (40 PASS/1 error de dependencia); se corrigió la ruta de ejecución, sin modificar código, expectativas ni bundle. Mac final 2033397: 41/41 PASS.

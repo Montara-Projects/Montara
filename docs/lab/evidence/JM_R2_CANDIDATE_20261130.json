@@ -158,5 +158,11 @@
   "bundle_inventory_sha256": "82154e4cb781c2f598ffb71f9dbce876cd6944d4870730a882421f2389970e7d",
   "immutable_launcher_boot_close": true,
   "public_unchanged": true,
-  "free_bytes": 45117157376
+  "free_bytes": 45117157376,
+  "final_candidate_tests": {
+    "mac_pass": 41,
+    "linux_bundle_pass": 41,
+    "skipped": 0
+  },
+  "runtime_budget_gate": "prepared systemd syntax verified; quotas and exact Owner writable paths require runtime acceptance before public activation"
 }
