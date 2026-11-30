@@ -17,3 +17,10 @@
 - Stage/Push anteriores: 296bde1/e8d50a4, dos MP4 ffprobe/decode PASS; informe JM_STAGE_PUSH_20261129.md.
 - Informe/hashes/continuación: docs/lab/JM_MUSIC_MIXER_20261129.md.
 - Sin MAIN/FER/Companion, datos personales ni cambios de arquitectura.
+
+## Almacenamiento JM — 30/11/2026
+- VM: 96 GiB; antes 95 GiB usados/1.3 GiB libres (99%), después 54 GiB usados/43 GiB libres (56%).
+- Borrado autorizado de archivos audiovisuales en los dos directorios privados JM, sin worker activo; se conservaron código, modelos y metadatos. Los proyectos antiguos pueden requerir reconexión de originales.
+- R2: documentación histórica #324/#325 confirma puente en borrador HTTP 503, cuotas piloto sin identidad activa y jurisdicción EU no verificada. No confundir cuota con almacenamiento conectado.
+- P0 pendiente: verificar estado R2 actual, habilitar transporte privado real JM, persistir objetos con integridad y limpiar temporales tras cierre/error; sin fallback persistente a VM.
+- No se ha desplegado cambio de almacenamiento ni tocado MAIN/FER.
