@@ -20,6 +20,7 @@ import math
 import time
 from contextlib import closing
 from http.client import HTTPException
+from urllib.parse import parse_qs
 
 from flask import Blueprint, Response, current_app, g, jsonify, request
 
@@ -50,7 +51,7 @@ def native_owner_gateway_blueprint(
         sessions: SessionStore, registry: NativeOwnerWorkspaceRegistry,
         *, https_origin: str, ensure_worker=broker_request,
         connect_worker=authenticated_private_jm_connection,
-        private_preview_limit_mib: int = 256,
+        private_preview_limit_mib: int = 256, media_worker=None,
 ) -> Blueprint:
     proxy_cap=private_proxy_limit_mib(private_preview_limit_mib)*1024**2
     bp = Blueprint("urano_native_chema_owner_gateway", __name__,
@@ -377,6 +378,21 @@ def native_owner_gateway_blueprint(
         # Chema's original GET /montara/uploads reports the real private
         # disk quota and negotiated chunk size. Never fabricate that reply.
         try:
+            if media_worker is not None:
+                references=['@active']
+                def cloud_references(value):
+                    if isinstance(value,str) and value.startswith('/var/lib/'):references.append(value)
+                    elif isinstance(value,dict):
+                        for item in value.values():cloud_references(item)
+                    elif isinstance(value,list):
+                        for item in value:cloud_references(item)
+                if isinstance(body,bytes) and request.mimetype=='application/json':cloud_references(json.loads(body))
+                for values in parse_qs(query).values():
+                    for value in values:
+                        if value.startswith('/var/lib/'):references.append(value)
+                match=re.match(r'/montara/(mix|master|session)/([a-f0-9]{12})(?:/|$)',upstream_path)
+                if match:references.append({'mix':'Mixer','master':'Mastering','session':'Sessions'}[match[1]]+'/'+match[2])
+                media_worker(token,csrf,workspace.workspace_id,int(generation),'hydrate',list(dict.fromkeys(references)))
             def private_json(method,url):
                 with closing(connect_worker(token,csrf,workspace.workspace_id,int(generation)))as proof:
                     proof.request(method,url,body=b"{}"if method=="POST"else None,headers={"Content-Type":"application/json"})
@@ -525,6 +541,26 @@ def native_owner_gateway_blueprint(
                 g._montara_stage_worker_done=time.monotonic()
         except (OSError,ValueError,TimeoutError,RuntimeError,HTTPException):
             return jsonify(error="Private original editor unavailable"),503
+        if media_worker is not None and 200<=code<300 and upstream_path=='/api/v1/wizard/result':
+            try:media_worker(token,csrf,workspace.workspace_id,int(generation),'archive',['@active'])
+            except Exception:return jsonify(error='Private cloud render could not be saved; retry.'),503
+        if media_worker is not None and 200<=code<300 and kind in ('upload-finish','upload-direct','json','session-json','product-write') and content_type.startswith('application/json'):
+            saved=[]
+            def completed_media(value):
+                if isinstance(value,str) and value.startswith('/var/lib/') and re.search(r'\.(?:mp4|mov|webm|wav|mp3|flac|ogg|opus|wv|m4a|aif|aiff)$',value,re.I):saved.append(value)
+                elif isinstance(value,dict):
+                    for item in value.values():completed_media(item)
+                elif isinstance(value,list):
+                    for item in value:completed_media(item)
+            try:
+                document=json.loads(reply)
+                if (kind in ('upload-finish','upload-direct') or upstream_method in ('POST','PATCH') or
+                        isinstance(document,dict) and document.get('status')in ('done','completed')):
+                    completed_media(document)
+                for start in range(0,len(saved),32):
+                    media_worker(token,csrf,workspace.workspace_id,int(generation),'archive',list(dict.fromkeys(saved[start:start+32])))
+            except Exception:
+                return jsonify(error='Private cloud result could not be saved; retry. No local fallback.'),503
         empty_chunk_response=(
             kind=="upload-chunk" and 200<=code<300 and not reply)
         empty_delete_response=(

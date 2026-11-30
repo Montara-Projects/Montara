@@ -23,7 +23,7 @@ from urano.jm_bundle_manifest import (
 from urano.jm_private_proxy_overlay import private_proxy_limit_mib
 from urano.native_owner_app import create_native_owner_api
 from urano.owner_broker_preview import broker_request
-from urano.owner_private_http_client import authenticated_private_jm_connection
+from urano.owner_private_http_client import authenticated_private_jm_connection, authenticated_owner_media
 from urano.trusted_local_https import TrustedLocalHTTPSBoundary
 
 from urano.h4_owner_preflight import require_matching_broker
@@ -83,9 +83,14 @@ def create_loopback_native_owner_application(*, config=None, provider=None):
     )
     verify_jm_bundle_files(jm,manifest)
     require_matching_broker(root, instance.owner_socket)
+    media_bridge=None
+    if env.get('MONTARA_R2_OWNER_IPC'):
+        if env['MONTARA_R2_OWNER_IPC']!='reviewed-opt-in' or instance.name!='jmlab':
+            raise ValueError('Private R2 IPC only for LAB-JM')
+        media_bridge=partial(authenticated_owner_media,control_socket=instance.owner_socket)
     app=create_native_owner_api(
         root,settings=beta.settings,chema_web_root=jm/"web",
-        provider=provider,private_preview_limit_mib=limit,
+        provider=provider,private_preview_limit_mib=limit,media_worker=media_bridge,
         ensure_worker=partial(
             broker_request,control_socket=str(instance.owner_socket)),
         connect_worker=partial(

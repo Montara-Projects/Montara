@@ -54,3 +54,25 @@ def authenticated_private_jm_connection(
     connection = HTTPConnection("localhost", timeout=timeout)
     connection.sock = worker
     return connection
+
+
+def authenticated_owner_media(session,csrf,project_id,generation,action,references,*,control_socket=BROKER_SOCKET,broker_uid=0,timeout=180):
+    """Use the existing Owner socket; only metadata crosses this channel."""
+    frame=json.dumps(dict(op='media_owner',session=session,csrf=csrf,project_id=project_id,
+        generation=generation,action=action,references=references),separators=(',',':')).encode()
+    if len(frame)>16384:raise ValueError('Private media selection too large')
+    with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM)as channel:
+        channel.settimeout(timeout);channel.connect(str(control_socket))
+        import struct
+        pid,uid,_=struct.unpack('3i',channel.getsockopt(socket.SOL_SOCKET,socket.SO_PEERCRED,struct.calcsize('3i')))
+        if pid<=0 or uid!=broker_uid:raise PermissionError('Unexpected Owner broker peer')
+        channel.sendall(frame);channel.shutdown(socket.SHUT_WR)
+        reply=b''
+        while not reply.endswith(b'\n'):
+            chunk=channel.recv(1024)
+            if not chunk:break
+            reply+=chunk
+            if len(reply)>4096:raise RuntimeError('Oversized private media reply')
+    result=json.loads(reply)
+    if not isinstance(result,dict) or result.get('ok')is not True:raise RuntimeError('Private cloud media operation denied')
+    return result

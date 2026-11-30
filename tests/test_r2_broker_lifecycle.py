@@ -23,7 +23,7 @@ def test_r2_cleanup_occurs_after_os_stop_proof_before_slot_release():
 
 def test_r2_failure_never_releases_owner_as_clean():
  b,events=broker(fail=True)
- with pytest.raises(ConnectionError):b.stop_owner('owner','workspace')
+ with pytest.raises(RuntimeError):b.stop_owner('owner','workspace')
  assert events==['stopping','cgroup-empty','archive']
 
 def test_cgroup_still_active_prevents_archive():

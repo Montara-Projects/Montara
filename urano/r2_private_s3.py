@@ -231,6 +231,10 @@ class PrivateR2S3Storage:
             with path.open('rb')as src:
                 for chunk in iter(lambda:src.read(1024**2),b''):sha.update(chunk)
             key=self._object_key(relative,sha.hexdigest())
+            data=self._catalogue();existing=data['files'].get(relative)
+            if existing and existing['key']==key and existing['size']==path.stat().st_size:
+                self._verify_head(key,existing['size'],existing['sha256'])
+                return existing
             receipt=self.put_file(key,path,self._root/'.r2-journals'/key.rsplit('/',1)[1])
             with self.processing_file(key,sha256=receipt['sha256'],size=receipt['size'],scratch=self._root):pass
             data=self._catalogue();data['files'][relative]=receipt;self._save_catalogue(data)
@@ -412,3 +416,16 @@ def build_private_r2_s3_client(*, account_id: str, access_key_id: str, secret_ac
         aws_access_key_id=access_key_id, aws_secret_access_key=secret_access_key,
         region_name='auto', config=Config(signature_version='s3v4',
                                            retries={'mode':'standard','max_attempts':3}))
+
+
+def broker_private_r2_factory(path, *, instance):
+    """Root broker only; no S3 secret is mounted or forwarded into workers."""
+    path=Path(path)
+    if instance.name!='jmlab' or str(path)!='/etc/montara-jmlab/r2.json':
+        raise R2StorageConfigurationError('R2 configuration restricted to LAB-JM broker')
+    if path.is_symlink() or path.parent.is_symlink() or not path.is_file() or path.stat().st_uid!=0 or path.stat().st_mode & 0o077:
+        raise R2StorageConfigurationError('private root-owned R2 configuration required')
+    cfg=json.loads(path.read_text())
+    if cfg.get('bucket')!='montara-media-weur-pilot':raise R2StorageConfigurationError('unexpected pilot bucket')
+    client=build_private_r2_s3_client(account_id=cfg['account_id'],access_key_id=cfg['access_key_id'],secret_access_key=cfg['secret_access_key'],jurisdiction=cfg.get('jurisdiction','default'))
+    return lambda:PrivateR2S3Storage(client,cfg['bucket'])

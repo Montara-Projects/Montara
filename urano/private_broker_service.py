@@ -114,6 +114,59 @@ class DemoBroker:
             except Exception:
                 pass  # retain orphaned/stopping state; deny new launch
 
+    def media_owner(self,owner_id,project_id,generation,action,references):
+        # This existing FD grant independently checks ledger generation,
+        # cgroup, PID, socket ownership and SO_PEERCRED. Close the proof FD:
+        # media data never travels over the broker control socket.
+        proof=self.editor_connect_owner(owner_id,project_id,generation)
+        try:
+            media=self.owner_media(owner_id,project_id)
+            if media is None:raise RuntimeError('Private cloud storage not configured')
+            paths=[]
+            for value in references:
+                if value=='@active':
+                    settings=media._root/'config.json'
+                    if settings.is_symlink():raise ValueError('Linked project configuration')
+                    selected=json.loads(settings.read_text()).get('last_project_path') if settings.exists()else None
+                    if selected:paths.append(Path(selected))
+                    continue
+                supplied=Path(value)
+                relative=str(supplied.relative_to(media._root)) if supplied.is_absolute()else value
+                paths.append(media._media_path(relative))
+            if action=='hydrate':
+                result=media.hydrate_workspace(paths)
+                # Restored bytes belong to this already-verified DynamicUser,
+                # not root. Do not expose the broker catalogue or credentials.
+                unit=self.ledger.target_for_trusted(self.ledger.unverified_for_owner(owner_id)[0])
+                runtime=Path('/run')/unit
+                uid,gid=runtime.stat().st_uid,runtime.stat().st_gid
+                if uid<=0 or uid!=media._root.stat().st_uid:raise ValueError('Owner filesystem identity mismatch')
+                for relative in media._catalogue()['files']:
+                    path=media._media_path(relative)
+                    if path.is_file():
+                        os.chown(path,uid,gid)
+                        for parent in path.parents:
+                            if parent==media._root:break
+                            os.chown(parent,uid,gid)
+                return dict(ok=True,**result)
+            if action!='archive':raise ValueError('Invalid media operation')
+            selected=[]
+            for path in paths:
+                if path.is_dir():
+                    selected.extend(p for p in path.rglob('*') if p.is_file() and not p.is_symlink() and p.suffix.lower()in media._MEDIA_SUFFIXES)
+                else:selected.append(path)
+            if len(selected)>512:raise ValueError('Too many completed media objects')
+            for path in selected:
+                if path.suffix.lower()not in media._MEDIA_SUFFIXES or not path.is_file():raise ValueError('Registered media required')
+                media.archive_workspace_media(path)
+            return dict(ok=True,files=len(selected))
+        except Exception:
+            # Cloud SDK errors may contain signed request details. Normalize
+            # here so a failed cloud operation cannot terminate the broker or
+            # disclose credentials through its bounded control reply.
+            raise RuntimeError('Private cloud media unavailable') from None
+        finally:proof.close()
+
     def owner_media(self,owner_id,project_id):
         factory=getattr(self,'private_media_factory',None)
         if factory is None:return None
@@ -132,7 +185,9 @@ class DemoBroker:
             if media is not None:
                 settings=media._root/'config.json'
                 selected=json.loads(settings.read_text()).get('last_project_path') if settings.exists() else None
-                if selected:media.hydrate_workspace([selected])
+                if selected:
+                    try:media.hydrate_workspace([selected])
+                    except Exception:raise RuntimeError("Private cloud recovery unavailable") from None
         lease=self.ledger.start_trusted(owner_id,project_id)
         unit=self.ledger.reserve_target_unit(lease)
         try:
@@ -296,7 +351,8 @@ class DemoBroker:
             # empty, and the stopping ledger prevents a new Owner launch.
             # Network IO remains in the host broker; no bucket credential is
             # passed to a PrivateNetwork worker. Failure retains stopping state.
-            media.checkpoint_workspace(idle=lambda:True)
+            try:media.checkpoint_workspace(idle=lambda:True)
+            except Exception:raise RuntimeError('Cloud archive failed; Owner remains stopping') from None
         self.ledger.confirm_stopped(current,verified_cgroup_empty=True)
         return {"ok":True,"state":"stopped","project_id":project_id}
 
@@ -342,8 +398,14 @@ def dispatch_owner(conn, web_uid:int, owner_db_root:Path, broker:DemoBroker, *, 
     pid,uid,gid=struct.unpack("3i",raw)
     if pid<=0 or uid!=web_uid:
         raise PermissionError("Unauthorized browser service account")
-    data=conn.recv(513)
-    if not data or len(data)>384:
+    data=conn.recv(16385)
+    while data and len(data)<=16384:
+        try:json.loads(data);break
+        except (ValueError,UnicodeError):
+            more=conn.recv(16385-len(data))
+            if not more:break
+            data+=more
+    if not data or len(data)>16384:
         raise ValueError("Owner frame denied")
     # The read path has a separate strict schema including the worker
     # generation. It rechecks the existing broker-side Google session+CSRF.
@@ -357,6 +419,11 @@ def dispatch_owner(conn, web_uid:int, owner_db_root:Path, broker:DemoBroker, *, 
         raise ValueError("Invalid private owner frame")
     if envelope == PROBE and h4_gid is not None:
         return {"ok": True, "owner_identity": broker_identity(owner_db_root, web_uid, h4_gid)}
+    if envelope.get('op')=='media_owner':
+        from urano.private_editor_connect_admission import verify_owner_media_request
+        owner,workspace,generation,action,references=verify_owner_media_request(data,owner_db_root=owner_db_root)
+        return broker.media_owner(owner,workspace,generation,action,references)
+    if len(data)>384:raise ValueError('Owner frame denied')
     if envelope.get("op")=="connect_editor":
         owner_id,project_id,generation=verify_editor_connect_request(
             data,owner_db_root=owner_db_root)
@@ -388,6 +455,7 @@ def main():
     parser.add_argument("--web-uid",required=True,type=int)
     parser.add_argument("--web-gid",type=int)
     parser.add_argument("--owner-db-root")
+    parser.add_argument("--r2-private-config")
     parser.add_argument("--jm-bundle")
     parser.add_argument("--worker-memory-mb",type=int,default=768)
     parser.add_argument("--worker-cpu-percent",type=int,default=100)
@@ -448,10 +516,14 @@ def main():
         broker_identity(instance.mount, args.web_uid, args.web_gid)
     resources=WorkerResourceProfile(args.worker_memory_mb,args.worker_cpu_percent,
                                     args.worker_tasks_max)
+    media_factory=None
+    if args.r2_private_config:
+        from urano.r2_private_s3 import broker_private_r2_factory
+        media_factory=broker_private_r2_factory(args.r2_private_config,instance=instance)
     broker=DemoBroker(args.bundle,jm_bundle=args.jm_bundle,resources=resources,
                       private_preview_limit_mib=args.private_proxy_limit_mib,
                       worker_script=args.worker_script,
-                      ledger_path=ledger_path, instance=instance)
+                      ledger_path=ledger_path, instance=instance,private_media_factory=media_factory)
     if broker_socket.is_symlink():
         raise RuntimeError("Socket symlink forbidden")
     if broker_socket.exists():

@@ -30,3 +30,18 @@ def verify_editor_connect_request(raw: bytes, *, owner_db_root):
         owner_db_root=owner_db_root,
     )
     return owner, project, packet["generation"]
+
+
+def verify_owner_media_request(raw: bytes, *, owner_db_root):
+    """Same Owner proof, extended only for bounded media selections, no keys."""
+    if not isinstance(raw,bytes) or not 0<len(raw)<=16384:
+        raise ValueError('Invalid private media frame')
+    packet=json.loads(raw)
+    if (not isinstance(packet,dict) or set(packet)!={'op','session','csrf','project_id','generation','action','references'}
+            or packet['op']!='media_owner' or packet['action'] not in ('hydrate','archive')
+            or not isinstance(packet['references'],list) or len(packet['references'])>32
+            or any(not isinstance(p,str) or not 1<=len(p)<=512 or '\x00' in p or '\\' in p for p in packet['references'])):
+        raise ValueError('Invalid private media selection')
+    proof={k:packet[k] for k in ('session','csrf','project_id','generation')};proof['op']='connect_editor'
+    owner,workspace,generation=verify_editor_connect_request(json.dumps(proof,separators=(',',':')).encode(),owner_db_root=owner_db_root)
+    return owner,workspace,generation,packet['action'],packet['references']
