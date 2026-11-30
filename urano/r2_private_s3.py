@@ -224,6 +224,8 @@ class PrivateR2S3Storage:
             raise R2StorageConfigurationError('catalogue Owner mismatch')
         for relative,receipt in data['files'].items():
             self._media_path(relative)
+            if 'mtime_ns' in receipt and (type(receipt['mtime_ns']) is not int or not 0<=receipt['mtime_ns']<2**63):
+                raise R2StorageConfigurationError('invalid media timestamp')
             if not re.fullmatch('[a-f0-9]{64}',str(receipt.get('sha256'))) or type(receipt.get('size')) is not int or receipt['size']<=0 or receipt.get('key')!=self._object_key(relative,receipt['sha256']):
                 raise R2StorageConfigurationError('invalid Owner object reference')
         return data
@@ -255,6 +257,7 @@ class PrivateR2S3Storage:
         """Publish one completed upload into the existing workspace catalogue."""
         with self.workspace_lock():
             path=Path(path);relative=str(path.relative_to(self._root));self._media_path(relative)
+            original=path.stat()
             sha=hashlib.sha256()
             with path.open('rb')as src:
                 for chunk in iter(lambda:src.read(1024**2),b''):sha.update(chunk)
@@ -262,9 +265,14 @@ class PrivateR2S3Storage:
             data=self._catalogue();existing=data['files'].get(relative)
             if existing and existing['key']==key and existing['size']==path.stat().st_size:
                 self._verify_head(key,existing['size'],existing['sha256'])
+                existing['mtime_ns']=original.st_mtime_ns
+                self._save_catalogue(data)
                 return existing
             receipt=self.put_file(key,path,self._root/'.r2-journals'/key.rsplit('/',1)[1])
-            if receipt['sha256']!=sha.hexdigest():raise R2StorageConfigurationError('media changed while archiving; retry')
+            after=path.stat()
+            if receipt['sha256']!=sha.hexdigest() or (original.st_ino,original.st_size,original.st_mtime_ns)!=(after.st_ino,after.st_size,after.st_mtime_ns):
+                raise R2StorageConfigurationError('media changed while archiving; retry')
+            receipt['mtime_ns']=original.st_mtime_ns
             with self.processing_file(key,sha256=receipt['sha256'],size=receipt['size'],scratch=self._root):pass
             data=self._catalogue();data['files'][relative]=receipt;self._save_catalogue(data)
             return receipt
@@ -321,6 +329,7 @@ class PrivateR2S3Storage:
                 if evict:
                     with self.processing_file(key,sha256=receipt['sha256'],size=receipt['size'],scratch=self._root)as verified:
                         pass
+                receipt['mtime_ns']=before.st_mtime_ns
                 data['files'][relative]=receipt;self._save_catalogue(data)
                 if evict:
                     after=path.stat()
@@ -359,6 +368,9 @@ class PrivateR2S3Storage:
                 path.parent.mkdir(mode=0o700,parents=True,exist_ok=True)
                 self._media_path(relative)
                 self.download_file(receipt['key'],path,sha256=receipt['sha256'],size=receipt['size'])
+                if 'mtime_ns' in receipt:
+                    self._media_path(relative)
+                    os.utime(path,ns=(path.stat().st_atime_ns,receipt['mtime_ns']),follow_symlinks=False)
             return dict(files=len(missing),bytes=required)
 
     def abort_upload(self,key,journal):

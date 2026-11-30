@@ -72,6 +72,7 @@ try:
  payload=dict(stage_only=args.stage_only,push_only=args.push_only,audio_only=args.audio_only,a=dict(token=a.token,csrf=a.csrf),b=dict(token=b.token,csrf=b.csrf),workspace=workspace,workspace_b=workspace_b,slow_marker=str(qa/'slow-started'),socket=str(sock),auth=str(auth),output=str(output),code=str(CODE),base=str(BASE))
  completed=subprocess.run([str(ENGINE/'python/bin/python3'),str(CODE/'client.py')],input=json.dumps(payload),capture_output=True,text=True,user=web.pw_uid,group=web.pw_gid,env={'PATH':'/usr/bin:/bin','PYTHONPATH':str(CODE)+':'+str(BASE)+':'+str(ENGINE/'site')},timeout=480)
  (CODE/'client.log').write_text(completed.stdout+'\n'+completed.stderr)
+ (output/'client.log').write_text(completed.stdout+'\n'+completed.stderr)
  print(completed.stdout[-3000:],flush=True)
  if completed.returncode:raise RuntimeError('Real editor acceptance failed; inspect client.log')
  report=json.loads((output/'report.json').read_text())
@@ -88,6 +89,7 @@ finally:
   target=model.ledger.target_for_trusted(j)
   if target:subprocess.run(['systemctl','stop',target+'.service'],capture_output=True)
  if server:server.close()
+ if 'pool' in locals():pool.shutdown(wait=True)
  # Remove only this QA workspace's remote objects, never user projects.
  try:
   for receipt in factory().bind_workspace(state,workspace)._catalogue()['files'].values():factory().delete(receipt['key'])

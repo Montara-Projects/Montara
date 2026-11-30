@@ -40,3 +40,7 @@ Continuación exacta: terminar Push cold (review/captions/cortes/MP4) con diagn�
 | master.mp3 | 482.925 | 12,048000 s | MP3 48 kHz, estéreo | `97582d0255b6d4dddbc64becf44d3cf32a71b6f34e1b4be88e67b5964c00bfb9` |
 
 Ambos descargados y recuperados byte-idénticos, ffprobe y decodificación completa PASS. Los pequeños márgenes sobre 12 s corresponden a los archivos MP3 observados; no se declara duración exactamente 12,000000 s.
+
+
+## Actualización posterior — Push frío resuelto
+La intervención desde 106e679/b121e95 preserva mtime_ns al restaurar desde R2 y completa Push cold con comparación íntegra de review/timeline/shot/settings/inputs/stages/compose y descarga byte-idéntica sin rerender. Informe: JM_R2_PUSH_RECOVERY_20261130.md. Este documento conserva el bloqueo histórico, ahora superado por esa aceptación API.

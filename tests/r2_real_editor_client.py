@@ -71,15 +71,50 @@ try:
  if p.get('push_only'):
   review=rpc('GET','api/v1/wizard/review?render=0').json
   captions=rpc('GET','api/v1/wizard/compose').json
+  saved_project=rpc('GET','api/v1/project').json
+  saved_timeline=rpc('GET','api/v1/edit/timeline?kind=music').json
+  saved_shot=rpc('GET','api/v1/edit/shot?index=0').json
+  (out/'push-timeline-before.json').write_text(json.dumps(saved_timeline))
+  (out/'push-shot-before.json').write_text(json.dumps(saved_shot))
+  (out/'push-review-before.json').write_text(json.dumps(review))
+  (out/'push-project-before.json').write_text(json.dumps(saved_project))
+  (out/'push-captions-before.json').write_text(json.dumps(captions))
   render_count=renders
-  closed=broker_request('close_owner',p['a']['token'],p['a']['csrf'],p['workspace'],control_socket=p['socket'])
-  assert closed['state']=='stopped';report['push_closed']=True;ensure()
+  try:
+   closed=broker_request('close_owner',p['a']['token'],p['a']['csrf'],p['workspace'],control_socket=p['socket'])
+   assert closed.get('ok') is True and closed['state']=='stopped' and closed['project_id']==p['workspace']
+   report['close_confirmation']='close_owner'
+  except TimeoutError:
+   # R2 archival may outlive the bounded close reply. Do not repeat a
+   # destructive stop or infer success from an HTTP disconnect: the broker
+   # marks Owner off only AFTER verified cgroup-empty + archive/eviction.
+   deadline=time.monotonic()+180
+   while True:
+    state=broker_request('status_owner',p['a']['token'],p['a']['csrf'],p['workspace'],control_socket=p['socket'])
+    if state.get('ok') is True and state.get('state')=='off' and state.get('active_project_id') is None:break
+    assert time.monotonic()<deadline,'broker did not confirm archived closure'
+    time.sleep(.5)
+   report['close_confirmation']='status_owner_after_reply_timeout'
+  report['push_closed']=True;ensure()
   rpc('POST','api/v1/wizard/projects/open',{'path':project})
   reopened_review=rpc('GET','api/v1/wizard/review?render=0').json
   (out/'push-review-before.json').write_text(json.dumps(review))
   (out/'push-review-after.json').write_text(json.dumps(reopened_review))
   assert reopened_review==review,'push review differs; inspect saved before/after'
-  assert rpc('GET','api/v1/wizard/compose').json==captions
+  restored_captions=rpc('GET','api/v1/wizard/compose').json
+  restored_project=rpc('GET','api/v1/project').json
+  (out/'push-project-after.json').write_text(json.dumps(restored_project))
+  (out/'push-captions-after.json').write_text(json.dumps(restored_captions))
+  assert restored_captions==captions
+  assert restored_project['inputs']==saved_project['inputs']
+  assert restored_project['settings']==saved_project['settings']
+  assert restored_project['stages']==saved_project['stages']
+  restored_timeline=rpc('GET','api/v1/edit/timeline?kind=music').json
+  restored_shot=rpc('GET','api/v1/edit/shot?index=0').json
+  (out/'push-timeline-after.json').write_text(json.dumps(restored_timeline))
+  (out/'push-shot-after.json').write_text(json.dumps(restored_shot))
+  assert restored_timeline==saved_timeline
+  assert restored_shot==saved_shot
   download=rpc('GET','api/v1/wizard/result').data
   assert hashlib.sha256(download).hexdigest()==projects['push']['sha256'] and renders==render_count
   report.update(push_cold_download_no_render=True,push_cuts_captions_framing_restored=True)

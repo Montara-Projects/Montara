@@ -151,3 +151,30 @@ def test_saved_mix_playback_requires_own_project_reference(tmp_path):
  assert verified_private_media(root,str(mixed))==mixed
  foreign=tmp_path/'other.mp3';foreign.write_bytes(b'private')
  with pytest.raises(UntrustedNativeWorkspace):verified_private_media(root,str(foreign))
+
+
+def test_eviction_restores_exact_media_mtime_and_review_identity(tmp_path):
+ import os
+ root=tmp_path/'owner';s=setup(root);project=root/'Projects'/'push.zuckervid';project.mkdir(parents=True)
+ source=root/'Cache'/'normalized'/'camera.mp4';source.parent.mkdir(parents=True);source.write_bytes(b'normalized-source')
+ preview=project/'cache'/'review.mp4';preview.parent.mkdir();preview.write_bytes(b'preview')
+ timestamp=1731000000123456789
+ os.utime(source,ns=(timestamp,timestamp));os.utime(preview,ns=(timestamp+17,timestamp+17))
+ record=project/'project.json';record.write_text(json.dumps({'inputs':{'videos':[{'normalized':{'path':str(source)}}]},'cuts':[{'start':1,'duration':3,'zoom':1.2}]}));before=record.read_bytes()
+ identity=lambda p:(p.stat().st_size,p.stat().st_mtime_ns)
+ expected={str(p.relative_to(root)):identity(p)for p in (source,preview)}
+ s.checkpoint_workspace(idle=lambda:True)
+ assert all(not(root/r).exists()for r in expected)
+ assert s.hydrate_workspace([project])['files']==2
+ assert {r:identity(root/r)for r in expected}==expected and record.read_bytes()==before
+
+
+def test_archive_captures_timestamp_and_rejects_corrupt_timestamp(tmp_path):
+ import os
+ root=tmp_path/'owner';s=setup(root);source=root/'library'/'audio.mp3';source.parent.mkdir();source.write_bytes(b'audio')
+ os.utime(source,ns=(1000000000000000000,1000000000000000007))
+ receipt=s.archive_workspace_media(source)
+ assert receipt['mtime_ns']==1000000000000000007
+ assert s.archive_workspace_media(source)==receipt
+ data=s._catalogue();data['files']['library/audio.mp3']['mtime_ns']=True;s._save_catalogue(data)
+ with pytest.raises(R2StorageConfigurationError,match='timestamp'):s._catalogue()

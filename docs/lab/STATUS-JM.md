@@ -1,23 +1,23 @@
 # STATUS — laboratorio Chema / JM
 
 ## Runtime público preservado
-- Montara **99db0ed**, Engine **e8d50a4**, Mixer **f15ff91**. MAIN/FER/Companion/Core415 sin cambios.
+- Montara **99db0ed**, Engine **e8d50a4**, Mixer **f15ff91**. MAIN/FER/Companion/Core415 intactos.
 - Rama feat/jm-r2-private-media-20261130; candidato R2 **NO activado públicamente**.
 
-## R2 — Music/Mixer completos por API, 30/11/2026
-- Base a8737f5. Stage 503/sync/render ya PASS; no repetido en esta intervención.
-- **Music PASS Linux real:** mastering → import/playback → cierre/evicción → nueva generación → recuperación byte-idéntica.
-- **Mixer PASS Linux real:** import/análisis → edición fader/pan → save → render → R2 → cierre/evicción → controles+master recuperados sin rerender.
-- Dos cierres: **7 archivos / 6.163.288 bytes** por cierre, **0 medios locales restantes**; no contar dos veces como ahorro único.
-- Mezcla/máster descargados antes/después idénticos; decode completo PASS.
-- Muestras TuneUp originales intactas. WAV anteriores de instrumento eran silencio; prueba Mixer usa L/R del máster existente, no instrumentos independientes.
-- Contratos conectados: library Music, manifiestos AudioProjects y alias exactos Mixer→Uploads registrados.
-- WorkspaceGate sólo admite mix.mp3 regular referenciado por AudioProject del mismo Owner; rutas/symlinks ajenos rechazados.
-- **Push parcial:** edición/render/captions/descarga PASS; comparación review cold falla. NO aceptación completa de recuperación.
-- Driver guarda diagnósticos antes/después para separar metadatos efímeros de cortes; siguiente fase exacta.
-- **22 PASS Mac**, **13 PASS Linux**, focales de almacenamiento/audio/guard; sin repetir benchmark multipart, tokens, IPC ni Stage.
-- API real aislada con SessionStore QA; no nueva aceptación visual Brave/Google.
-- PrivateNetwork/DynamicUser y host-only S3 conservados; objetos/medios/worker sólo propios QA limpiados.
-- Portal/broker JM activos, **43 GiB libres redondeados**. VM ya RUNNING, sin reinicios públicos.
-- Informe: docs/lab/JM_R2_PRODUCTS_20261130.md. Referencias G07/G08 consultadas sin restauración masiva.
-- Continuación: resolver comparación Push cold, luego concurrencia S3 y preflight/rollback antes de activar público.
+## R2 — Push frío resuelto, 30/11/2026
+- Base 106e679 + b121e95. Music/Mixer fríos PASS anteriores conservados, no repetidos; Stage tampoco repetido.
+- Diagnóstico reutilizado: 22 diferencias sólo en thumbnail_asset/preview/preview_ready/thumbnail/thumbnail_status.
+- Causa: descarga R2 cambiaba mtime; Engine incluye mtime_ns de vídeo y máster en claves de miniatura/preview.
+- Corrección mínima: catálogo existente conserva mtime_ns validado y lo restaura tras SHA; Engine sin cambios.
+- Entradas legacy sin timestamp legibles; no se inventa una fecha histórica.
+- **Push PASS API Linux:** editar/render/captions → cierre → evicción → nueva generación → reapertura → descarga idéntica sin rerender.
+- Review completo, timeline/revisión, shot editado, inputs/settings/stages y compose idénticos; no se excluyeron campos.
+- Cortes, cámaras, duraciones, framing/zoom, movimiento, captions/tiempos, audio/sync y exportación preservados.
+- **29 medios / 100.648.281 bytes**, **0 locales restantes** en cada cierre; mismo lote, no duplicar ahorro.
+- MP4 **8 s / 1080×1920 H.264 + AAC**, **3.516.879 bytes**; ffprobe + decode completo PASS. Objetos/workers sólo QA retirados, evidencias privadas conservadas.
+- **2 tests timestamp PASS Mac + 2 Linux**; 15 tests de almacén PASS durante desarrollo, sin skips.
+- Ensayos iniciales NameError y timeout de cierre corregidos/documentados; final confirma close_owner normal.
+- Driver puede consultar estado autenticado tras pérdida de reply; no aumenta timeout IPC ni presume cierre.
+- PrivateNetwork/DynamicUser, Owner/CSRF/generación y S3 sólo host conservados. API QA, no nueva prueba Brave/Google.
+- Portal/broker públicos JM activos, sin despliegue/reinicio. Informe: docs/lab/JM_R2_PUSH_RECOVERY_20261130.md.
+- Continuación: concurrencia S3 larga + preflight/rollback/aceptación visual antes de activar público.
