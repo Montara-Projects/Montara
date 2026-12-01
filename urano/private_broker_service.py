@@ -175,10 +175,27 @@ class DemoBroker:
                     selected.extend(p for p in path.rglob('*') if p.is_file() and not p.is_symlink() and p.suffix.lower()in media._MEDIA_SUFFIXES)
                 else:selected.append(path)
             if len(selected)>512:raise ValueError('Too many completed media objects')
+            # Engine JSON may contain already-persisted output references.
+            # Missing bytes are acceptable ONLY when this exact Owner-relative
+            # path has a verified R2 catalogue receipt; never accept a foreign,
+            # unregistered or linked path as an archived result.
+            catalogue=None
+            archived=0
             for path in selected:
-                if path.suffix.lower()not in media._MEDIA_SUFFIXES or not path.is_file():raise ValueError('Registered media required')
+                if path.suffix.lower() not in media._MEDIA_SUFFIXES:
+                    raise ValueError('Registered media required')
+                relative=str(path.relative_to(media._root))
+                media._media_path(relative)  # rejects traversal and symlinks
+                if not path.is_file():
+                    if catalogue is None:catalogue=media._catalogue()
+                    receipt=catalogue['files'].get(relative)
+                    if not receipt or path.is_symlink():
+                        raise ValueError('Registered media required')
+                    media._verify_head(receipt['key'],receipt['size'],receipt['sha256'])
+                    continue
                 media.archive_workspace_media(path)
-            return dict(ok=True,files=len(selected))
+                archived+=1
+            return dict(ok=True,files=archived,already_remote=len(selected)-archived)
         except Exception as exc:
             import logging,traceback
             frames=traceback.extract_tb(exc.__traceback__)[-3:]

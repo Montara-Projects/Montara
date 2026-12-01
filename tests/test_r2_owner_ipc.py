@@ -36,6 +36,7 @@ def test_worker_generation_checked_before_storage():
 def test_active_project_reference_fenced_before_directory_scan(tmp_path):
  from types import SimpleNamespace
  from urano.private_broker_service import DemoBroker
+ from pathlib import Path
  root=tmp_path/'owner';root.mkdir();(root/'config.json').write_text(json.dumps({'last_project_path':'/etc'}))
  b=DemoBroker.__new__(DemoBroker);b.editor_connect_owner=lambda *args:SimpleNamespace(close=lambda:None)
  b.owner_media=lambda *args:SimpleNamespace(_root=root,_media_path=lambda p:(_ for _ in ()).throw(AssertionError('foreign root must fail before lookup')))
@@ -61,6 +62,7 @@ def test_slow_owner_does_not_block_two_other_owner_operations():
 def test_media_diagnostics_never_echo_sdk_exception_details(tmp_path, caplog):
  from types import SimpleNamespace
  from urano.private_broker_service import DemoBroker
+ from pathlib import Path
  root=tmp_path/'owner';root.mkdir()
  def rejected(paths):raise RuntimeError('sensitive-identity-and-signed-token')
  b=DemoBroker.__new__(DemoBroker)
@@ -129,3 +131,53 @@ def test_media_lane_reserves_control_capacity_and_bounds_queue(tmp_path):
   for c in clients:c.close()
   server.close()
  assert not thread.is_alive()and metrics['inflight']==metrics['media_inflight']==0
+
+
+def test_archive_remote_receipt_after_idle_cleanup(tmp_path):
+ from types import SimpleNamespace
+ from urano.private_broker_service import DemoBroker
+ from pathlib import Path
+ import hashlib
+ root=tmp_path/'owner';target=root/'Projects'/'edit.zuckervid'/'export.mp4'
+ target.parent.mkdir(parents=True);sha=hashlib.sha256(b'persisted-export').hexdigest()
+ class Store:
+  _root=root;_MEDIA_SUFFIXES={'.mp4'}
+  def _media_path(self,relative):
+   p=Path(relative)
+   if p.is_absolute() or '..' in p.parts:raise ValueError('outside owner')
+   out=root/p
+   if any(v.is_symlink() for v in [out,*out.parents] if v!=root.parent):raise ValueError('linked')
+   return out
+  def referenced_media_path(self,relative):return self._media_path(relative)
+  def _catalogue(self):return {'files':{'Projects/edit.zuckervid/export.mp4':{'key':'workspaces/test/'+sha,'size':16,'sha256':sha}}}
+  def _verify_head(self,key,size,claimed):assert (key,size,claimed)==('workspaces/test/'+sha,16,sha)
+  def archive_workspace_media(self,path):raise AssertionError('no new upload')
+ store=Store();b=DemoBroker.__new__(DemoBroker)
+ b.editor_connect_owner=lambda *args:SimpleNamespace(close=lambda:None)
+ b.owner_media=lambda *args:store
+ result=b.media_owner('a',str(uuid.uuid4()),1,'archive',[str(target)])
+ assert result=={'ok':True,'files':0,'already_remote':1}
+
+
+def test_archive_remote_receipt_rejects_missing_unregistered_and_linked(tmp_path):
+ from types import SimpleNamespace
+ from urano.private_broker_service import DemoBroker
+ from pathlib import Path
+ root=tmp_path/'owner';folder=root/'Projects'/'edit.zuckervid';folder.mkdir(parents=True)
+ class Store:
+  _root=root;_MEDIA_SUFFIXES={'.mp4'}
+  def _media_path(self,relative):
+   p=root/relative
+   if p.is_symlink():raise ValueError('linked')
+   return p
+  def referenced_media_path(self,relative):return self._media_path(relative)
+  def _catalogue(self):return {'files':{}}
+  def archive_workspace_media(self,path):raise AssertionError('never archive invalid')
+ b=DemoBroker.__new__(DemoBroker);b.editor_connect_owner=lambda *args:SimpleNamespace(close=lambda:None)
+ b.owner_media=lambda *args:Store()
+ missing=folder/'missing.mp4'
+ with pytest.raises(RuntimeError,match='Private cloud media unavailable'):
+  b.media_owner('a',str(uuid.uuid4()),1,'archive',[str(missing)])
+ missing.symlink_to('/etc/passwd')
+ with pytest.raises(RuntimeError,match='Private cloud media unavailable'):
+  b.media_owner('a',str(uuid.uuid4()),1,'archive',[str(missing)])
