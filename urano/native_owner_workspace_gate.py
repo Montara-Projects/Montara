@@ -272,7 +272,7 @@ class NativeOwnerWorkspaceGate:
                 if (type(body.get("index")) is not int or
                         type(body.get("choice")) is not int or
                         not 0<=body["index"]<=9999 or
-                        not 0<=body["choice"]<=99 or
+                        not 0<=body["choice"]<=4095 or
                         body.get("apply_to_source") is not False):
                     raise UntrustedNativeWorkspace("Invalid private shot selection")
             except (ValueError,KeyError,TypeError,OSError,json.JSONDecodeError,

@@ -88,7 +88,7 @@ async function main() {
       return new Response(JSON.stringify({ok:true}),
         {status:200,headers:{'Content-Type':'application/json'}});
     }
-    if(url==='/urano/v1/native/rpc/api/v1/edit/shot/frame?index=3&choice=0&revision='+('a'.repeat(20))) {
+    if(/^\/urano\/v1\/native\/rpc\/api\/v1\/edit\/shot\/frame\?index=3&choice=(0|100|131|4095)&revision=[a]{20}$/.test(url)) {
       return new Response(new Uint8Array([255,216,255,217]),
         {status:200,headers:{'Content-Type':'image/jpeg'}});
     }
@@ -277,6 +277,16 @@ async function main() {
   await new Promise(resolve=>setTimeout(resolve,30));
   assert.ok(showVideo._src.startsWith('blob:'));
   assert.ok(masterSound._src.startsWith('blob:'));
+  for(const choice of [100,131,4095]) {
+    const image=new FakeImageElement();
+    image.src='/api/v1/edit/shot/frame?index=3&choice='+choice+'&revision='+('a'.repeat(20));
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.ok(calls.at(-1).url.includes('choice='+choice+'&revision='));
+  }
+  const beforeInvalidChoice=calls.length;
+  await assert.rejects(window.fetch('/api/v1/edit/shot/frame?index=3&choice=4096&revision='+('a'.repeat(20))),/not enabled/);
+  assert.equal(calls.length,beforeInvalidChoice);
+
   console.log('H3_NATIVE_BROWSER_BRIDGE_PASS startup-lazy, csrf, owner-worker, new, secured-thumbnail-blob, blocked-routes');
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});

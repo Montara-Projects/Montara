@@ -749,3 +749,12 @@ body.is-intro .top,body.is-intro footer,body.is-intro #version{visibility:hidden
   #ingestMeasuredProgress .ingest-task-pulse{animation:none}
   #ingestMeasuredProgress progress::-webkit-progress-value{transition:none}
 }
+
+/* Stage/Push frame selection: readable labels without changing Show tracks. */
+#musicCuts .cut-bed{height:68px}
+#musicCuts .cut-shot{height:66px;font-size:13px;padding:9px 7px}
+#musicCuts .cut-handle{height:70px}
+
+.music-keyframe-row{display:grid;grid-template-columns:repeat(4,minmax(60px,1fr)) auto;gap:8px;align-items:end;margin:8px 0}.music-keyframe-row input{width:100%;min-width:0}.music-keyframes summary{cursor:pointer;padding:10px 0}
+
+.stage-edit-review{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:center;margin-bottom:16px}.stage-edit-review video{grid-column:1/-1;width:100%;max-height:420px;background:#111}.stage-edit-review p{grid-column:1/-1}.stage-edit-review input{width:100%}

@@ -191,6 +191,10 @@ def create_montara_app(data_root: Path = DEFAULT_DATA, samples: bool = True):
         if request.path == '/api/v1/edit/native-recipe' and response.status_code == 200:
             from resumable_upload import reconnect_preview_original
             payload = response.get_json()
+            from renderer_compatibility import native_renderer_revision
+            server_engine=payload['engine']
+            payload['engine']=native_renderer_revision(ENGINE,server_engine)
+            payload['server_engine']=server_engine
             for source in payload.get('sources', []):
                 path = Path(source['path']).resolve()
                 if path.is_relative_to(data_root.resolve()):
@@ -259,7 +263,12 @@ def create_montara_app(data_root: Path = DEFAULT_DATA, samples: bool = True):
                 raise ValueError("Unversioned engine")
         except (OSError, subprocess.SubprocessError, ValueError):
             return jsonify(error="Companion version unavailable"), 503
-        return jsonify(engine=sha, download="/montara/companion/download")
+        from renderer_compatibility import native_renderer_revision
+        try:
+            renderer=native_renderer_revision(ENGINE,sha)
+        except (ValueError,OSError,KeyError):
+            return jsonify(error='Companion renderer compatibility could not be verified'),503
+        return jsonify(engine=renderer,server_engine=sha,download='/montara/companion/download')
 
     @app.get("/montara/companion/download")
     def montara_companion_download():

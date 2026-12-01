@@ -781,6 +781,9 @@
     const versionQuery = (reviewedPreview || reviewedThumbnail) &&
       params.size === 1 && params.has('v') &&
       /^[A-Za-z0-9_.-]{0,80}$/.test(params.get('v')||'');
+    const fullShotQuery = reviewedPreview && params.has('full') && params.get('full')==='1' &&
+      [...params.keys()].every(k=>['v','full'].includes(k)) &&
+      (!params.has('v') || /^[A-Za-z0-9_.-]{0,80}$/.test(params.get('v')||''));
     const nativeExportQuery = (operation==='api/v1/edit/native-recipe' ||
       operation==='api/v1/edit/native-master' || nativeSource) &&
       (method==='GET' || (nativeSource && method==='HEAD')) &&
@@ -807,7 +810,8 @@
       method==='GET' && params.size===3 &&
       [...params.keys()].every(k=>['index','choice','revision'].includes(k)) &&
       /^[0-9]{1,4}$/.test(params.get('index')||'') &&
-      /^[0-9]{1,2}$/.test(params.get('choice')||'') &&
+      /^[0-9]{1,4}$/.test(params.get('choice')||'') &&
+      Number(params.get('choice'))<=4095 &&
       /^[a-f0-9]{20}$/.test(params.get('revision')||'');
     if (operation==='api/v1/edit/shot' &&
         !((method==='PATCH' && !address.search) || shotQuery))
@@ -820,7 +824,7 @@
       params.has('path') && !!params.get('path') &&
       params.get('path').startsWith('/') && params.get('path').length <= 1800;
     if (audioRoute && !audioQuery) return {kind:'blocked'};
-    if (address.search && !renderQuery && !logoQuery && !isStatus && !review && !versionQuery && !audioQuery && !shotQuery && !shotFrame && !nativeExportQuery && !timelineQuery && !sessionRoute && !mixerRoute && !sphericalQuery && !spherePreview)
+    if (address.search && !renderQuery && !logoQuery && !isStatus && !review && !versionQuery && !fullShotQuery && !audioQuery && !shotQuery && !shotFrame && !nativeExportQuery && !timelineQuery && !sessionRoute && !mixerRoute && !sphericalQuery && !spherePreview)
       return {kind:'blocked'};
     return {kind:'worker', path:nativePrefix + operation + address.search};
   };

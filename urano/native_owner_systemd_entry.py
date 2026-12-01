@@ -237,6 +237,13 @@ def main(argv: list[str] | None = None):
     # user render. The immutable operator-pinned Engine identity is already
     # established by the H4 broker's exact BindReadOnlyPaths mount.
     os.environ["MONTARA_ENGINE_SHA"] = _H4_ENGINE_REVISION
+    # Server-only editor updates can retain an exact, proved native renderer.
+    # The proof is part of this read-only bundle, never a worker credential.
+    native_proof=bundle/'native-renderer-compatibility.json'
+    if native_proof.is_file():
+        os.environ['MONTARA_NATIVE_RENDERER_PROOF']=str(native_proof)
+    else:
+        os.environ.pop('MONTARA_NATIVE_RENDERER_PROOF',None)
     prepare_native_owner_runtime(
         engine_root=bundle, jm_root=jm, proxy_limit_mib=quota)
     install_reviewed_main_mix_source_access()

@@ -653,6 +653,25 @@ class NativeOwnerH3AuthenticatedGatewayTests(unittest.TestCase):
             "choice":0,"edit_component":"movement","movement":True,
             "apply_to_source":False,"playback_speed":1.0})
         self.assertEqual(tunneled.status_code,200,tunneled.get_data(as_text=True))
+        # Real Stage projects expose more than 100 360 viewpoints. The
+        # outer private layers must not reject a legitimate Engine choice.
+        for choice in (100,131,4095):
+            self.assertEqual(self.rpc("GET","api/v1/edit/shot/frame",scope,
+                query_string={"index":"3","choice":str(choice),
+                              "revision":"a"*20}).status_code,200)
+            self.assertEqual(self.rpc("PATCH","api/v1/edit/shot",scope,json={
+                "project_id":own_project,"revision":"a"*20,"index":3,
+                "choice":choice,"apply_to_source":False,
+                "edit_component":"framing","selected_musician_view":"Singer"
+            }).status_code,200)
+        for choice in (-1,4096,True):
+            self.assertEqual(self.rpc("PATCH","api/v1/edit/shot",scope,json={
+                "project_id":own_project,"revision":"a"*20,"index":3,
+                "choice":choice,"apply_to_source":False,
+                "edit_component":"framing"}).status_code,400)
+        self.assertEqual(self.rpc("GET","api/v1/edit/shot/frame",scope,
+            query_string={"index":"3","choice":"4096",
+                          "revision":"a"*20}).status_code,404)
         before=len(self.native_calls)
         self.assertEqual(self.rpc("POST","api/v1/edit/shot",scope,json={
             "project_id":own_project,"revision":"a"*20,"index":3,

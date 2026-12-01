@@ -209,7 +209,8 @@ def native_stage_route(method: str, path: str, query: str = "") -> NativeStageTa
         if (set(args)=={"index","choice","revision"} and
                 all(len(v)==1 for v in args.values()) and
                 re.fullmatch(r"[0-9]{1,4}",args["index"][0]) and
-                re.fullmatch(r"[0-9]{1,2}",args["choice"][0]) and
+                re.fullmatch(r"[0-9]{1,4}",args["choice"][0]) and
+                int(args["choice"][0])<=4095 and
                 re.fullmatch(r"[a-f0-9]{20}",args["revision"][0])):
             return NativeStageTarget(path+"?"+urlencode(
                 {k:args[k][0] for k in ("index","choice","revision")}),
@@ -233,16 +234,15 @@ def native_stage_route(method: str, path: str, query: str = "") -> NativeStageTa
     if method=="GET" and (_PREVIEW.fullmatch(path) or _THUMB.fullmatch(path)):
         if query:
             try:
-                params=parse_qs(query,keep_blank_values=True,strict_parsing=True,
-                                max_num_fields=1)
+                params=parse_qs(query,keep_blank_values=True,strict_parsing=True,max_num_fields=2)
             except ValueError:
                 return None
-            if (set(params)!={"v"} or len(params["v"])!=1 or
-                    not re.fullmatch(r"[A-Za-z0-9_.-]{0,80}",
-                                     params["v"][0])):
+            allowed={"v","full"} if _PREVIEW.fullmatch(path) else {"v"}
+            if (not params or set(params)-allowed or any(len(v)!=1 for v in params.values()) or
+                    ("v" in params and not re.fullmatch(r"[A-Za-z0-9_.-]{0,80}",params["v"][0])) or
+                    ("full" in params and params["full"]!=["1"])):
                 return None
-            return NativeStageTarget(path+"?"+urlencode({"v":params["v"][0]}),
-                                     "review-media")
+            return NativeStageTarget(path+"?"+urlencode({k:v[0] for k,v in params.items()}),"review-media")
         return NativeStageTarget(path,"review-media")
     prefix="/montara/uploads/"
     if path.startswith(prefix):

@@ -358,7 +358,7 @@ def native_owner_gateway_blueprint(
                 allowed={"project_id","revision","index","choice",
                          "edit_component","apply_to_source","movement",
                          "playback_speed","flat_framing","yaw","pitch","fov",
-                         "performer_roles","remember_musician"}
+                         "performer_roles","remember_musician","selected_musician_view","motion_keyframes"}
                 if (keys-allowed or
                         not isinstance(value.get("project_id"),str) or
                         not re.fullmatch(r"[a-f0-9]{20}",
@@ -366,11 +366,19 @@ def native_owner_gateway_blueprint(
                         type(value.get("index")) is not int or
                         not 0<=value["index"]<=9999 or
                         type(value.get("choice")) is not int or
-                        not 0<=value["choice"]<=99 or
+                        not 0<=value["choice"]<=4095 or
                         value.get("apply_to_source") is not False or
                         value.get("edit_component") not in
                         ("framing","movement")):
                     return jsonify(error="Invalid private shot edit"),400
+                frames=value.get('motion_keyframes')
+                if 'motion_keyframes' in value and (
+                        not isinstance(frames,list) or len(frames)>32 or
+                        any(not isinstance(frame,dict) or set(frame)!={'t','yaw','pitch','fov'} or
+                            any(type(v) not in (int,float) or not math.isfinite(v) for v in frame.values())
+                            for frame in frames)):
+                    return jsonify(error="Invalid private movement keyframes"),400
+
             if kind=="branding":
                 if set(value) != {"mode"} or value["mode"] not in ("montara","mine","none") or type(value["mode"]) is not str:
                     return jsonify(error="Unsupported branding mode"),400
@@ -522,7 +530,7 @@ def native_owner_gateway_blueprint(
                      re.fullmatch(r"index=[0-9]{1,4}",query)) or
                     (upstream_method=="GET" and upstream_path=="/api/v1/edit/timeline" and query=="kind=music") or
                     (upstream_method=="GET" and upstream_path=="/api/v1/edit/shot/frame" and
-                     re.fullmatch(r"index=[0-9]{1,4}&choice=[0-9]{1,2}&revision=[a-f0-9]{20}",query)) or
+                     re.fullmatch(r"index=[0-9]{1,4}&choice=[0-9]{1,4}&revision=[a-f0-9]{20}",query)) or
                     (upstream_method=="POST" and upstream_path=="/api/v1/wizard/review/replace" and not query) or
                     (upstream_method=="PATCH" and upstream_path in ("/api/v1/edit/shot","/api/v1/edit/timeline") and not query) or
                     (upstream_method=="GET" and upstream_path=="/api/v1/wizard/review" and
