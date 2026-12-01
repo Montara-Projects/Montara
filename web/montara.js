@@ -565,7 +565,10 @@ function openSongRange() {
     : "Play the song and mark where the video starts and ends.";
   $("#rangeReset").textContent=state.platform==='reel' ? "First "+$("#reelDuration").value+" seconds" : "Whole song";
   const url = audioUrl(rangeSourcesList[Number(select.value)]);
-  if ($("#rangeAudio").dataset.url !== url) { range.start=0;range.duration=0;range.end=state.platform==='reel'?Number($("#reelDuration").value):null; $("#rangeAudio").src = url; $("#rangeAudio").dataset.url = url; }
+  if ($("#rangeAudio").dataset.url !== url) {
+    if(range.savedSource!==rangeSourcesList[Number(select.value)]?.path){range.start=0;range.end=state.platform==='reel'?Number($('#reelDuration').value):null;}
+    range.duration=0;$("#rangeAudio").src=url;$("#rangeAudio").dataset.url=url;
+  }
   drawRange();
 }
 function drawRange() {
@@ -1503,8 +1506,33 @@ function setupSphere(file, root) {
 
 $("#continueCameras").addEventListener("click", () => saveCameras().then(afterCameras).catch(fail));
 
-function afterCameras() {
-  return mixerMode() && !state.mixMaster ? openMixer() : make();
+function savedEditMatches(project, selected) {
+  const wizard=project.settings?.wizard || {}, stages=project.stages || {};
+  if(stages.edit?.status!=='done' || stages.cut?.status!=='done')return false;
+  const trim=wizard.audio_trim || {};
+  if(wizard.platform!==selected.platform)return false;
+  if(Math.abs(Number(trim.start_sec || 0)-selected.start)>0.001)return false;
+  if(selected.end!==null && Math.abs(Number(trim.end_sec)-selected.end)>0.001)return false;
+  if(selected.platform==='reel'){
+    if(Number(wizard.reel_duration_sec)!==selected.duration)return false;
+    if((wizard.reel_aspect || '9:16')!==selected.aspect)return false;
+    if(String(wizard.reel_mix_vertical_ratio || 'auto')!==String(selected.ratio))return false;
+  }
+  return true;
+}
+
+async function afterCameras() {
+  if(mixerMode() && !state.mixMaster)return openMixer();
+  // The saved plan already owns shot timings, camera choices and framing.
+  // Camera setters invalidate edit/cut when changed; unchanged settings must
+  // reopen that plan instead of starting a new automatic edit.
+  if(state.projectId){
+    const project=await api('/project');
+    if(savedEditMatches(project,{platform:state.platform,start:range.start,end:range.end,
+      duration:Number($('#reelDuration').value),aspect:engineReelFormat(),
+      ratio:reelFormat()==='mix'?$('#mixShare').value:'auto'}))return openFrames();
+  }
+  return make();
 }
 
 // ---------- mixer ----------
@@ -3888,6 +3916,15 @@ if(savedEdit?.project){
     // Recover persisted, per-camera 360 POV names and geometry after a page
     // refresh. Server profiles store 'subject' as musician identity and 'label'
     // as the editable name shown to the person.
+    const wizard=project.settings?.wizard || {}, edit=project.settings?.edit || {};
+    state.roles={...(edit.camera_roles || {})};state.subjects={...(edit.camera_subjects || {})};
+    for(const camera of serverVideos)if(edit.camera_types?.[camera.path])camera.cameraType=edit.camera_types[camera.path];
+    if(Number(wizard.reel_duration_sec)>0){$('#reelDuration').value=wizard.reel_duration_sec;$('#reelDurationOut').textContent=wizard.reel_duration_sec+' s';}
+    const savedFormat=({'mix_vertical_horizontal':'mix',mix:'16:9'})[wizard.reel_aspect] || wizard.reel_aspect;
+    for(const radio of $$('input[name=format]'))radio.checked=radio.value===savedFormat;
+    if(wizard.reel_mix_vertical_ratio!==undefined)$('#mixShare').value=wizard.reel_mix_vertical_ratio;
+    $('#mixShareRow').hidden=reelFormat()!=='mix';
+    if(wizard.audio_trim){range.start=Number(wizard.audio_trim.start_sec || 0);range.end=wizard.audio_trim.end_sec ?? null;range.savedSource=project.inputs?.master?.path;}
     const savedSphereProfiles=project.settings?.spherical_landmarks_by_source || {};
     for(const camera of serverVideos){
       const profile=savedSphereProfiles[camera.path];

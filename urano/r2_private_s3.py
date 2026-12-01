@@ -277,6 +277,36 @@ class PrivateR2S3Storage:
             data=self._catalogue();data['files'][relative]=receipt;self._save_catalogue(data)
             return receipt
 
+    def _primary_sources(self, project):
+        """Only selected source inputs are mandatory, not historical cache hints."""
+        project=Path(project)
+        self._media_path(str(project.relative_to(self._root)))
+        record=project/'project.json' if project.is_dir() else project
+        if record.name!='project.json' or not record.is_file():return []
+        if record.is_symlink() or record.stat().st_size>8*1024**2:
+            raise R2StorageConfigurationError('unsafe project metadata')
+        inputs=json.loads(record.read_text()).get('inputs') or {};sources=[]
+        for key in ('master','songs','videos','audio','additional_audio'):
+            values=inputs.get(key) or []
+            if not isinstance(values,list):values=[values]
+            for value in values:
+                value=value.get('path') if isinstance(value,dict) else value
+                if not value:continue
+                supplied=Path(value)
+                relative=str(supplied.relative_to(self._root)) if supplied.is_absolute() else str(supplied)
+                sources.append(self.referenced_media_path(relative))
+        return sources
+
+    def _require_primary_sources(self, projects, data, *, cold_allowed):
+        for project in projects:
+            for path in self._primary_sources(project):
+                if path.is_file():continue
+                relative=str(path.relative_to(self._root));receipt=data['files'].get(relative)
+                if cold_allowed and receipt:
+                    self._verify_head(receipt['key'],receipt['size'],receipt['sha256'])
+                    continue
+                raise R2StorageConfigurationError('saved primary media unavailable: '+relative)
+
     def checkpoint_workspace(self, *, idle, evict=True):
         """Persist all managed audiovisual outputs and remove verified idle cache.
 
@@ -303,6 +333,12 @@ class PrivateR2S3Storage:
                     if job.get('status') in ('detecting','preparing','rendering','running','queued','cancelling'):
                         raise R2StorageConfigurationError('persisted job remains active')
             data=self._catalogue();candidates=[]
+            config=self._root/'config.json'
+            if config.is_symlink():raise R2StorageConfigurationError('linked project configuration')
+            if config.exists():
+                if config.stat().st_size>8*1024**2:raise R2StorageConfigurationError('unsafe project configuration')
+                selected=json.loads(config.read_text()).get('last_project_path')
+                if selected:self._require_primary_sources([selected],data,cold_allowed=True)
             for area in sorted(self._MEDIA_ROOTS):
                 folder=self._root/area
                 if folder.is_symlink():raise R2StorageConfigurationError('linked media root')
@@ -341,12 +377,12 @@ class PrivateR2S3Storage:
     def hydrate_workspace(self, paths):
         """Restore selected projects/media and their JSON references, before guards."""
         with self.workspace_lock():
-            data=self._catalogue();wanted=set();seen=set();pending=list(paths)
+            data=self._catalogue();wanted=set();seen=set();projects=list(paths);pending=list(projects)
             def refs(value):
                 if isinstance(value,str) and value.startswith(str(self._root)+os.sep):
                     pending.append(self.referenced_media_path(str(Path(value).relative_to(self._root))))
                 elif isinstance(value,dict):
-                    for v in value.values():refs(v)
+                    for k,v in value.items():refs(k);refs(v)
                 elif isinstance(value,list):
                     for v in value:refs(v)
             while pending:
@@ -380,6 +416,7 @@ class PrivateR2S3Storage:
                         if restored==self._root:break
                         self._media_path(str(restored.relative_to(self._root)))
                         os.chown(restored,owner.st_uid,owner.st_gid,follow_symlinks=False)
+            self._require_primary_sources(projects,data,cold_allowed=False)
             return dict(files=len(missing),bytes=required)
 
     def abort_upload(self,key,journal):

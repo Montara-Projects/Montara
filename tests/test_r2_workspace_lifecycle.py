@@ -189,3 +189,35 @@ def test_root_hydration_restores_private_owner_permissions_before_app_boot(tmp_p
  s.hydrate_workspace([video]);owner=root.stat()
  assert (video,owner.st_uid,owner.st_gid)in calls
  assert (video.parent,owner.st_uid,owner.st_gid)in calls
+
+
+def test_missing_selected_primary_source_blocks_close_before_any_eviction(tmp_path):
+ root=tmp_path/'owner';s=setup(root);project=root/'Projects/edit.zuckervid';project.mkdir(parents=True)
+ missing=root/'WizardUploads/master.mp3'
+ (project/'project.json').write_text(json.dumps({'inputs':{'master':{'path':str(missing)}}}))
+ (root/'config.json').write_text(json.dumps({'last_project_path':str(project)}))
+ preview=project/'preview.mp4';preview.write_bytes(b'keep-only-copy')
+ with pytest.raises(R2StorageConfigurationError,match='saved primary media unavailable'):
+  s.checkpoint_workspace(idle=lambda:True)
+ assert preview.read_bytes()==b'keep-only-copy' and not s._catalogue()['files']
+ with pytest.raises(R2StorageConfigurationError,match='saved primary media unavailable'):
+  s.hydrate_workspace([project])
+
+
+def test_dictionary_key_camera_reference_restores_cold_from_real_catalogue(tmp_path):
+ root=tmp_path/'owner';s=setup(root);project=root/'Projects/edit.zuckervid';project.mkdir(parents=True)
+ camera=root/'Cache/camera.mp4';camera.parent.mkdir();camera.write_bytes(b'camera')
+ metadata=project/'project.json';metadata.write_text(json.dumps({'settings':{'camera_roles':{str(camera):'handheld'}}}))
+ before=metadata.read_bytes();s.checkpoint_workspace(idle=lambda:True)
+ assert not camera.exists();assert s.hydrate_workspace([project])['files']==1
+ assert camera.read_bytes()==b'camera' and metadata.read_bytes()==before
+
+
+def test_unrelated_legacy_project_does_not_prevent_selected_project_checkpoint(tmp_path):
+ root=tmp_path/'owner';s=setup(root);project=root/'Projects/selected.zuckervid';project.mkdir(parents=True)
+ camera=root/'Uploads'/('a'*32)/'camera.mp4';camera.parent.mkdir(parents=True);camera.write_bytes(b'camera')
+ (project/'project.json').write_text(json.dumps({'inputs':{'videos':[{'path':str(camera)}]}}))
+ (root/'config.json').write_text(json.dumps({'last_project_path':str(project)}))
+ old=root/'Projects/legacy.zuckervid';old.mkdir();(old/'project.json').write_text(json.dumps({'inputs':{'master':{'path':str(root/'WizardUploads/lost.mp3')}}}))
+ s.checkpoint_workspace(idle=lambda:True);assert not camera.exists()
+ assert s.hydrate_workspace([project])['files']==1
