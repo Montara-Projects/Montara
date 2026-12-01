@@ -2642,6 +2642,9 @@ function renderShotBars(s) {
   box.hidden = false;
 }
 
+window.addEventListener('montara-workspace-preparing',()=>{
+  if(!$('#making').hidden)setProgress(0,'Recovering your private media…','Restoring your saved project from private storage. No need to import it again.');
+});
 function setProgress(percent, message, detail) {
   const p = Math.max(0, Math.min(100, Math.round(percent)));
   $("#pct").textContent = p===0 ? "…" : `${p}%`;

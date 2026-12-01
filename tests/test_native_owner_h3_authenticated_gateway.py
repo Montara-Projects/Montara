@@ -353,6 +353,24 @@ class NativeOwnerH3AuthenticatedGatewayTests(unittest.TestCase):
             self.assertNotIn(secret,output)
             self.assertNotIn(secret,first.get_data(as_text=True))
 
+    def test_cold_recovery_202_requires_same_owner_workspace_and_csrf(self):
+        from flask import Flask
+        calls=[]
+        def pending(op,token,csrf,workspace):
+            calls.append(op)
+            return {'ok':True,'project_id':workspace,'state':'preparing'}
+        app=Flask('cold-recovery-contract')
+        app.register_blueprint(native_owner_gateway_blueprint(
+            self.sessions,self.registry,https_origin=ORIGIN,ensure_worker=pending))
+        client=app.test_client();client.set_cookie(SESSION_COOKIE,self.a.token,domain='montara.test')
+        bad=client.post('/urano/v1/native/ensure',base_url=ORIGIN)
+        self.assertEqual(bad.status_code,403);self.assertEqual(calls,[])
+        response=client.post('/urano/v1/native/ensure',base_url=ORIGIN,
+                            headers={'Origin':ORIGIN,'X-Urano-CSRF':self.a.csrf})
+        self.assertEqual(response.status_code,202);self.assertEqual(response.json,{'state':'preparing'})
+        self.assertEqual(response.headers['Cache-Control'],'no-store')
+        self.assertNotIn('generation',response.json)
+
     def test_two_independent_users_new_draft_and_latest(self):
         aheaders=self.user(self.a)
         start=self.ensure(aheaders)

@@ -548,6 +548,7 @@
   const ensure = () => {
     if (!ensurePromise) {
       ensurePromise = token().then(async csrf => {
+        for (;;) {
         const response = await originalFetch('/urano/v1/native/ensure', {
           method:'POST', cache:'no-store', credentials:'same-origin',
           headers: { 'X-Urano-CSRF':csrf, 'Origin':location.origin }
@@ -558,12 +559,18 @@
             'Your private Montara workspace is unavailable');
         }
         const value = await response.json();
+        if(response.status===202 && value.state==='preparing'){
+          window.dispatchEvent?.(new CustomEvent('montara-workspace-preparing'));
+          await new Promise(resolve=>setTimeout(resolve,1000));
+          continue;
+        }
         if (value.state !== 'ready' ||
             !Number.isSafeInteger(value.generation) ||
             value.generation < 1)
           throw new Error('Private worker verification failed');
         generation = value.generation;
         return generation;
+        }
       }).catch(error => { ensurePromise = null; throw error; });
     }
     return ensurePromise;

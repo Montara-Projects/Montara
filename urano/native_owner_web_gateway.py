@@ -185,6 +185,13 @@ def native_owner_gateway_blueprint(
                 "private_owner_ensure_failed exception=%s errno=%s",
                 type(exc).__name__,errno if type(errno) is int else "none")
             return jsonify(error="Private Engine unavailable"),503
+        if (isinstance(result,dict) and result.get('ok') is True
+                and result.get('project_id')==workspace.workspace_id
+                and result.get('state')=='preparing' and 'generation' not in result):
+            response=jsonify(state='preparing')
+            response.status_code=202;response.headers['Retry-After']='1'
+            response.headers['Cache-Control']='no-store'
+            return response
         if (not isinstance(result,dict) or result.get("ok") is not True or
                 result.get("project_id") != workspace.workspace_id or
                 result.get("state") != "ready" or

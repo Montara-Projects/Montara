@@ -293,6 +293,36 @@ class DemoBroker:
             owner_id=owner_id, project_id=project_id, generation=generation,
         )
 
+    def ensure_owner_progress(self, owner_id, project_id, submit):
+        """Poll the existing media executor instead of timing out cold recovery.
+
+        One real Future per authenticated Owner/workspace; no new worker/job
+        is admitted on retries. Errors remain errors, not synthetic readiness.
+        """
+        completed=None
+        with _OWNER_LOCK_GUARD:
+            if not hasattr(self,'_owner_start_futures'):self._owner_start_futures={}
+            pending=self._owner_start_futures.get(owner_id)
+            if pending is not None:
+                workspace,future=pending
+                if workspace!=project_id:raise BusyOwner('Owner has another recovery in progress')
+                if future.done():
+                    del self._owner_start_futures[owner_id]
+                    completed=future.result()
+                else:return {'ok':True,'project_id':project_id,'state':'preparing'}
+            if completed is None and not self.ledger.unverified_for_owner(owner_id):
+                future=submit(self.ensure_owner,owner_id,project_id)
+                self._owner_start_futures[owner_id]=(project_id,future)
+                return {'ok':True,'project_id':project_id,'state':'preparing'}
+        if completed is not None:
+            jobs=self.ledger.unverified_for_owner(owner_id)
+            if (len(jobs)!=1 or jobs[0].project_id!=project_id or jobs[0].state!='running'
+                    or jobs[0].generation!=completed.get('generation')):
+                raise StaleJob('Recovery completed for a superseded generation')
+        # Completed Futures are not readiness proof: reverify the actual unit,
+        # generation, cgroup and private marker on every successful poll.
+        return self.ensure_owner(owner_id,project_id)
+
     def ensure_owner(self, owner_id, project_id):
         """Idempotent admission for first valid proxy upload and later edits.
 
@@ -483,7 +513,7 @@ def dispatch_owner(conn, web_uid:int, owner_db_root:Path, broker:DemoBroker, *, 
     if media_submit is not None and getattr(broker,'private_media_factory',None) is not None:
         # Start/reopen/close can hydrate or checkpoint R2 too. Never run
         # these potentially long transfers on the reserved control executor.
-        if op=="ensure_owner":return media_submit(broker.ensure_owner,owner_id,project_id)
+        if op=="ensure_owner":return broker.ensure_owner_progress(owner_id,project_id,media_submit)
         if op=="close_owner":return media_submit(broker.stop_owner,owner_id,project_id)
         if op=="open_owner":
             def opened():
