@@ -1,0 +1,66 @@
+"""Exact draft response regression: a saved project snapshot is not a new output.
+
+Real SessionStore/registry/gateway; controlled Engine reply and broker callback.
+Public Brave acceptance on the existing project is a separate mandatory check.
+"""
+import json
+from flask import Flask
+from urano.session_auth import SessionStore,SESSION_COOKIE
+from urano.project_catalog import ProjectCatalog
+from urano.native_owner_workspace_registry import NativeOwnerWorkspaceRegistry
+from urano.native_owner_web_gateway import native_owner_gateway_blueprint
+
+
+def gateway(tmp_path,document,reject_archive=False):
+    sessions=SessionStore(tmp_path/'sessions.sqlite3');session=sessions.issue('owner-a')
+    registry=NativeOwnerWorkspaceRegistry(ProjectCatalog(tmp_path/'projects.sqlite3'));registry.reserve_new('owner-a')
+    raw=json.dumps(document).encode();calls=[]
+    class Reply:
+        status=200
+        def read(self,_limit):return raw
+        def getheader(self,name,default=None):return 'application/json' if name=='Content-Type' else default
+    class Connection:
+        sock=None
+        def request(self,*args,**kwargs):pass
+        def getresponse(self):return Reply()
+        def close(self):pass
+    def media(*args):
+        calls.append((args[-2],args[-1]))
+        if args[-2]=='archive' and reject_archive:raise RuntimeError('Registered media required')
+        return {'ok':True}
+    app=Flask(__name__);app.register_blueprint(native_owner_gateway_blueprint(sessions,registry,
+        https_origin='https://montara.test',connect_worker=lambda *args:Connection(),media_worker=media))
+    client=app.test_client();client.set_cookie(SESSION_COOKIE,session.token,domain='montara.test')
+    headers={'Origin':'https://montara.test','X-Urano-CSRF':session.csrf,'X-Montara-Engine-Generation':'1'}
+    return client,headers,calls
+
+
+def post_draft(client,headers):
+    return client.post('/urano/v1/native/rpc/api/v1/wizard/draft',base_url='https://montara.test',
+                       headers=headers,json={'name':'Existing edit','project_id':'/var/lib/private/owner-a/Projects/saved.zuckervid','videos':[]})
+
+
+def test_draft_saved_normalization_reference_is_not_an_archive_output(tmp_path):
+    missing='/var/lib/private/owner-a/Cache/proxies/ad41dc6cbbf89ce16d214611.mp4'
+    document={'project_id':'/var/lib/private/owner-a/Projects/saved.zuckervid',
+              'project':{'inputs':{'videos':[{'normalized':{'path':missing}}]},'settings':{'captions':['Keep me']}}}
+    client,headers,calls=gateway(tmp_path,document,reject_archive=True)
+    reply=post_draft(client,headers)
+    assert reply.status_code==200
+    assert reply.json==document  # Keep every historical field for the editor.
+    assert not any(action=='archive'for action,_ in calls)
+    assert any(action=='hydrate'for action,_ in calls)
+
+
+def test_real_new_output_is_still_archived_even_in_a_draft_response(tmp_path):
+    output='/var/lib/private/owner-a/Projects/saved.zuckervid/exports/new.mp4'
+    client,headers,calls=gateway(tmp_path,{'project':{'inputs':{}},'result':{'path':output}})
+    assert post_draft(client,headers).status_code==200
+    assert ('archive',[output]) in calls
+
+
+def test_missing_new_output_without_receipt_still_fails_closed(tmp_path):
+    output='/var/lib/private/owner-a/Projects/saved.zuckervid/exports/new.mp4'
+    client,headers,calls=gateway(tmp_path,{'project':{},'result':{'path':output}},reject_archive=True)
+    assert post_draft(client,headers).status_code==503
+    assert ('archive',[output])in calls

@@ -583,7 +583,15 @@ def native_owner_gateway_blueprint(
                 document=json.loads(reply)
                 if (kind in ('upload-finish','upload-direct') or upstream_method in ('POST','PATCH') or
                         isinstance(document,dict) and document.get('status')in ('done','completed')):
-                    completed_media(document)
+                    # draft returns {project_id, project: snapshot}; the
+                    # snapshot contains historical/derived references, not
+                    # files produced by this request. Preserve the response,
+                    # but do not submit that metadata envelope as new media.
+                    # Any separate result/output still requires real archival.
+                    media_document = ({key:value for key,value in document.items() if key != 'project'}
+                                      if upstream_path == '/api/v1/wizard/draft' and isinstance(document,dict)
+                                      else document)
+                    completed_media(media_document)
                 for start in range(0,len(saved),32):
                     media_worker(token,csrf,workspace.workspace_id,int(generation),'archive',list(dict.fromkeys(saved[start:start+32])))
             except Exception:
