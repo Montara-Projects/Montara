@@ -14,6 +14,7 @@ test('Stage starts video before master audio and survives a normal buffering pau
   }
   const listeners=new Map();
   const context={
+    MONTARA_STAGE_CONTINUOUS_REVIEW:true,
     document:{createElement:tag=>new Element(tag),querySelector:()=>({dataset:{preview:'/api/v1/wizard/review/preview/0?v=valid'}}),addEventListener:(name,fn)=>listeners.set(name,fn),removeEventListener:name=>listeners.delete(name)},
     state:{platform:'youtube',files:[{kind:'master',path:'/owner/song.wav'}]},
     audioUrl:()=>'/montara/audio?path=private',location:{href:'https://example.test/'},
@@ -38,4 +39,13 @@ test('Stage starts video before master audio and survives a normal buffering pau
   audio.currentTime=20;button.onclick();await new Promise(resolve=>setImmediate(resolve));
   assert.equal(button.textContent,'Play edit');assert.equal(audio.paused,true);
   context.cleanup();assert.equal(audio.paused,true);assert.equal(video.paused,true);assert.equal(listeners.size,0);
+});
+
+
+test('uncertified continuous review creates no player, audio or network work by default',()=>{
+  const context={state:{platform:'youtube'},document:{createElement(){throw new Error('Uncertified player mounted');}}};
+  vm.createContext(context);
+  const from=source.indexOf('let stageReviewCleanup=null;'),to=source.indexOf('function renderMusicCuts(){',from);
+  vm.runInContext(source.slice(from,to)+';globalThis.mount=mountStageReview;',context);
+  context.mount({},{});
 });

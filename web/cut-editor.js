@@ -156,7 +156,10 @@ async function openShowShotFrame(doc,shot){
 async function loadMusicCuts(){try{musicTimeline=await cutDocument('music');renderMusicCuts();}catch(error){$('#musicCutStatus').textContent=error.message;}}
 let stageReviewCleanup=null;
 function mountStageReview(host,doc){
-  if(state.platform!=='youtube')return;
+  // Quarantined after the real-Brave transition/flicker failure. The saved
+  // editor and individual shot previews remain available. Enable only in
+  // isolated acceptance until the real-media transport regression passes.
+  if(globalThis.MONTARA_STAGE_CONTINUOUS_REVIEW!==true || state.platform!=='youtube')return;
   const master=state.mixMaster?{path:state.mixMaster}:state.files.find(file=>file.kind==='master');
   if(!master)return;
   const panel=document.createElement('section');panel.className='stage-edit-review';

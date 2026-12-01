@@ -106,3 +106,14 @@ The same regression test is **RED against b517bf4** (`Pause edit` after Stop),
 transport; metadata/error listeners precede source selection, explicit load and
 ready-state inspection. Pending loads are cancelled on selection/Stop/cleanup.
 Real Brave verification of this final transition change remains mandatory.
+
+
+### User-observed flicker — continuous review FAIL
+
+The owner observed rapid image flicker in real Brave; still screenshots and the
+previous mocked transport regression were insufficient. The transport was paused
+immediately and is quarantined OFF by default, with no player/audio/network
+created by the control. Existing per-shot previews, editor, saved keyframes, POVs
+and R2 data are retained. No automatic playback acceptance is claimed.
+The full Stage block stays incomplete until a real-media transport test and
+foreground Brave observation pass without oscillation.
