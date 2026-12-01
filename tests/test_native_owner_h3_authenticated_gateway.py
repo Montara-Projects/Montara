@@ -34,9 +34,9 @@ ORIGIN="https://montara.test"
 
 class NativeOwnerH3AuthenticatedGatewayTests(unittest.TestCase):
     def setUp(self):
-        tmp=tempfile.TemporaryDirectory(prefix="montara-h3-owner-")
+        tmp=tempfile.TemporaryDirectory(prefix="h3-")
         self.addCleanup(tmp.cleanup)
-        self.root=Path(tmp.name)
+        self.root=Path(tmp.name).resolve()
         self.catalog=ProjectCatalog(self.root/"projects.sqlite3")
         self.registry=NativeOwnerWorkspaceRegistry(self.catalog)
         self.sessions=SessionStore(self.root/"sessions.sqlite3")
@@ -308,7 +308,7 @@ class NativeOwnerH3AuthenticatedGatewayTests(unittest.TestCase):
         app.register_blueprint(native_owner_gateway_blueprint(
             self.sessions,self.registry,https_origin=ORIGIN,
             media_worker=lambda *args:calls.append(args),
-            private_media_root=lambda owner:self.root/'private'/owner))
+            private_media_root=lambda owner:Path('/var/lib/private')/owner))
         client=app.test_client();client.set_cookie(SESSION_COOKIE,self.a.token,domain='montara.test')
         headers={'Origin':ORIGIN,'X-Urano-CSRF':self.a.csrf,'X-Montara-Engine-Generation':'1'}
         foreign='/var/lib/private/another-owner/Uploads/camera.mp4'
