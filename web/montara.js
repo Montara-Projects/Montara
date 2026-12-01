@@ -2256,12 +2256,18 @@ async function saveCameras() {
   const cameras = videos().filter(f => registered.has(f.path) && !state.syncExcluded.has(f.path));
   if (!cameras.length && videos().length) throw new Error("No registered cameras remain in this song. Return to Footage and select the matching cameras.");
   if(state.platform==='youtube')await api("/settings/video-light",{project_id:state.projectId,enabled:true});
-  await api("/settings/camera-types",{project_id:state.projectId,camera_types:Object.fromEntries(cameras.map(f=>[f.path,cameraTypeOf(f)]))});
+  const priorEdit=project.settings?.edit || {};
+  const types=Object.fromEntries(cameras.map(f=>[f.path,cameraTypeOf(f)]));
+  const priorTypes=Object.fromEntries(cameras.map(f=>[f.path,priorEdit.camera_types?.[f.path] ||
+    (isSphere(f)?'360':(priorEdit.camera_roles?.[f.path] || project.inputs.videos.find(v=>v.path===f.path)?.camera_role)==='fixed_rear'?'fixed':'moving')]));
+  if(JSON.stringify(types)!==JSON.stringify(priorTypes))await api('/settings/camera-types',{project_id:state.projectId,camera_types:types});
   const flat = cameras.filter((f) => !isSphere(f) && f.usage !== "filler");
   const subjects = Object.fromEntries(flat.map((f) => [f.path, state.subjects[f.path] || "general"]));
-  if (flat.length) await api("/settings/camera-subjects", { camera_subjects: subjects });
+  if(flat.some(f=>subjects[f.path] !== (priorEdit.camera_subjects?.[f.path] || 'general')))
+    await api('/settings/camera-subjects',{camera_subjects:subjects});
   const roles = Object.fromEntries(flat.map((f) => [f.path, state.roles[f.path] || (f.cameraType==='fixed' ? 'fixed_rear' : f.cameraType==='moving' ? 'handheld' : guessRole(f))]));
-  if (flat.length) await api("/settings/camera-roles", { camera_roles: roles });
+  if(flat.some(f=>roles[f.path] !== (priorEdit.camera_roles?.[f.path] || project.inputs.videos.find(v=>v.path===f.path)?.camera_role || guessRole(f))))
+    await api('/settings/camera-roles',{camera_roles:roles});
   for (const file of cameras.filter(isSphere)) {
     const views = state.viewpoints[file.path] || {};
     if (!Object.keys(views).length) continue;
@@ -3917,7 +3923,7 @@ if(savedEdit?.project){
     // refresh. Server profiles store 'subject' as musician identity and 'label'
     // as the editable name shown to the person.
     const wizard=project.settings?.wizard || {}, edit=project.settings?.edit || {};
-    state.roles={...(edit.camera_roles || {})};state.subjects={...(edit.camera_subjects || {})};
+    state.roles={...Object.fromEntries(serverVideos.filter(f=>f.camera_role).map(f=>[f.path,f.camera_role])),...(edit.camera_roles || {})};state.subjects={...(edit.camera_subjects || {})};
     for(const camera of serverVideos)if(edit.camera_types?.[camera.path])camera.cameraType=edit.camera_types[camera.path];
     if(Number(wizard.reel_duration_sec)>0){$('#reelDuration').value=wizard.reel_duration_sec;$('#reelDurationOut').textContent=wizard.reel_duration_sec+' s';}
     const savedFormat=({'mix_vertical_horizontal':'mix',mix:'16:9'})[wizard.reel_aspect] || wizard.reel_aspect;

@@ -9,7 +9,16 @@ test('changed range, aspect or invalidated edit cannot bypass preparation',()=>{
  const p=fixture();p.stages.edit.status='stale';assert.equal(check(p,selected),false);
 });
 test('cold recovery reads canonical camera settings and does not reset saved master range',()=>{
- assert.ok(source.includes('state.roles={...(edit.camera_roles || {})}'));
+ assert.ok(source.includes('...(edit.camera_roles || {})')); 
  assert.ok(source.includes('range.savedSource!==rangeSourcesList[Number(select.value)]?.path'));
  assert.ok(source.includes('camera.cameraType=edit.camera_types[camera.path]'));
+});
+
+test('unchanged legacy camera defaults do not invalidate an existing edit',async()=>{
+ const start=source.indexOf('async function saveCameras()'),end=source.indexOf('// ---------- making ----------',start);
+ const calls=[],files=[{path:'/owner/Uploads/camera.mp4',camera_role:'handheld'}];
+ const project={inputs:{videos:files},settings:{edit:{}}};
+ const ctx={state:{platform:'reel',projectId:'edit',roles:{'/owner/Uploads/camera.mp4':'handheld'},subjects:{},syncExcluded:new Set(),viewpoints:{}},videos:()=>files,isSphere:()=>false,cameraTypeOf:()=> 'moving',guessRole:()=> 'handheld',api:async(p,b)=>{if(b)calls.push(p);return project}};
+ vm.createContext(ctx);await vm.runInContext(source.slice(start,end)+';saveCameras()',ctx);assert.deepEqual(calls,[]);
+ ctx.state.subjects[files[0].path]='drummer';await vm.runInContext('saveCameras()',ctx);assert.deepEqual(calls,['/settings/camera-subjects']);
 });
