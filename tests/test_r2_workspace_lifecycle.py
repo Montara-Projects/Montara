@@ -221,3 +221,24 @@ def test_unrelated_legacy_project_does_not_prevent_selected_project_checkpoint(t
  old=root/'Projects/legacy.zuckervid';old.mkdir();(old/'project.json').write_text(json.dumps({'inputs':{'master':{'path':str(root/'WizardUploads/lost.mp3')}}}))
  s.checkpoint_workspace(idle=lambda:True);assert not camera.exists()
  assert s.hydrate_workspace([project])['files']==1
+
+
+def test_hydration_deduplicates_references_without_losing_dict_keys(tmp_path):
+ root=tmp_path/'owner';s=setup(root);project=root/'Projects/edit.zuckervid';project.mkdir(parents=True)
+ media=root/'Uploads'/('b'*32)/'camera.mp4';media.parent.mkdir(parents=True);media.write_bytes(b'original')
+ (project/'project.json').write_text(json.dumps({'inputs':{'videos':[{'path':str(media)}]},'signal':[0.1]*10000,'references':[{str(media):[str(media)]}]*100}))
+ calls=[];resolve=s.referenced_media_path
+ def counted(value):calls.append(value);return resolve(value)
+ s.referenced_media_path=counted
+ assert s.hydrate_workspace([project])=={'files':0,'bytes':0}
+ # One graph lookup plus the independent primary-source safety check.
+ assert calls==[str(media.relative_to(root))]*2
+
+
+def test_hydration_ignores_only_engine_temporary_segment_metadata(tmp_path):
+ root=tmp_path/'owner';s=setup(root);project=root/'Projects/edit.zuckervid';project.mkdir(parents=True)
+ (project/'project.json').write_text('{}');scratch=project/'exports/.render-abc-segments';scratch.mkdir(parents=True)
+ (scratch/'partial.json').write_text('unfinished temporary JSON')
+ assert s.hydrate_workspace([project])=={'files':0,'bytes':0}
+ (project/'real.json').write_text('broken saved metadata')
+ with pytest.raises(json.JSONDecodeError):s.hydrate_workspace([project])

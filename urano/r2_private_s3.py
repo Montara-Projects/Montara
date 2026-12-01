@@ -378,13 +378,25 @@ class PrivateR2S3Storage:
         """Restore selected projects/media and their JSON references, before guards."""
         with self.workspace_lock():
             data=self._catalogue();wanted=set();seen=set();projects=list(paths);pending=list(projects)
+            prefix=str(self._root)+os.sep
+            reference_strings=set()
             def refs(value):
-                if isinstance(value,str) and value.startswith(str(self._root)+os.sep):
-                    pending.append(self.referenced_media_path(str(Path(value).relative_to(self._root))))
-                elif isinstance(value,dict):
-                    for k,v in value.items():refs(k);refs(v)
-                elif isinstance(value,list):
-                    for v in value:refs(v)
+                # Waveform/analysis arrays contain millions of scalar samples.
+                # Inspect all possible references, including dictionary keys,
+                # without recursively calling Python for every numeric sample
+                # or revalidating the same source thousands of times.
+                values=[value]
+                while values:
+                    item=values.pop()
+                    if isinstance(item,str):
+                        if item.startswith(prefix) and item not in reference_strings:
+                            reference_strings.add(item)
+                            pending.append(self.referenced_media_path(item[len(prefix):]))
+                    elif isinstance(item,dict):
+                        values.extend(item.keys())
+                        values.extend(v for v in item.values() if isinstance(v,(str,dict,list)))
+                    elif isinstance(item,list):
+                        values.extend(v for v in item if isinstance(v,(str,dict,list)))
             while pending:
                 value=Path(pending.pop())
                 try:relative=str(value.relative_to(self._root))
@@ -395,6 +407,11 @@ class PrivateR2S3Storage:
                 records=[path] if path.suffix=='.json' and path.is_file() else list(path.rglob('*.json')) if path.is_dir() else []
                 if len(records)>10000:raise R2StorageConfigurationError('project metadata limit')
                 for record in records:
+                    # FFmpeg removes its hidden per-render segment directory
+                    # on completion. It is scratch, never project metadata.
+                    if any(p.startswith('.') and p.endswith('-segments')
+                           for p in record.relative_to(self._root).parts[:-1]):
+                        continue
                     if record.is_symlink() or record.stat().st_size>8*1024**2:raise R2StorageConfigurationError('unsafe project metadata')
                     refs(json.loads(record.read_text()))
             missing=[(r,self._media_path(r),data['files'][r])for r in wanted if not self._media_path(r).exists()]

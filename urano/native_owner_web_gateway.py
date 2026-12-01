@@ -576,7 +576,22 @@ def native_owner_gateway_blueprint(
                 "PRIVATE_EDITOR_FAILURE phase=%s category=%s",failure_phase,type(exc).__name__)
             return jsonify(error="Private original editor unavailable"),503
         if media_worker is not None and 200<=code<300 and upstream_path=='/api/v1/wizard/result':
-            try:media_worker(token,csrf,workspace.workspace_id,int(generation),'archive',['@active'])
+            try:
+                # Downloading one finished MP4 must not checkpoint every old
+                # preview/cache in the project. That synchronous scan queued
+                # other requests behind thousands of unrelated R2 HEADs.
+                current=private_json('GET','/api/v1/wizard/status')
+                output=(current.get('result') or {}).get('path')
+                project=current.get('project_path')
+                if not isinstance(output,str) or not isinstance(project,str):
+                    raise ValueError('Missing private result identity')
+                relative=Path(output).relative_to(Path(project))
+                if (not relative.parts or any(p in ('.','..') for p in relative.parts)
+                        or Path(output).suffix.lower()!='.mp4'):
+                    raise ValueError('Invalid private result identity')
+                if private_media_root is not None:
+                    Path(project).relative_to(Path(private_media_root(workspace.owner_id)))
+                media_worker(token,csrf,workspace.workspace_id,int(generation),'archive',[output])
             except Exception:return jsonify(error='Private cloud render could not be saved; retry.'),503
         if media_worker is not None and 200<=code<300 and kind in ('upload-finish','upload-direct','audio-import','json','session-json','product-write') and content_type.startswith('application/json'):
             saved=[]
