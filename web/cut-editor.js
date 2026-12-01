@@ -167,7 +167,7 @@ function mountStageReview(host,doc){
   const seek=document.createElement('input');seek.type='range';seek.min=doc.shots[0].start;seek.max=doc.shots.at(-1).end;seek.step=1/doc.fps;seek.value=seek.min;seek.setAttribute('aria-label','Stage edit playback position');
   const status=document.createElement('p');status.className='hint';status.setAttribute('role','status');status.textContent='Review the saved cuts with the master song. Full-shot previews are prepared one ahead.';
   panel.append(video,button,seek,status);host.prepend(panel);
-  let disposed=false,wanted=false,current=-1,serial=0,starting=false;
+  let disposed=false,wanted=false,current=-1,serial=0,starting=false,cancelVideoLoad=null;
   const loaded=new Map();let pending=Promise.resolve();
   const shotAt=time=>doc.shots.findIndex(shot=>time>=shot.start && time<shot.end);
   const prepare=index=>{
@@ -186,15 +186,25 @@ function mountStageReview(host,doc){
     });
     pending=task;loaded.set(index,task);task.catch(()=>loaded.delete(index));return task;
   };
-  const stop=()=>{wanted=false;serial++;sound.pause();video.pause();button.textContent='Play edit';};
+  const stop=()=>{wanted=false;serial++;cancelVideoLoad?.();sound.pause();video.pause();button.textContent='Play edit';};
   const playAt=async time=>{
     const token=++serial;let index=shotAt(time);
     if(index<0){time=doc.shots[0].start;index=0;}
-    starting=true;sound.pause();video.pause();button.textContent='Pause edit';status.textContent='Preparing shot '+(index+1)+'…';
+    cancelVideoLoad?.();starting=true;sound.pause();video.pause();button.textContent='Pause edit';status.textContent='Preparing shot '+(index+1)+'…';
     try{
       const src=await prepare(index);if(disposed||token!==serial||!wanted)return;
-      current=index;video.src=src;video.hidden=false;
-      await new Promise((resolve,reject)=>{video.onloadedmetadata=resolve;video.onerror=()=>reject(new Error('The shot preview could not be decoded.'));});
+      current=index;video.hidden=false;
+      await new Promise((resolve,reject)=>{
+        const clear=()=>{video.onloadedmetadata=null;video.onerror=null;cancelVideoLoad=null;};
+        const ready=()=>{clear();resolve();};
+        video.onloadedmetadata=ready;
+        video.onerror=()=>{clear();reject(new Error('The shot preview could not be decoded.'));};
+        cancelVideoLoad=()=>{clear();const error=new Error('Preview selection changed');error.name='AbortError';reject(error);};
+        // Install listeners before selecting a cached source. Explicitly load
+        // the next resource, including after the previous video has ended.
+        video.src=src;video.load();
+        if(video.readyState>=1)ready();
+      });
       if(disposed||token!==serial||!wanted)return;
       video.currentTime=Math.max(0,time-doc.shots[index].start);sound.currentTime=time;
       await video.play();
@@ -207,6 +217,9 @@ function mountStageReview(host,doc){
   button.onclick=()=>{if(wanted)stop();else{wanted=true;playAt(Number(seek.value));}};
   seek.oninput=()=>{if(wanted)playAt(Number(seek.value));else{sound.currentTime=Number(seek.value);}};
   sound.ontimeupdate=()=>{
+    // pause()/seek/ended can queue one last event from the previous shot.
+    // It must never start another transition while loading or after Stop.
+    if(disposed||!wanted||starting)return;
     seek.value=sound.currentTime;
     if(current>=0 && sound.currentTime>=doc.shots[current].end){
       if(current===doc.shots.length-1){stop();seek.value=seek.min;status.textContent='Review finished.';}
@@ -215,7 +228,7 @@ function mountStageReview(host,doc){
       video.currentTime=Math.max(0,sound.currentTime-doc.shots[current].start);
     }
   };
-  video.onended=()=>{if(wanted){if(current<doc.shots.length-1)playAt(doc.shots[current+1].start);else{stop();seek.value=seek.min;}}};
+  video.onended=()=>{if(wanted&&!starting&&!disposed){if(current<doc.shots.length-1)playAt(doc.shots[current+1].start);else{stop();seek.value=seek.min;}}};
   const resumeAudio=()=>sound.play().catch(error=>{if(error.name!=='AbortError'&&wanted){stop();status.textContent=error.message;}});
   video.onwaiting=()=>{if(wanted&&!starting){sound.pause();status.textContent='Buffering shot '+(current+1)+'…';}};
   video.onplaying=()=>{if(wanted&&!starting&&sound.paused)resumeAudio();};

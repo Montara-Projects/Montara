@@ -95,3 +95,14 @@ and `verify_jm_bundle_files` checks before activation, in addition to tests.
   independent primary-source check and all path/receipt guards still execute.
   Replacement/edits invalidate the cache; cross-Owner prefixes do not share data.
   43 Mac storage/IPC/compatibility tests PASS.
+
+### Transition regression (continued 2026-12-02)
+
+The real second-shot MP4 returned HTTP 200 (191,289 bytes) and passed full video
+and audio decoding. A queued audio `timeupdate` after pause/seek could still call
+`playAt` while loading or after Stop, leaving a false “Preparing shot…” state.
+The same regression test is **RED against b517bf4** (`Pause edit` after Stop),
+**GREEN with the fix**. Time/ended callbacks now require an active, settled
+transport; metadata/error listeners precede source selection, explicit load and
+ready-state inspection. Pending loads are cancelled on selection/Stop/cleanup.
+Real Brave verification of this final transition change remains mandatory.
