@@ -165,7 +165,19 @@ function mountStageReview(host,doc){
   const panel=document.createElement('section');panel.className='stage-edit-review';
   const video=document.createElement('video');video.muted=true;video.playsInline=true;video.preload='auto';
   video.setAttribute('aria-label','Continuous Stage edit review');video.hidden=true;
-  const sound=new Audio();sound.preload='metadata';sound.src=audioUrl(master);
+  const sound=new Audio();sound.preload='metadata';
+  // Owner resolves the master into an authenticated blob asynchronously.
+  // Starting the video first lets it advance against a stationary audio clock
+  // and then seek backwards when that private audio finally becomes playable.
+  const masterReady=new Promise((resolve,reject)=>{
+    const clear=()=>{sound.onloadedmetadata=null;sound.onerror=null;};
+    sound.onloadedmetadata=()=>{clear();resolve();};
+    sound.onerror=()=>{clear();reject(new Error('The master audio could not be loaded. Retry the review.'));};
+    sound.src=audioUrl(master);
+    if(sound.readyState>=1){clear();resolve();}
+  });
+  masterReady.catch(()=>{}); // Errors are presented by the deliberate Play action.
+
   const button=document.createElement('button');button.type='button';button.className='btn ghost';button.textContent='Play edit';
   const seek=document.createElement('input');seek.type='range';seek.min=doc.shots[0].start;seek.max=doc.shots.at(-1).end;seek.step=1/doc.fps;seek.value=seek.min;seek.setAttribute('aria-label','Stage edit playback position');
   const status=document.createElement('p');status.className='hint';status.setAttribute('role','status');status.textContent='Review the saved cuts with the master song. Full-shot previews are prepared one ahead.';
@@ -195,7 +207,7 @@ function mountStageReview(host,doc){
     if(index<0){time=doc.shots[0].start;index=0;}
     cancelVideoLoad?.();starting=true;sound.pause();video.pause();button.textContent='Pause edit';status.textContent='Preparing shot '+(index+1)+'…';
     try{
-      const src=await prepare(index);if(disposed||token!==serial||!wanted)return;
+      const [src]=await Promise.all([prepare(index),masterReady]);if(disposed||token!==serial||!wanted)return;
       current=index;video.hidden=false;
       await new Promise((resolve,reject)=>{
         const clear=()=>{video.onloadedmetadata=null;video.onerror=null;cancelVideoLoad=null;};
@@ -227,7 +239,7 @@ function mountStageReview(host,doc){
     if(current>=0 && sound.currentTime>=doc.shots[current].end){
       if(current===doc.shots.length-1){stop();seek.value=seek.min;status.textContent='Review finished.';}
       else playAt(doc.shots[current+1].start);
-    }else if(wanted && !video.paused && Math.abs(video.currentTime-(sound.currentTime-doc.shots[current].start))>.15){
+    }else if(wanted && !sound.paused && !sound.seeking && !video.paused && !video.seeking && sound.currentTime>=doc.shots[current].start && Math.abs(video.currentTime-(sound.currentTime-doc.shots[current].start))>.15){
       video.currentTime=Math.max(0,sound.currentTime-doc.shots[current].start);
     }
   };

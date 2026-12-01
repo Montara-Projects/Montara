@@ -1,15 +1,15 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const vm=require('node:vm');
-const source=require('node:fs').readFileSync('web/cut-editor.js','utf8');
+const source=require('node:fs').readFileSync(process.env.MONTARA_STAGE_REVIEW_SOURCE||'web/cut-editor.js','utf8');
 
-test('Stage starts video before master audio and survives a normal buffering pause',async()=>{
+async function exercise({delayMaster=false,stopBeforeReady=false,failMaster=false}={}){
   const elements=[];
   class Element {
     constructor(tag){this.tag=tag;this.children=[];this.paused=true;this.currentTime=0;this.plays=0;elements.push(this);}
     setAttribute(){} append(...children){this.children.push(...children);} prepend(child){this.children.unshift(child);}
     removeAttribute(){} load(){if(this.tag==='video'&&this._src)queueMicrotask(()=>{this.readyState=1;this.onloadedmetadata?.();});} pause(){const wasPlaying=!this.paused;this.paused=true;if(this.tag==='audio'&&wasPlaying)queueMicrotask(()=>this.ontimeupdate?.());}
-    set src(value){this._src=value;if(this.tag==='video')queueMicrotask(()=>this.onloadedmetadata?.());}
+    set src(value){this._src=value;if(this.tag==='audio'&&delayMaster)return;queueMicrotask(()=>{this.readyState=1;this.onloadedmetadata?.();});}
     play(){this.plays++;this.paused=false;if(this.tag==='video'){this.onwaiting?.();this.onplaying?.();}return Promise.resolve();}
   }
   const listeners=new Map();
@@ -30,6 +30,17 @@ test('Stage starts video before master audio and survives a normal buffering pau
   const video=elements.find(e=>e.tag==='video'),audio=elements.find(e=>e.tag==='audio'),button=elements.find(e=>e.tag==='button');
   assert.equal(video.hidden,true);
   button.onclick();await new Promise(resolve=>setImmediate(resolve));
+  if(delayMaster){
+    assert.equal(video.plays,0,'The real private master may still be resolving; do not advance video');
+    if(stopBeforeReady)button.onclick();
+    if(failMaster)audio.onerror();else{audio.readyState=1;audio.onloadedmetadata();}
+    await new Promise(resolve=>setImmediate(resolve));
+    if(stopBeforeReady||failMaster){
+      assert.equal(video.plays,0);assert.equal(audio.plays,0);assert.equal(button.textContent,'Play edit');
+      if(failMaster)assert.match(elements.find(e=>e.tag==='p').textContent,/master audio could not be loaded/);
+      context.cleanup();return;
+    }
+  }
   assert.equal(video.hidden,false);assert.equal(audio.plays,1);assert.equal(audio.paused,false);
   video.onwaiting();assert.equal(audio.paused,true);
   video.onplaying();await new Promise(resolve=>setImmediate(resolve));assert.equal(audio.paused,false);
@@ -39,7 +50,11 @@ test('Stage starts video before master audio and survives a normal buffering pau
   audio.currentTime=20;button.onclick();await new Promise(resolve=>setImmediate(resolve));
   assert.equal(button.textContent,'Play edit');assert.equal(audio.paused,true);
   context.cleanup();assert.equal(audio.paused,true);assert.equal(video.paused,true);assert.equal(listeners.size,0);
-});
+}
+test('Stage starts the ready master and video and survives normal buffering',()=>exercise());
+test('Private master metadata must arrive before video playback starts',()=>exercise({delayMaster:true}));
+test('Stop while the private master loads never starts playback later',()=>exercise({delayMaster:true,stopBeforeReady:true}));
+test('Private master failure stays visible and never starts silent video',()=>exercise({delayMaster:true,failMaster:true}));
 
 
 test('uncertified continuous review creates no player, audio or network work by default',()=>{
