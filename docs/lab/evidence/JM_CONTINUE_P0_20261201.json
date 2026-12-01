@@ -1,0 +1,85 @@
+{
+  "date": "2026-12-01",
+  "scope": "LAB-JM only",
+  "montara": "017de1e01dec48bfe600282c02537a40cbe4cf56",
+  "engine": "cac3f6e4782e43be11aff275fcec80c14641f565",
+  "mixer": "f15ff91c1b80fc5f157099dcd9451d958d553ae6",
+  "regression": {
+    "before": {
+      "passed": 2,
+      "failed": 1,
+      "http_status": 503
+    },
+    "after": {
+      "passed": 3,
+      "failed": 0
+    },
+    "missing_new_output_still_denied": true
+  },
+  "tests": {
+    "linux_passed": 82,
+    "linux_subtests_passed": 52,
+    "mac_focused_passed": 50,
+    "mac_focused_subtests_passed": 4,
+    "node_passed": 13,
+    "full_unix_gateway_mac": "not certified: SO_PEERCRED unavailable; validated on Linux"
+  },
+  "brave_real": {
+    "existing_google_session": true,
+    "same_existing_project": true,
+    "created_alternative_project": false,
+    "sequence": "Back to footage -> reload -> Continue -> Your reel -> Back -> Footage -> Continue -> Your reel",
+    "draft_http_statuses": [
+      200,
+      200
+    ],
+    "draft_seconds": [
+      2.33,
+      2.54
+    ],
+    "decoded_json_bytes_each": 54077,
+    "old_companion_banner_absent": true,
+    "central_engine_compatibility_guard_retained": true,
+    "worker_log_draft_posts_200": 2
+  },
+  "preservation": {
+    "full_inputs_equal": true,
+    "all_edit_artifact_hashes_equal": true,
+    "captions_equal": true,
+    "settings_equal": true,
+    "project_identity_and_count_equal": true,
+    "r2_upload_receipts_equal": true
+  },
+  "prior_mp4": {
+    "bytes": 9912949,
+    "sha256": "2171010acf1d3bcf7bccff9ee94af29fcd28c95e430096fb1c4af82ae448d4d4",
+    "matches_r2_receipt": true,
+    "public_https_status": 200,
+    "render_repeated": false
+  },
+  "public_security": {
+    "foreign_project_status": 403
+  },
+  "deployment": {
+    "consistent_metadata_backup": true,
+    "authenticated_idle_close": true,
+    "immutable_bundle_entries": 3064,
+    "real_launcher_pass": true,
+    "rollback": "5e6251d, R2-compatible",
+    "protected_services_unchanged": true,
+    "worker_generation": 15,
+    "broker_memory_max_bytes": 536870912,
+    "broker_cpu_quota_percent": 200,
+    "broker_tasks_max": 128,
+    "worker_private_network": true,
+    "worker_dynamic_user": true,
+    "credentials_in_worker": false,
+    "free_bytes": 40201240576
+  },
+  "limits": {
+    "new_render_tested": false,
+    "whole_product_e2e_certified": false,
+    "companion_changed": false,
+    "render_posts_in_acceptance": 0
+  }
+}
