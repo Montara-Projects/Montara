@@ -117,3 +117,51 @@ created by the control. Existing per-shot previews, editor, saved keyframes, POV
 and R2 data are retained. No automatic playback acceptance is claimed.
 The full Stage block stays incomplete until a real-media transport test and
 foreground Brave observation pass without oscillation.
+
+### Private-master startup regression demonstrated — 2026-12-02
+
+Quarantine `843a3fe` is deployed. In the owner's normal Brave window, the saved
+Stage project reopened with all 15 shots and the continuous control absent.
+Three consecutive screenshots showed the stable Frames view. This certifies
+containment only, not continuous playback. Generation 22 is running; all four
+saved edit artifacts match the pre-deployment hashes. The 60 protected Push
+metadata hashes also remain identical. Available disk: 34.28 GiB.
+
+Candidate **`161ed26`** corrects a demonstrated startup race: the private bridge
+resolves the master audio asynchronously, but the video previously started
+before master metadata arrived. When the audio became ready, the drift correction
+rewound the video. Playback now waits for master metadata, preserves Stop while
+waiting, surfaces load errors and avoids correcting against paused/seeking clocks.
+The public quarantine remains OFF by default. Candidate is committed, not activated.
+
+Evidence uses installed Brave in a fresh headless profile, the **actual Owner
+browser bridge**, two existing real Stage preview MP4s and an aligned AAC excerpt.
+Only the HTTP session/ensure responses and network delays are isolated test fixtures;
+this is not a new Google acceptance or a real public-gateway playback PASS.
+The fixture is private and is deliberately not committed to the public repository.
+No new import, synchronization, full render or Companion change was performed.
+
+- Prior source with 8 s private-audio delay: **FAIL**, 121 samples of video playing
+  before master metadata; backward jump **5.979404 → 0.00985 s**.
+- Corrected source, same real media/bridge and 8 s delay: **PASS**, zero premature
+  samples, zero backward jumps, two video loads, second shot played past 8.13 s,
+  no JavaScript errors. A separate 5 s delay run also passed both shots.
+- Targeted JavaScript/private-bridge/editor tests: **9 PASS**. Three startup
+  regression cases are RED against `843a3fe`, GREEN against the candidate.
+- Driver syntax and Git whitespace checks: PASS. Saved images from the isolated
+  test were inspected; event/clock sampling is every 50 ms, not just screenshots.
+
+Reproduce with private fixtures:
+
+```sh
+python tests/e2e_stage_review_transport.py --media-dir <private-fixture-dir> \
+  --output <new-private-evidence-dir> --owner-bridge --audio-delay 8 --video-delay .5
+node --test tests/stage-continuous-review.test.cjs tests/test_native_owner_browser_bridge.cjs tests/music-shot*.test.cjs
+```
+
+Next: verify the corrected transport in foreground Brave against the authenticated
+public JM gateway before enabling it by default. The isolated race explains a
+real backward jump; it does **not** prove that every reported oscillation has the
+same cause. Keep block C open. Also pending: native cut drag acceptance, keyframe
+numeric-input precision on non-tenth endpoints and final full-state recovery.
+Do not repeat accepted A/B or begin block D.
