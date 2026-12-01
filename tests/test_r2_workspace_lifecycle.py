@@ -178,3 +178,14 @@ def test_archive_captures_timestamp_and_rejects_corrupt_timestamp(tmp_path):
  assert s.archive_workspace_media(source)==receipt
  data=s._catalogue();data['files']['library/audio.mp3']['mtime_ns']=True;s._save_catalogue(data)
  with pytest.raises(R2StorageConfigurationError,match='timestamp'):s._catalogue()
+
+
+def test_root_hydration_restores_private_owner_permissions_before_app_boot(tmp_path,monkeypatch):
+ root=tmp_path/'owner';s=setup(root);video=root/'Uploads'/('a'*32)/'camera.mp4';video.parent.mkdir(parents=True);video.write_bytes(b'camera')
+ s.checkpoint_workspace(idle=lambda:True)
+ # Same DynamicUser UID can be reused: systemd does not recursively chown
+ # a StateDirectory whose top-level UID already matches. Root must do it.
+ calls=[];monkeypatch.setattr('os.geteuid',lambda:0);monkeypatch.setattr('os.chown',lambda p,u,g,**kw:calls.append((Path(p),u,g)))
+ s.hydrate_workspace([video]);owner=root.stat()
+ assert (video,owner.st_uid,owner.st_gid)in calls
+ assert (video.parent,owner.st_uid,owner.st_gid)in calls

@@ -371,6 +371,15 @@ class PrivateR2S3Storage:
                 if 'mtime_ns' in receipt:
                     self._media_path(relative)
                     os.utime(path,ns=(path.stat().st_atime_ns,receipt['mtime_ns']),follow_symlinks=False)
+                if os.geteuid()==0:
+                    # Restore before app construction. A reused DynamicUser UID
+                    # does not trigger systemd's recursive StateDirectory chown.
+                    # Keep all grants inside the already verified private root.
+                    owner=self._root.stat()
+                    for restored in (path,*path.parents):
+                        if restored==self._root:break
+                        self._media_path(str(restored.relative_to(self._root)))
+                        os.chown(restored,owner.st_uid,owner.st_gid,follow_symlinks=False)
             return dict(files=len(missing),bytes=required)
 
     def abort_upload(self,key,journal):
