@@ -253,8 +253,30 @@ document.addEventListener("click", (event) => {
   const target = go.dataset.go === "footage" && state.platform === "show" ? "showSetup" : go.dataset.go;
   if ((target === "mode" || target === "home") && (state.polling || state.masterJob || state.masterStart)) return toast("A task is still running. Continue or cancel it first.");
   if (target === "mode") resetFlow();
+  if (target === 'footage' || target === 'showSetup') {
+    if (!$('#failed').hidden) return returnToFootage(target);
+  }
   show(target);
 });
+
+// Returning from an error is local navigation, never another private request.
+// Stop callbacks from the failed attempt without cancelling a server-side job.
+function returnToFootage(target = state.platform === 'show' ? 'showSetup' : 'footage') {
+  ++work.generation;
+  stopPolling();
+  const problems = [];
+  for (const cleanup of [stopFrameHover, stopTrackAudition]) {
+    try { cleanup(); } catch (error) { problems.push(error); }
+  }
+  frameHover = null;
+  // Reveal the retained inputs even if optional playback/history cleanup fails.
+  $$('.screen').forEach(screen => { screen.hidden = screen.id !== target; });
+  try { show(target); } catch (error) { problems.push(error); }
+  if (problems.length) {
+    console.warn('Footage restored; optional view cleanup failed', problems);
+    toast('Your files are still selected. Some preview controls could not be reset.', true);
+  }
+}
 
 const AUDIO_TASKS = {
   song: ['Mix a song', 'Add one track per instrument or microphone from the same song. You can adjust the mix before downloading.'],
@@ -589,47 +611,6 @@ $("#rangeBar").addEventListener("click", (e) => {
 // ---------- companion: offer it on a Mac, notice when it starts ----------
 const isDesktopMac = /Macintosh|Mac OS X/.test(navigator.userAgent) && !/iPhone|iPad/.test(navigator.userAgent) && navigator.maxTouchPoints < 2;
 let companionWatch = null;
-let expectedCompanionEngine = null;
-let companionVersionRequest = null;
-// Proactive and read-only. The browser cannot execute an installer; the
-// downloadable .command is explicitly opened by the Mac owner in Terminal.
-async function checkCompanionUpdate({force=false,userInitiated=false}={}) {
-  if (!isDesktopMac) return;
-  const notice=$("#companionUpdateNotice");
-  try {
-    const explicitProbe = userInitiated ? montaraCompanion.detect({userInitiated:true}) : null;
-    if (!expectedCompanionEngine || force) {
-      if (!companionVersionRequest || force) companionVersionRequest=fetch("/montara/companion/version",{cache:"no-store"}).then(async response=>{
-        if (!response.ok) throw new Error("Montara Companion version unavailable");
-        return response.json();
-      });
-      const expected=await companionVersionRequest;
-      expectedCompanionEngine=expected.engine;
-    }
-    const info=explicitProbe ? await explicitProbe : (montaraCompanion.info || await montaraCompanion.detect({userInitiated:false}));
-    const installed=info?.local_video?.engine;
-    const needsUpdate=installed!==expectedCompanionEngine;
-    notice.hidden=!needsUpdate;
-    if(needsUpdate){
-      const title=$("#companionUpdateTitle"),message=$("#companionUpdateMessage");
-      title.textContent=!info?(montaraCompanion.detection === "blocked" ? "Browser blocked Companion" : "Cannot reach Companion"):!installed?"Companion needs the video renderer":"Companion update available";
-      message.textContent=!info
-        ? "Check that Companion is open and local network access is allowed, then press Check again."
-        : !installed
-          ? "This Companion cannot render original-quality video yet. Install the video update."
-          : "The installed video renderer is older or incompatible with this Montara version. Update it before exporting.";
-    }
-  }catch(error){
-    // If the version endpoint temporarily fails, do not present an unverified
-    // update or disturb editing. Export still checks its recipe version.
-    console.warn("Companion version check failed:",error);
-  }
-}
-$("#companionUpdateRecheck").addEventListener("click",()=>{
-  const b=$("#companionUpdateRecheck");b.disabled=true;
-  checkCompanionUpdate({force:true,userInitiated:true}).then(()=>watchCompanion()).finally(()=>{b.disabled=false;});
-});
-window.addEventListener("focus",()=>{if(!$("#companionUpdateNotice").hidden)checkCompanionUpdate();});
 function ensureCompanionConnectButton() {
   const offer = $('#companionOffer');
   if (!offer || $('#companionConnect')) return;
@@ -646,7 +627,8 @@ function ensureCompanionConnectButton() {
         toast('Companion connected: videos stay on your computer.');
         await watchCompanion();
       } else {
-        toast('The browser blocked Companion. Allow Local Network / localhost access for this Montara site, then press Connect Companion again.', true);
+        await watchCompanion();
+        toast($('#companionNote').textContent, true);
       }
     } finally { button.disabled = false; }
   });
@@ -655,19 +637,33 @@ function ensureCompanionConnectButton() {
 async function watchCompanion() {
   clearTimeout(companionWatch);
   const permission = await montaraCompanion.permissionState();
-  const info = montaraCompanion.info || (permission === 'granted'
-    ? await montaraCompanion.detect({userInitiated:false}) : null);
-  $('#companionNote').hidden = !info;
+  const info = permission === 'granted'
+    ? await montaraCompanion.detect({userInitiated:false}) : montaraCompanion.info;
+  // This is the single connection status, shared with import and export.
+  if (!watchCompanion.release) watchCompanion.release = fetch('/montara/companion/version', {cache:'no-store'})
+    .then(response => response.ok ? response.json() : null).catch(() => null);
+  const release = await watchCompanion.release;
+  const connection = montaraCompanion.status(release?.engine);
+  const note = $('#companionNote');
+  note.hidden = false;
+  note.textContent = connection === 'connected'
+    ? 'Companion connected: your videos stay on your computer and only small versions are uploaded.'
+    : connection === 'incompatible'
+      ? 'Companion is connected. Its Engine is incompatible with original-quality export; uploads remain available.'
+      : connection === 'blocked'
+        ? 'The browser blocked Companion. Allow local network access for this site, then press Connect Companion.'
+        : connection === 'unverified'
+          ? 'Companion has not been verified. Press Connect Companion to check local access.'
+          : 'Cannot reach Companion. It may be stopped or local access may be blocked. Open Companion and check this site’s local network permission.';
   $('#companionOffer').hidden = Boolean(info) || !isDesktopMac || state.platform === 'show';
   if (!info && isDesktopMac && state.platform !== 'show') ensureCompanionConnectButton();
   // Poll only after the browser already granted loopback. Never repeatedly poke
   // localhost while permission is prompt/denied.
-  if (!info && permission === 'granted' && !$('#footage').hidden)
+  if (permission === 'granted' && !$('#footage').hidden)
     companionWatch = setTimeout(watchCompanion, 4000);
   else if (info && renderFiles.companionSeen === false)
     toast('Companion connected: videos stay on your computer.');
   renderFiles.companionSeen = Boolean(info);
-  if (info) void checkCompanionUpdate();
 }
 
 
@@ -1248,7 +1244,10 @@ $("#logoInput").addEventListener("change",async(event)=>{
 });
 
 // ---------- continue: register the project, then cameras ----------
-$("#continueFootage").addEventListener("click", () => registerProject().catch(fail));
+$("#continueFootage").addEventListener("click", () => {
+  const generation = work.generation;
+  registerProject().catch(error => { if (generation === work.generation) fail(error); });
+});
 
 // Pulse format: the engine's reel_aspect (9:16, 16:9, mix = framed, mix_vertical_horizontal = mixed).
 const reelFormat = () => document.querySelector("input[name=format]:checked")?.value || "9:16";
@@ -1303,8 +1302,9 @@ async function registerProject({mixed = false} = {}) {
     // project; reusing the old draft can leave /wizard/start without a prepared
     // project even though /wizard/prepare briefly reports waiting_choice.
     // Keep selected cameras, filler choices and viewpoint edits in state.
-    await api("/wizard/projects/new", {});
-    const draft = await api("/wizard/draft", { name, project_id: null, platform: state.platform, audio_paths: data.master ? [data.master] : [], ...data });
+    const existingProject = !mixed ? state.projectId : null;
+    if (!existingProject) await api("/wizard/projects/new", {});
+    const draft = await api("/wizard/draft", { name, project_id: existingProject, platform: state.platform, audio_paths: data.master ? [data.master] : [], ...data });
     if (!mixed) {state.mixMaster = null;state.mixDownload = null;}
     state.projectId = draft.project_id;
   } finally {
@@ -2699,7 +2699,8 @@ function stopFrameHover() {
     video.load();
   }
   if (video.readyState >= 2) { try { video.currentTime = 0; } catch { /* not seekable yet */ } }
-  thumb.querySelector(".hover-status").hidden = true;
+  const hoverStatus = thumb.querySelector(".hover-status");
+  if (hoverStatus) hoverStatus.hidden = true;
   frameHover = null;
 }
 function resetFrameVideo(thumb) {
@@ -3799,7 +3800,6 @@ function fail(error) {
 
 document.addEventListener("DOMContentLoaded", async () => {
 loadBranding();
-void checkCompanionUpdate();
 api("/montara/version").then((v) => { $("#version").textContent = `Montara ${v.version}`; }).catch(() => {});
 let savedEdit=null;
 try {savedEdit=JSON.parse(sessionStorage.getItem('montara-open-edit'));} catch {}

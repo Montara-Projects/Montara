@@ -59,6 +59,10 @@ class UntrustedNativeWorkspace(ValueError):
     """An incoming JM request references a different workspace."""
 
 
+class MissingPrivateMedia(UntrustedNativeWorkspace):
+    """A registered Owner-local source has no recoverable local bytes."""
+
+
 def verified_private_media(data_root: Path, supplied: str) -> Path:
     """Require a regular local file inside a reviewed Owner-owned data area.
 
@@ -73,8 +77,7 @@ def verified_private_media(data_root: Path, supplied: str) -> Path:
         root = Path(data_root).resolve(strict=True)
         path = Path(supplied)
         if (not path.is_absolute() or "." in path.parts or ".." in path.parts
-                or path.is_symlink() or not path.is_file()
-                or path.stat().st_size <= 0):
+                or path.is_symlink()):
             raise UntrustedNativeWorkspace("Untrusted private media")
         relative = path.relative_to(root)
         parts = relative.parts
@@ -88,7 +91,7 @@ def verified_private_media(data_root: Path, supplied: str) -> Path:
             current = current / component
             if current.is_symlink():
                 raise UntrustedNativeWorkspace("Linked private media")
-        if path.resolve(strict=True) != root.joinpath(*parts):
+        if path.resolve(strict=False) != root.joinpath(*parts):
             raise UntrustedNativeWorkspace("Untrusted private media")
         if parts[0] == "WizardUploads":
             if len(parts) != 2:
@@ -135,7 +138,13 @@ def verified_private_media(data_root: Path, supplied: str) -> Path:
             if len(parts) < 3:
                 raise UntrustedNativeWorkspace("Invalid saved media source")
             verified_native_project(root, str(root / "Projects" / parts[1]))
+        if not path.exists():
+            raise MissingPrivateMedia("Registered private media is missing")
+        if not path.is_file() or path.stat().st_size <= 0:
+            raise UntrustedNativeWorkspace("Invalid private media file")
         return path
+    except MissingPrivateMedia:
+        raise
     except (OSError, ValueError, TypeError, json.JSONDecodeError) as exc:
         raise UntrustedNativeWorkspace("Untrusted private media") from exc
 
@@ -215,6 +224,8 @@ class NativeOwnerWorkspaceGate:
                     ".flac", ".ogg", ".opus"
                 }:
                     raise UntrustedNativeWorkspace("Not private audio")
+            except MissingPrivateMedia:
+                return self._missing(environ, start_response)
             except (ValueError, TypeError, OSError):
                 return self._deny(environ, start_response)
             return self.app(environ, start_response)
@@ -298,6 +309,8 @@ class NativeOwnerWorkspaceGate:
                 verified_native_project(self.root, body["path"])
             else:
                 self._validate_media_request(path, body)
+        except MissingPrivateMedia:
+            return self._missing(environ, start_response)
         except (KeyError, ValueError, TypeError, OSError,
                 json.JSONDecodeError, UnsafeNativeProject):
             return self._deny(environ, start_response)
@@ -360,6 +373,14 @@ class NativeOwnerWorkspaceGate:
                     raise UntrustedNativeWorkspace("Untrusted camera settings")
                 for native_path in mapping:
                     verified_private_media(self.root,native_path)
+
+    @staticmethod
+    def _missing(environ, start_response):
+        return Response(json.dumps({"error": {
+            "code": "private_media_missing",
+            "message": "A saved media file is unavailable. Return to footage; your project and edits are preserved. The source must be recovered before continuing."
+        }}), status=409, content_type="application/json",
+            headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})(environ, start_response)
 
     @staticmethod
     def _deny(environ, start_response):

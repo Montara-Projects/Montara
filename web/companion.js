@@ -88,6 +88,11 @@ const montaraCompanion = (() => {
   return {
     get info() { return info; },
     get detection() { return detection; },
+    status(expectedEngine = null) {
+      if (!info) return detection === 'blocked' ? 'blocked' :
+        detection === 'permission_unknown' || detection === 'unchecked' ? 'unverified' : 'unreachable';
+      return expectedEngine && info.local_video?.engine !== expectedEngine ? 'incompatible' : 'connected';
+    },
     async permissionState() { return loopbackPermissionState(); },
     async detect({userInitiated=false}={}) {
       // Do not probe localhost silently while permission is prompt/denied. A

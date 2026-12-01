@@ -189,6 +189,25 @@ class NativeOwnerWorkspaceRouteTests(unittest.TestCase):
         with self.assertRaises(UntrustedNativeWorkspace):
             verified_private_media(self.owner_a,str(file))
 
+    def test_registered_missing_upload_is_recoverable_not_cross_owner_denial(self):
+        upload=self.owner_a/'Uploads'/('a'*32);upload.mkdir()
+        media=upload/'camera.mp4'
+        (upload/'upload.json').write_text(json.dumps({'complete':True,'name':media.name}))
+        body={'project_id':str(self.a_old),'videos':[str(media)]}
+        before=(self.a_old/'project.json').read_bytes()
+        response=self.client.post('/api/v1/wizard/draft',json=body)
+        self.assertEqual(response.status_code,409)
+        self.assertEqual(response.json['error']['code'],'private_media_missing')
+        self.assertEqual(self.received,[])
+        self.assertEqual((self.a_old/'project.json').read_bytes(),before)
+        media.write_bytes(b'recovered-private-source')
+        self.assertEqual(self.client.post('/api/v1/wizard/draft',json=body).status_code,200)
+        self.assertEqual(self.received[-1][1]['project_id'],str(self.a_old))
+        self.assertEqual(self.client.post('/api/v1/wizard/draft',json={
+            'project_id':str(self.b_private),'videos':[str(media)]}).status_code,403)
+        media.unlink();media.symlink_to(self.b_video)
+        self.assertEqual(self.client.post('/api/v1/wizard/draft',json=body).status_code,403)
+
     def test_private_session_generated_audio_and_foreign_session_rejected(self):
         session=self.owner_a/"Sessions"/("f"*12)
         session.mkdir()

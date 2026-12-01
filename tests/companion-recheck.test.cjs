@@ -20,9 +20,19 @@ test('blocked permission and inaccessible connection are distinct',async()=>{
 test('invalid health is not a connected renderer',async()=>{
  const {c}=client({health:{app:'different-service',ffmpeg:true}});assert.equal(await c.detect({userInitiated:true}),null);assert.equal(c.detection,'invalid_response');
 });
-test('existing Check again action supplies a user gesture and refreshes upload state',()=>{
+test('central status distinguishes connected, incompatible, blocked and unreachable',async()=>{
+ const {c}=client();await c.detect({userInitiated:true});
+ assert.equal(c.status('pin'),'connected');assert.equal(c.status('different-pin'),'incompatible');
+ for(const [permission,status] of [['denied','blocked'],['granted','unreachable']]){
+  const {c}=client({permission,fail:true});await c.detect({userInitiated:true});assert.equal(c.status('pin'),status);
+ }
+ assert.equal(client().c.status(),'unverified');
+});
+test('only the central connection action remains and export keeps compatibility checks',()=>{
  const s=fs.readFileSync('web/montara.js','utf8');
- assert.match(s,/checkCompanionUpdate\(\{force:true,userInitiated:true\}\)\.then\(\(\)=>watchCompanion\(\)\)/);
- assert.match(s,/installed!==expectedCompanionEngine/);
- assert.doesNotMatch(s,/title\.textContent=!info\?"Companion is not running"/);
+ for(const file of ['web/montara.js','web/index.html','web/montara.css','urano/native_owner_browser_bridge.js'])
+  assert.doesNotMatch(fs.readFileSync(file,'utf8'),/companionUpdate|checkCompanionUpdate|companion-update-notice|do not reinstall staging236/);
+ assert.match(s,/montaraCompanion.status\(release\?\.engine\)/);
+ assert.match(s,/companion.local_video\?\.engine !== recipe.engine/);
+ assert.match(s,/detect\(\{userInitiated:true\}\)/);
 });
