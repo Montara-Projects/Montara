@@ -111,6 +111,8 @@ async function main() {
   class FakeMediaElement {
     constructor() {this._src='';this.loaded=false;}
     load(){this.loaded=true;}
+    pause(){}
+    removeAttribute(name){if(name==='src')this._src='';}
     dispatchEvent(){}
   }
   Object.defineProperty(FakeMediaElement.prototype,'src',{

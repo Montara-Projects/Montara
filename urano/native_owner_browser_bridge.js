@@ -1078,7 +1078,9 @@
           }
           const task={original};
           pending.set(this,task);
-          descriptor.set.call(this,'');
+          // No src attribute means loading/empty; src='' produces a native
+          // media error before the authenticated blob has arrived.
+          this.pause?.();this.removeAttribute('src');this.load?.();
           reviewBlob(original,()=>pending.get(this)===task).then(url=>{
             if (pending.get(this)!==task) return;
             descriptor.set.call(this,url);
@@ -1114,7 +1116,9 @@
           }
           const task={original};
           pending.set(this,task);
-          descriptor.set.call(this,'');
+          // No src attribute means loading/empty; src='' produces a native
+          // media error before the authenticated blob has arrived.
+          this.pause?.();this.removeAttribute('src');this.load?.();
           reviewBlob(original).then(url=>{
             if (pending.get(this)!==task) return;
             descriptor.set.call(this,url);
@@ -1156,7 +1160,9 @@
           }
           const task={original};
           pending.set(this,task);
-          descriptor.set.call(this,'');
+          // No src attribute means loading/empty; src='' produces a native
+          // media error before the authenticated blob has arrived.
+          this.pause?.();this.removeAttribute('src');this.load?.();
           reviewBlob(original).then(url=>{
             if (pending.get(this)!==task) return;
             descriptor.set.call(this,url);
