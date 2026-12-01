@@ -156,7 +156,7 @@ def test_archive_remote_receipt_after_idle_cleanup(tmp_path):
  b.editor_connect_owner=lambda *args:SimpleNamespace(close=lambda:None)
  b.owner_media=lambda *args:store
  result=b.media_owner('a',str(uuid.uuid4()),1,'archive',[str(target)])
- assert result=={'ok':True,'files':0,'already_remote':1}
+ assert result=={'ok':True,'files':0}
 
 
 def test_archive_remote_receipt_rejects_missing_unregistered_and_linked(tmp_path):

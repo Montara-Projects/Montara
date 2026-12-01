@@ -195,7 +195,7 @@ class DemoBroker:
                     continue
                 media.archive_workspace_media(path)
                 archived+=1
-            return dict(ok=True,files=archived,already_remote=len(selected)-archived)
+            return dict(ok=True,files=archived)
         except Exception as exc:
             import logging,traceback
             frames=traceback.extract_tb(exc.__traceback__)[-3:]
