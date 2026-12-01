@@ -32,6 +32,7 @@ def create_native_owner_api(private_dir: Path, *, settings: OIDCSettings,
                             ensure_worker=None,
                             connect_worker=None,
                             media_worker=None,
+                            private_media_root=None,
                             private_preview_limit_mib: int = 256) -> Flask:
     root=Path(private_dir)
     if root.is_symlink() or not root.is_dir():
@@ -61,6 +62,7 @@ def create_native_owner_api(private_dir: Path, *, settings: OIDCSettings,
         bridge["ensure_worker"]=ensure_worker
     if media_worker is not None:
         bridge["media_worker"]=media_worker
+        bridge["private_media_root"]=private_media_root
     if connect_worker is not None:
         bridge["connect_worker"]=connect_worker
     app.register_blueprint(native_owner_gateway_blueprint(

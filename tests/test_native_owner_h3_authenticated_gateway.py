@@ -301,6 +301,24 @@ class NativeOwnerH3AuthenticatedGatewayTests(unittest.TestCase):
         return self.client.open("/urano/v1/native/rpc/"+operation,
             method=method,headers=headers,base_url=ORIGIN,**kwargs)
 
+    def test_r2_rejects_foreign_absolute_sources_before_cloud_or_worker_io(self):
+        self.registry.reserve_new('owner-a')
+        calls=[]
+        app=Flask('r2-reference-boundary')
+        app.register_blueprint(native_owner_gateway_blueprint(
+            self.sessions,self.registry,https_origin=ORIGIN,
+            media_worker=lambda *args:calls.append(args),
+            private_media_root=lambda owner:self.root/'private'/owner))
+        client=app.test_client();client.set_cookie(SESSION_COOKIE,self.a.token,domain='montara.test')
+        headers={'Origin':ORIGIN,'X-Urano-CSRF':self.a.csrf,'X-Montara-Engine-Generation':'1'}
+        foreign='/var/lib/private/another-owner/Uploads/camera.mp4'
+        for body in ({'videos':[foreign]}, {'camera_types':{foreign:'360'}}):
+            response=client.post('/urano/v1/native/rpc/api/v1/wizard/draft',
+                json=body,headers=headers,base_url=ORIGIN)
+            self.assertEqual(response.status_code,403)
+            self.assertEqual(response.json,{'error':'Private workspace resource forbidden'})
+            self.assertEqual(calls,[])
+
     def test_ensure_broker_exception_logs_safe_type_not_private_content(self):
         """A transport failure must be diagnosable without exposing tokens."""
         app=Flask("fer-broker-ensure-diagnostics-test")

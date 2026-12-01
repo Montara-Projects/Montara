@@ -88,9 +88,12 @@ def create_loopback_native_owner_application(*, config=None, provider=None):
         if env['MONTARA_R2_OWNER_IPC']!='reviewed-opt-in' or instance.name!='jmlab':
             raise ValueError('Private R2 IPC only for LAB-JM')
         media_bridge=partial(authenticated_owner_media,control_socket=instance.owner_socket)
+    from urano.worker_state_policy import owner_state_directory
+    media_root = (lambda owner: Path('/var/lib/private') / owner_state_directory(owner,instance=instance)) if media_bridge else None
     app=create_native_owner_api(
         root,settings=beta.settings,chema_web_root=jm/"web",
         provider=provider,private_preview_limit_mib=limit,media_worker=media_bridge,
+        private_media_root=media_root,
         ensure_worker=partial(
             broker_request,control_socket=str(instance.owner_socket)),
         connect_worker=partial(

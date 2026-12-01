@@ -19,6 +19,7 @@ import re
 import math
 import time
 from contextlib import closing
+from pathlib import Path
 from http.client import HTTPException
 from urllib.parse import parse_qs
 
@@ -51,7 +52,7 @@ def native_owner_gateway_blueprint(
         sessions: SessionStore, registry: NativeOwnerWorkspaceRegistry,
         *, https_origin: str, ensure_worker=broker_request,
         connect_worker=authenticated_private_jm_connection,
-        private_preview_limit_mib: int = 256, media_worker=None,
+        private_preview_limit_mib: int = 256, media_worker=None, private_media_root=None,
 ) -> Blueprint:
     proxy_cap=private_proxy_limit_mib(private_preview_limit_mib)*1024**2
     bp = Blueprint("urano_native_chema_owner_gateway", __name__,
@@ -384,7 +385,7 @@ def native_owner_gateway_blueprint(
                 def cloud_references(value):
                     if isinstance(value,str) and value.startswith('/var/lib/'):references.append(value)
                     elif isinstance(value,dict):
-                        for item in value.values():cloud_references(item)
+                        for key,item in value.items():cloud_references(key);cloud_references(item)
                     elif isinstance(value,list):
                         for item in value:cloud_references(item)
                 if isinstance(body,bytes) and request.mimetype=='application/json':cloud_references(json.loads(body))
@@ -396,6 +397,20 @@ def native_owner_gateway_blueprint(
                 audio_project=re.fullmatch(r'/montara/mix/projects/([a-f0-9]{32})',upstream_path)
                 if audio_project:references.append('AudioProjects/'+audio_project[1]+'.json')
                 if upstream_path=='/montara/music' or upstream_path.startswith('/montara/music/'):references.append('library')
+                # Reject another Owner's absolute path before any cloud I/O.
+                # The root resolver is operator-supplied, never browser input.
+                if private_media_root is not None:
+                    root = Path(private_media_root(workspace.owner_id))
+                    for reference in references:
+                        candidate = Path(reference)
+                        if not candidate.is_absolute():
+                            continue
+                        try:
+                            relative = candidate.relative_to(root)
+                            if any(part in ('.', '..') for part in relative.parts):
+                                raise ValueError('Untrusted private reference')
+                        except ValueError:
+                            return jsonify(error='Private workspace resource forbidden'),403
                 media_worker(token,csrf,workspace.workspace_id,int(generation),'hydrate',list(dict.fromkeys(references)))
             failure_phase="worker_preflight"
             def private_json(method,url):
