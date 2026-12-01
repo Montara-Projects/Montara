@@ -99,7 +99,10 @@ const montaraCompanion = (() => {
       // real user gesture is allowed to trigger the browser's permission UI.
       if (!userInitiated) {
         const state = await loopbackPermissionState();
-        if (state !== 'granted') { detection = state === 'denied' ? 'blocked' : 'permission_unknown'; return info; }
+        if (state !== 'granted') {
+          if (state === 'denied') info = null;
+          detection = state === 'denied' ? 'blocked' : 'permission_unknown'; return info;
+        }
       }
       try {
         const response = await call('/health', {cache: 'no-store'}, 2500);

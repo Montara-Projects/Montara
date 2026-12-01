@@ -4,7 +4,7 @@ const fs=require('node:fs');const vm=require('node:vm');
 function client({permission='prompt',health={app:'montara-companion',ffmpeg:true,local_video:{engine:'pin'}},fail=false}={}) {
  const calls=[];const context=vm.createContext({navigator:{permissions:{query:async()=>({state:permission})}},fetch:async(url,opts)=>{calls.push({url,opts});if(fail)throw new TypeError('Failed to fetch');return {ok:true,json:async()=>health}},AbortController,setTimeout,clearTimeout,console});
  vm.runInContext(fs.readFileSync('web/companion.js','utf8')+';globalThis.client=montaraCompanion',context);
- return {c:context.client,calls};
+ return {c:context.client,calls,setPermission(state){context.navigator.permissions.query=async()=>({state});}};
 }
 test('Check again explicitly probes loopback even when permission is prompt',async()=>{
  const {c,calls}=client();assert.equal(await c.detect(),null);assert.equal(calls.length,0);
@@ -35,4 +35,9 @@ test('only the central connection action remains and export keeps compatibility 
  assert.match(s,/montaraCompanion.status\(release\?\.engine\)/);
  assert.match(s,/companion.local_video\?\.engine !== recipe.engine/);
  assert.match(s,/detect\(\{userInitiated:true\}\)/);
+});
+
+test('revoked browser permission clears a previously connected cached health without probing',async()=>{
+ const {c,calls,setPermission}=client({permission:'granted'});await c.detect();assert.equal(c.status('pin'),'connected');
+ setPermission('denied');assert.equal(await c.detect(),null);assert.equal(c.info,null);assert.equal(c.status('pin'),'blocked');assert.equal(calls.length,1);
 });

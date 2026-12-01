@@ -637,7 +637,7 @@ function ensureCompanionConnectButton() {
 async function watchCompanion() {
   clearTimeout(companionWatch);
   const permission = await montaraCompanion.permissionState();
-  const info = permission === 'granted'
+  const info = ['granted', 'denied'].includes(permission)
     ? await montaraCompanion.detect({userInitiated:false}) : montaraCompanion.info;
   // This is the single connection status, shared with import and export.
   if (!watchCompanion.release) watchCompanion.release = fetch('/montara/companion/version', {cache:'no-store'})
