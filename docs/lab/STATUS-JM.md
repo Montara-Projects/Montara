@@ -1,33 +1,33 @@
 # STATUS — laboratorio Chema / JM
+Actualizado: 01/12/2026. Rama feat/jm-r2-private-media-20261130.
 
-## Público preservado
-- Montara **99db0ed**, Engine **e8d50a4**, Mixer **f15ff91**; portal/broker activos, mismos PID/inicios.
-- MAIN/FER/Companion/Core415 sin cambios. Candidato R2 **NO activado**.
-- Stage, Push frío, Music y Mixer API anteriores conservados; sin repetir renders.
+## Público LAB-JM — recuperación R2 PASS
+- **Montara 5c95954 / Engine cac3f6e / Mixer f15ff91**, bundles inmutables activos sólo JM.
+- URL: https://montara-lab-jm.memoriainvalida001.workers.dev/urano/v1/native/
+- MAIN/FER/staging236/Companion/Core415 sin cambios de esta intervención.
+- Importación/render públicos anteriores conservados; **ningún nuevo render ni importación**.
+- Caso frío real: sin medios locales → R2 → nueva generación → reapertura → descarga HTTPS **200**.
+- **26.037.530 bytes**, SHA idéntico 949376360432102e096b622007d42aff2c967111fa5fd8c30b04c6649f0d74ab.
+- Recuperación **7,90 s**; H.264 1920×1080 + AAC, 12 s; decode completo PASS.
+- Cortes/encuadres/ajustes/artefactos/editor-state y campos de proyecto idénticos.
+- QA sin captions aplicados; no se declara nuevo PASS de composición/Whisper.
+- Cierre autenticado 200, ledger stopped, cgroup vacío, **0 medios locales QA**, catálogo R2 intacto.
+- **33,207 MiB** liberados según filesystem; libre final **39,317 GiB**.
 
-## Candidato R2 — 30/11/2026
-- Rama feat/jm-r2-private-media-20261130; código **7d72f39 + 2033397** desde 8e4ee34.
-- Dos Owners/workers reales: 2 × 148.195.805 bytes, **18 partes R2**; tercer Owner con 24 controles.
-- **23 operaciones solapadas con ambas subidas**, mediana 15,55 ms / máximo 32,96 ms.
-- Archivo/readback/controles 21,95 s; caudal agregado **12,88 MiB/s**.
-- RSS pico **138,94 MiB**; CPU VM 7,11 %; scratch observado **424,15 MiB**.
-- Listener: 2 ejecutores de medios, 2 en cola; 4 ejecutores de control y 8 admisiones totales.
-- 2033397 encola también open/ensure/close R2; BusyOwner con cola llena, sin fallback.
-- Límite/cola saturada y control disponible: PASS focal. No nueva cancelación UI de archive activo.
-- **41 PASS Mac / 41 PASS Linux**, sin skips; PrivateNetwork y DynamicUser conservados.
-- Rollback R2 6535009: recuperación de copia exclusivamente remota y SHA completo PASS.
-- Fallo de lectura remota conserva fuente local; cierre/verificación antes de evicción PASS.
-- Bundle final **2033397**, 3.081 archivos/enlaces SHA verificados, root-owned read-only.
-- Bundle rollback **6535009**, 3.075 archivos/enlaces verificados; 99db0ed intacto.
-- Launcher inmutable 2033397: arranque real, FD editor, status y cierre confirmado PASS.
-- Units/manifests preparados y verificados, sin cargarlos. Broker propuesto 512M/CPU200%/128 tareas.
-- ProtectSystem strict; excepciones preparadas sólo para raíces exactas JM, no /var/lib/private global.
-- Cuotas/nuevos permisos aún NO probados bajo carga en el cgroup público; sintaxis no es runtime PASS.
-- Libre final **42,02 GiB**; original TuneUp rehasheado intacto, sólo copias/objetos QA retirados.
-- Informe y evidencia: JM_R2_CANDIDATE_20261130.md y evidence/JM_R2_CANDIDATE_20261130.json.
+## Causa y corrección
+- R2 restauraba bytes/mtime pero root retenía propiedad 0600; UID reutilizado podía no leerlos al arrancar.
+- 55dc7c2 restaura propiedad privada antes del arranque; RED/GREEN R2+UID real+ffprobe PASS.
+- Engine f1814f2/cac3f6e recupera manifiesto exportado del mismo proyecto en idle, sin forzar stale→done.
+- bbed608 fija Engine; 5c95954 documenta y verifica vínculo exacto de bundle/Engine.
+- **32 PASS Mac**, **20 storage/lifecycle + 5 Engine PASS Linux**, sin skips.
+- Bundle inicial mal enlazado: guard rechazó arranque; rollback R2 seguro y nuevo bundle verificado.
+- Backup SQLite consistente y configuración privados; nunca editar ledgers manualmente.
+- Broker **512 MiB / CPU200% / Tasks128**, ProtectSystem strict y rutas exactas JM conservados.
+- Worker **PrivateNetwork/DynamicUser**, credenciales R2 sólo host, Owner/CSRF intactos.
 
-## Continuación exacta
-- Revalidar Owners/espacio/trabajos y backup consistente de metadatos antes de activar sólo JM.
-- Verificar gateway real bajo cuotas/ReadWritePaths preparadas, aceptación visual y rollback coordinado.
-- Mantener R2 en rollback; nunca volver a VM-only con archivos exclusivamente remotos.
-- No extrapolar prueba de 141 MiB a concurrencia de 38 GB ni garantizar reserva global de todos los renders.
+## Aceptación y continuación
+- **PASS técnico público de recuperación**; sesión QA autorizada, no nuevo login Google humano.
+- Pendiente aceptación personal del propietario en Brave; **no declarar todavía estable**.
+- Rollback compatible R2 2033397/e8d50a4 y 6535009 conservados; jamás VM-only con medios sólo remotos.
+- Cierre largo puede exceder reply mientras checkpoint sigue: esperar confirmación; UX pendiente aparte.
+- Informe: JM_R2_DOWNLOAD_RECOVERY_20261201.md y evidence/JM_R2_DOWNLOAD_RECOVERY_20261201.json.

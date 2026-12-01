@@ -1,0 +1,67 @@
+{
+  "cold_start_no_local_media": true,
+  "r2_original_verified": true,
+  "generation_advanced": true,
+  "worker_isolation_and_engine_pin": true,
+  "broker_runtime": {
+    "CPUQuotaPerSecUSec": "2s",
+    "MemoryMax": "536870912",
+    "TasksMax": "128",
+    "ProtectSystem": "strict"
+  },
+  "edits_preserved_exactly": true,
+  "http_status": 200,
+  "download_bytes": 26037530,
+  "download_sha256": "949376360432102e096b622007d42aff2c967111fa5fd8c30b04c6649f0d74ab",
+  "recovery_seconds": 7.902713810999558,
+  "ffprobe": {
+    "programs": [],
+    "streams": [
+      {
+        "codec_name": "h264",
+        "codec_type": "video",
+        "width": 1920,
+        "height": 1080
+      },
+      {
+        "codec_name": "aac",
+        "codec_type": "audio"
+      }
+    ],
+    "format": {
+      "duration": "12.000000"
+    }
+  },
+  "full_decode": true,
+  "confirmed_close": true,
+  "no_local_media_after_close": true,
+  "restored_media_bytes": 34792823,
+  "observed_free_gain_bytes": 34820096,
+  "cgroup_empty_confirmed": true,
+  "remote_catalogue_preserved": true,
+  "no_new_render": true,
+  "operations": [
+    {
+      "method": "POST",
+      "route": "/urano/v1/native/ensure",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "route": "/urano/v1/native/rpc/api/v1/wizard/projects/open",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "route": "/urano/v1/native/rpc/api/v1/wizard/result",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "route": "/urano/v1/native/close",
+      "status": 200
+    }
+  ],
+  "free_bytes_final": 42216349696,
+  "pass": true
+}
