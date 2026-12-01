@@ -288,6 +288,9 @@ async function openMusicShot(index){
       }else if(saved.flat_framing){
         flatUI?.set(saved.flat_framing);
       }
+      curve=structuredClone(saved.spherical_shot?.curve || []);
+      keyframeEnabled.checked=saved.spherical_shot?.type==='recorded_move' && curve.length>=2;
+      renderKeyframes();refreshKeyframeVisibility();
       dialog.querySelector('.cut-error').textContent='';
     };
     for(const saved of viewNames){
@@ -345,7 +348,7 @@ async function openMusicShot(index){
         const row=document.createElement('div');row.className='music-keyframe-row';
         for(const key of ['t','yaw','pitch','fov']){
           const label=document.createElement('label');label.textContent=key==='t'?'Time (s)':key;
-          const input=document.createElement('input');input.type='number';input.step='0.1';input.value=frame[key];
+          const input=document.createElement('input');input.type='number';input.step='any';input.required=true;input.value=frame[key];
           input.setAttribute('aria-label',`Keyframe ${i+1} ${key}`);
           input.onchange=()=>{frame[key]=Number(input.value);};label.append(input);row.append(label);
         }
