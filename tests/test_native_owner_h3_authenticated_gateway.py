@@ -623,6 +623,28 @@ class NativeOwnerH3AuthenticatedGatewayTests(unittest.TestCase):
             self.assertEqual(self.rpc("GET",operation,foreign,
                     query_string=extra).status_code,403)
 
+    def test_owner_metadata_verifies_native_renderer_separately_from_server(self):
+        import os,hashlib
+        from unittest.mock import patch
+        from renderer_compatibility import recipe_digest
+        a=self.user(self.a)
+        self.assertEqual(self.ensure(a).status_code,200)
+        bundle=self.root/'native-proof-test';engine=bundle/'engine'
+        (engine/'core').mkdir(parents=True);(engine/'server').mkdir()
+        source=engine/'core/export.py';source.write_text('renderer = 1\n')
+        recipe=engine/'server/edit_timeline.py';recipe.write_text('def native_recipe():\n return 1\n')
+        proof=bundle/'native-renderer-compatibility.json'
+        proof.write_text(json.dumps(dict(server_revision='b'*40,renderer_revision='a'*40,
+            core_files={'core/export.py':hashlib.sha256(source.read_bytes()).hexdigest()},
+            recipe_sha256=recipe_digest(recipe.read_text()))));proof.chmod(0o444)
+        with patch.dict(os.environ,{'MONTARA_JM_ENGINE_PIN':'b'*40,'MONTARA_JM_BUNDLE':str(bundle)}):
+            response=self.rpc('GET','montara/companion/version',a)
+            self.assertEqual(response.status_code,200,response.data)
+            self.assertEqual(response.json['engine'],'a'*40)
+            self.assertEqual(response.json['server_engine'],'b'*40)
+            source.write_text('renderer = 2\n')
+            self.assertEqual(self.rpc('GET','montara/companion/version',a).status_code,503)
+
     def test_shot_editor_read_patch_and_private_frame_are_owner_scoped(self):
         a=self.user(self.a)
         self.assertEqual(self.ensure(a).status_code,200)

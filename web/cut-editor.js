@@ -161,13 +161,13 @@ function mountStageReview(host,doc){
   if(!master)return;
   const panel=document.createElement('section');panel.className='stage-edit-review';
   const video=document.createElement('video');video.muted=true;video.playsInline=true;video.preload='auto';
-  video.setAttribute('aria-label','Continuous Stage edit review');
+  video.setAttribute('aria-label','Continuous Stage edit review');video.hidden=true;
   const sound=new Audio();sound.preload='metadata';sound.src=audioUrl(master);
   const button=document.createElement('button');button.type='button';button.className='btn ghost';button.textContent='Play edit';
   const seek=document.createElement('input');seek.type='range';seek.min=doc.shots[0].start;seek.max=doc.shots.at(-1).end;seek.step=1/doc.fps;seek.value=seek.min;seek.setAttribute('aria-label','Stage edit playback position');
   const status=document.createElement('p');status.className='hint';status.setAttribute('role','status');status.textContent='Review the saved cuts with the master song. Full-shot previews are prepared one ahead.';
   panel.append(video,button,seek,status);host.prepend(panel);
-  let disposed=false,wanted=false,current=-1,serial=0;
+  let disposed=false,wanted=false,current=-1,serial=0,starting=false;
   const loaded=new Map();let pending=Promise.resolve();
   const shotAt=time=>doc.shots.findIndex(shot=>time>=shot.start && time<shot.end);
   const prepare=index=>{
@@ -190,14 +190,16 @@ function mountStageReview(host,doc){
   const playAt=async time=>{
     const token=++serial;let index=shotAt(time);
     if(index<0){time=doc.shots[0].start;index=0;}
-    sound.pause();video.pause();status.textContent='Preparing shot '+(index+1)+'…';
+    starting=true;sound.pause();video.pause();button.textContent='Pause edit';status.textContent='Preparing shot '+(index+1)+'…';
     try{
       const src=await prepare(index);if(disposed||token!==serial||!wanted)return;
-      current=index;video.src=src;
+      current=index;video.src=src;video.hidden=false;
       await new Promise((resolve,reject)=>{video.onloadedmetadata=resolve;video.onerror=()=>reject(new Error('The shot preview could not be decoded.'));});
       if(disposed||token!==serial||!wanted)return;
       video.currentTime=Math.max(0,time-doc.shots[index].start);sound.currentTime=time;
-      await Promise.all([video.play(),sound.play()]);
+      await video.play();
+      if(disposed||token!==serial||!wanted)return;
+      starting=false;resumeAudio();
       status.textContent='Playing shot '+(index+1)+' of '+doc.shots.length;button.textContent='Pause edit';
       prepare(index+1).catch(error=>{if(!disposed)status.textContent=error.message;});
     }catch(error){if(token===serial){stop();status.textContent=error.message;}}
@@ -214,8 +216,9 @@ function mountStageReview(host,doc){
     }
   };
   video.onended=()=>{if(wanted){if(current<doc.shots.length-1)playAt(doc.shots[current+1].start);else{stop();seek.value=seek.min;}}};
-  video.onwaiting=()=>{if(wanted){sound.pause();status.textContent='Buffering shot '+(current+1)+'…';}};
-  video.onplaying=()=>{if(wanted&&sound.paused)sound.play().catch(error=>{stop();status.textContent=error.message;});};
+  const resumeAudio=()=>sound.play().catch(error=>{if(error.name!=='AbortError'&&wanted){stop();status.textContent=error.message;}});
+  video.onwaiting=()=>{if(wanted&&!starting){sound.pause();status.textContent='Buffering shot '+(current+1)+'…';}};
+  video.onplaying=()=>{if(wanted&&!starting&&sound.paused)resumeAudio();};
   const pauseForEdit=event=>{if(event.target.closest('.cut-shot,.cut-handle') || (event.target.closest('button')&&!panel.contains(event.target)))stop();};
   document.addEventListener('pointerdown',pauseForEdit,true);
   stageReviewCleanup=()=>{disposed=true;stop();document.removeEventListener('pointerdown',pauseForEdit,true);video.removeAttribute('src');video.load();sound.removeAttribute('src');sound.load();for(const task of loaded.values())task.then(url=>{if(url)URL.revokeObjectURL(url);}).catch(()=>{});};

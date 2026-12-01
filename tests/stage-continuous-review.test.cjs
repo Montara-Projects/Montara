@@ -1,0 +1,38 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const vm=require('node:vm');
+const source=require('node:fs').readFileSync('web/cut-editor.js','utf8');
+
+test('Stage starts video before master audio and survives a normal buffering pause',async()=>{
+  const elements=[];
+  class Element {
+    constructor(tag){this.tag=tag;this.children=[];this.paused=true;this.currentTime=0;this.plays=0;elements.push(this);}
+    setAttribute(){} append(...children){this.children.push(...children);} prepend(child){this.children.unshift(child);}
+    removeAttribute(){} load(){} pause(){this.paused=true;}
+    set src(value){this._src=value;if(this.tag==='video')queueMicrotask(()=>this.onloadedmetadata?.());}
+    play(){this.plays++;this.paused=false;if(this.tag==='video'){this.onwaiting?.();this.onplaying?.();}return Promise.resolve();}
+  }
+  const listeners=new Map();
+  const context={
+    document:{createElement:tag=>new Element(tag),querySelector:()=>({dataset:{preview:'/api/v1/wizard/review/preview/0?v=valid'}}),addEventListener:(name,fn)=>listeners.set(name,fn),removeEventListener:name=>listeners.delete(name)},
+    state:{platform:'youtube',files:[{kind:'master',path:'/owner/song.wav'}]},
+    audioUrl:()=>'/montara/audio?path=private',location:{href:'https://example.test/'},
+    Audio:class extends Element{constructor(){super('audio');}},
+    URL:class extends URL{static createObjectURL(){return 'blob:test';}static revokeObjectURL(){}},
+    fetch:async()=>({ok:true,blob:async()=>new Blob(['video'])}),
+    console
+  };
+  vm.createContext(context);
+  const from=source.indexOf('let stageReviewCleanup=null;'),to=source.indexOf('function renderMusicCuts(){',from);
+  vm.runInContext(source.slice(from,to)+';globalThis.mount=mountStageReview;globalThis.cleanup=()=>stageReviewCleanup();',context);
+  const host=new Element('host');context.mount(host,{fps:30,shots:[{start:10,end:15},{start:15,end:20}]});
+  const video=elements.find(e=>e.tag==='video'),audio=elements.find(e=>e.tag==='audio'),button=elements.find(e=>e.tag==='button');
+  assert.equal(video.hidden,true);
+  button.onclick();await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(video.hidden,false);assert.equal(audio.plays,1);assert.equal(audio.paused,false);
+  video.onwaiting();assert.equal(audio.paused,true);
+  video.onplaying();await new Promise(resolve=>setImmediate(resolve));assert.equal(audio.paused,false);
+  audio.currentTime=15.1;audio.ontimeupdate();await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(audio.currentTime,15);assert.equal(audio.paused,false);
+  context.cleanup();assert.equal(audio.paused,true);assert.equal(video.paused,true);assert.equal(listeners.size,0);
+});

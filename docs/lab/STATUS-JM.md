@@ -1,30 +1,22 @@
 # STATUS — laboratorio Chema / JM
 Actualizado: 01/12/2026. Rama feat/jm-r2-private-media-20261130.
 
-## P0 medios privados — recorrido real recuperado
-- Público JM: **7c2b637 / Engine 5e8e4f3 / Mixer f15ff91**; portal, broker y worker real generación 18 comprobados.
-- Concierto existente elegido por el propietario: 6 cámaras, 35 s, 21 tomas/20 cortes; no sustituido por el MP4 de otro Owner.
-- Brave Google real: Back to footage → Continue → Your reel → Frames → cámara/preview/audio → Captions → Result → Download.
-- Recuperadas 7 fuentes legacy /197.763.436 bytes con huellas y SHA/readback R2; originales Mac intactos.
-- Cámara, tiempos, encuadres, rango de audio y ajustes guardados conservados; sin proyecto ni importación nuevos.
-- Render existente terminado; composición con **18 captions**. Descarga Brave **14.760.795 bytes**, H.264 1080×1920/AAC, **35 s**, ambos streams decodificados completos en VM/Mac.
-- SHA final **ab1ed7be00f562cc52b036b81fb0de76353dd86af2e7aad58b3d2dbbaee77239**, idéntico R2/API/Brave/copia local del proyecto.
-- Cierre Owner confirmado por broker; **0 medios locales en raíces gestionadas** antes de reapertura. Papelera histórica excluida, no tocada.
-- Reapertura fría real generación 18 recupera Result y el mismo MP4 **sin nuevo render**; hashes de artefactos, settings y estado/captions idénticos.
+## Bloque C Stage — en curso, A/B aceptados y no repetidos
+- Runtime JM: Montara **92acce0**, Engine API **c013f79**, Mixer **f15ff91**; worker nuevo generación **19**.
+- Companion y perfiles conservados: renderizador aprobado **5e8e4f3**. Se corrige aún la metadata central para anunciar ese renderer, con prueba explícita del bundle.
+- Brave real: Save shot aislado (otras 14 tomas idénticas), Swap, zoom/pan convencional y corte 1 movido a 175.333 s; sincronización intacta.
+- Cierre Owner confirmado por broker; **0 medios audiovisuales locales** antes de reabrir desde R2. Todos los artefactos de edición comparados idénticos tras reapertura.
+- Corregidos límite privado de 99 vistas (132–156 reales), POV guardado, precisión y proyección ancha; timeline ampliada.
+- Candidato inicial: Mac Engine 40 PASS; gateway/almacenamiento 50 PASS +22 subtests; JS 17 PASS. Linux 88 PASS +52 subtests y Engine 40 PASS.
+- Primera activación revirtió correctamente por campo extra en manifiesto; esquema estricto conservado, preflight real y segunda activación PASS.
+- Brave detectó dos regresiones nuevas: carrera play/pause al arrancar el máster y extremo 9.8 s rechazado por precisión decimal. Reparaciones preparadas; aún sin certificación real final.
+- Engine **83e7088** corrige extremos redondeados y keyframes anchos. Target nativo 5e8e4f3, sin cambiar código renderer ni Companion.
+- Últimos tests Mac: 18 JS PASS; 43 almacenamiento/IPC/compatibilidad PASS; 24 Engine edición/keyframes PASS.
+- Próximo: activar candidato corregido con rollback, probar reproducción/keyframes/POV en Brave, cierre/reapertura final y comparación Push.
+- Informe: `JM_STAGE_EDITOR_C_20261201.md`. Bloque C **no terminado**, bloque D no iniciado.
 
-## Correcciones y comprobaciones
-- Checkpoint exige fuentes primarias; hidratación incluye claves de diccionario y conserva aislamiento/huellas.
-- Reapertura conserva configuración canónica y reutiliza plan válido; previews permitidos tras export fallido sin borrar el error.
-- Admisión fría devuelve 202 real, visible y coalescido; nunca simula un 200 ni oculta errores 503 reales.
-- Adaptador multimedia evita error nativo prematuro mientras obtiene el blob autorizado.
-- Descarga archiva sólo el MP4 terminado identificado por el worker, no todas las cachés del proyecto.
-- Hidratación evita recorrer recursivamente cada muestra numérica/revalidar referencias repetidas; ignora sólo metadatos scratch de segmentos FFmpeg.
-- Mac final focal: **73 PASS +22 subtests**; Node **15 PASS** y bridge monolítico PASS previo; Linux bundle final **95 PASS +52 subtests**, launcher aislado PASS; Engine **17 PASS** previos sin cambios posteriores.
-- Rechazo de Owner ajeno 403 probado; CSRF/sesión/generación y fuentes sin recibo siguen fallando cerrado.
-
-## Protección y alcance
-- Backup SQLite/configuración consistente y bundles inmutables; rollback R2 26743b4/5e8e4f3 retenido, referencia 017de1e/cac3f6e conservada.
-- Broker 512 MiB/CPU 200%/Tasks128; worker DynamicUser/PrivateNetwork, sin credenciales R2; estados/PID ajenos preservados.
-- Disco final **35,96 GiB libres**. MAIN/FER/Companion/staging236/Core415 intactos.
-- Aceptación focal del concierto real; no certifica todos los proyectos legacy, cámaras 360 ausentes ni batería E2E general.
-- Informe: JM_MISSING_MEDIA_REOPENED_20261201.md. Próximo: aceptación personal del propietario; no repetir render/importación.
+## Baseline Push protegido
+- Dr Acid: 6 cámaras, 21 tomas, 35 s, 18 captions. No editado ni renderizado durante C.
+- MP4 previo verificado en VM/Mac/R2/Brave: H.264 1080×1920/AAC, 14.760.795 bytes.
+- SHA `ab1ed7be00f562cc52b036b81fb0de76353dd86af2e7aad58b3d2dbbaee77239`.
+- MAIN, FER, staging236, Core #415 y perfiles Companion no modificados.

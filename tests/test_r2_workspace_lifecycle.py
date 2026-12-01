@@ -242,3 +242,28 @@ def test_hydration_ignores_only_engine_temporary_segment_metadata(tmp_path):
  assert s.hydrate_workspace([project])=={'files':0,'bytes':0}
  (project/'real.json').write_text('broken saved metadata')
  with pytest.raises(json.JSONDecodeError):s.hydrate_workspace([project])
+
+
+def test_warm_hydration_reuses_only_unchanged_metadata_references(tmp_path,monkeypatch):
+ import urano.r2_private_s3 as module
+ root=tmp_path/'owner';s=setup(root);project=root/'Projects/cache.zuckervid';project.mkdir(parents=True)
+ upload=root/'Uploads/camera.mp4';upload.parent.mkdir();upload.write_bytes(b'camera')
+ second=root/'Uploads/second.mp4';second.write_bytes(b'second')
+ metadata=project/'project.json';metadata.write_text(json.dumps({'camera':str(upload),'waveform':[0.1]*10000}))
+ reads=[];original=Path.read_text
+ def read(path,*a,**kw):
+  if path==metadata:reads.append(path)
+  return original(path,*a,**kw)
+ monkeypatch.setattr(Path,'read_text',read)
+ s.hydrate_workspace([project]);first=len(reads)
+ hits=module._cached_metadata_references.cache_info().hits
+ s.hydrate_workspace([project])
+ # The independent primary-source safety check still reads project.json.
+ # The expensive recursive reference scan is the read avoided here.
+ assert first==2 and len(reads)==3
+ assert module._cached_metadata_references.cache_info().hits==hits+1
+ metadata.write_text(json.dumps({'camera':str(second)}))
+ s.hydrate_workspace([project]);assert len(reads)==5
+ # Namespace is part of the key, so references cannot leak to another Owner.
+ assert module._cached_metadata_references(metadata,str(tmp_path/'foreign')+'/',module._metadata_stamp(metadata))==()
+ assert module._cached_metadata_references.cache_info().maxsize==128

@@ -71,3 +71,27 @@ No manifest validation was relaxed. The native proof stays in its separate prote
 Engine artifact; the original JM manifest retains exactly its existing six keys.
 The next candidate must pass the broker's actual `verify_pinned_chema_manifest`
 and `verify_jm_bundle_files` checks before activation, in addition to tests.
+
+### Real runtime follow-up
+
+- `92acce0` / Engine API `c013f79` activated after the exact broker/runtime
+  preflight. Protected services unchanged; 35.42 GiB free at activation.
+- Broker confirmed generation 18 stopped; **zero managed audiovisual files**
+  remained locally before reopening in Brave. Generation **19** restored Stage;
+  every compared edit artifact stayed byte-identical, including sync offsets.
+- Real Brave exposed an initial-play `AbortError` in continuous review. Regression
+  test now covers video-before-audio, buffering recovery, next-shot transition and
+  resource cleanup; 18 JS tests PASS with the fix.
+- Real UI keyframes exposed floating-point `9.8 > 9.799999999999…`. Engine
+  `83e7088` accepts only a 10 µs endpoint tolerance and retains wide projection
+  bounds. 24 focused editing/keyframe tests PASS. Invalid real edits left the plan
+  untouched; no error was hidden.
+- The central Owner version endpoint bypassed the worker's version endpoint and
+  still returned the API SHA. Its target is now derived from the same protected
+  renderer proof; an actual gateway regression verifies valid proof and denial
+  after renderer modification. No wildcard compatibility or profile substitution.
+- Repeated hydration reference scans now cache compact JSON references by exact
+  Owner path, inode, size, mtime and ctime, with bounded 8 MiB retention. The
+  independent primary-source check and all path/receipt guards still execute.
+  Replacement/edits invalidate the cache; cross-Owner prefixes do not share data.
+  43 Mac storage/IPC/compatibility tests PASS.

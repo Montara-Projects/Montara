@@ -13,8 +13,8 @@ def recipe_digest(source):
     if len(matches)!=1:raise ValueError('Native recipe implementation is ambiguous')
     return hashlib.sha256(ast.dump(matches[0],include_attributes=False).encode()).hexdigest()
 
-def native_renderer_revision(engine_root,server_revision):
-    proof_name=os.environ.get('MONTARA_NATIVE_RENDERER_PROOF')
+def native_renderer_revision(engine_root,server_revision,*,proof_path=None):
+    proof_name=proof_path or os.environ.get('MONTARA_NATIVE_RENDERER_PROOF')
     if not proof_name:return server_revision
     root=Path(engine_root).resolve();proof=Path(proof_name)
     if (not proof.is_absolute() or proof.is_symlink() or

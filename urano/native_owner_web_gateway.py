@@ -224,8 +224,19 @@ def native_owner_gateway_blueprint(
                 return jsonify(error="Owner Engine pin unavailable"),503
             # MAIN does not publish LAB-JM packages or unsigned installers.
             # Keep metadata tied to the operator-pinned Engine only.
+            renderer=pin
+            bundle=os.environ.get('MONTARA_JM_BUNDLE')
+            if bundle:
+                from renderer_compatibility import native_renderer_revision
+                engine_root=(Path(bundle)/'engine').resolve()
+                proof=engine_root.parent/'native-renderer-compatibility.json'
+                if proof.exists():
+                    try:
+                        renderer=native_renderer_revision(engine_root,pin,proof_path=proof)
+                    except (OSError,ValueError,KeyError):
+                        return jsonify(error='Owner native renderer proof failed'),503
             response=jsonify(
-                engine=pin,installer_available=False,download=None)
+                engine=renderer,server_engine=pin,installer_available=False,download=None)
             response.headers["Cache-Control"]="private, no-store"
             return response
         # H4 Cloudflare accepts POST but rejects PATCH and can strip custom

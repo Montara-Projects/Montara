@@ -20,9 +20,36 @@ from pathlib import Path
 from contextlib import contextmanager, ExitStack
 import re
 from typing import Any
+from functools import lru_cache
 
 class R2StorageConfigurationError(ValueError):
     pass
+
+
+def _metadata_stamp(path):
+    st=path.stat()
+    return st.st_dev,st.st_ino,st.st_size,st.st_mtime_ns,st.st_ctime_ns
+
+
+@lru_cache(maxsize=128)
+def _cached_metadata_references(path, prefix, stamp):
+    # Cache only compact reference lists, never waveform arrays or media.
+    # A replace, content edit, permission/owner change or another workspace
+    # produces a different key. Every path is still validated by hydration.
+    values=[json.loads(path.read_text())];found=set()
+    while values:
+        item=values.pop()
+        if isinstance(item,str):
+            if item.startswith(prefix):found.add(item)
+        elif isinstance(item,dict):
+            values.extend(item.keys());values.extend(v for v in item.values()if isinstance(v,(str,dict,list)))
+        elif isinstance(item,list):
+            values.extend(v for v in item if isinstance(v,(str,dict,list)))
+    if _metadata_stamp(path)!=stamp:
+        raise R2StorageConfigurationError('project metadata changed during recovery; retry')
+    # At most ~8 MiB retained across all Owners in this existing broker.
+    if sum(len(value.encode()) for value in found)>65536:return None
+    return tuple(found)
 
 
 class PrivateR2S3Storage:
@@ -413,7 +440,11 @@ class PrivateR2S3Storage:
                            for p in record.relative_to(self._root).parts[:-1]):
                         continue
                     if record.is_symlink() or record.stat().st_size>8*1024**2:raise R2StorageConfigurationError('unsafe project metadata')
-                    refs(json.loads(record.read_text()))
+                    stamp=_metadata_stamp(record)
+                    cached=_cached_metadata_references(record,prefix,stamp)
+                    if _metadata_stamp(record)!=stamp:
+                        raise R2StorageConfigurationError('project metadata changed during recovery; retry')
+                    refs(list(cached) if cached is not None else json.loads(record.read_text()))
             missing=[(r,self._media_path(r),data['files'][r])for r in wanted if not self._media_path(r).exists()]
             required=sum(v['size']for _,_,v in missing)
             if shutil.disk_usage(self._root).free<required+512*1024**2:raise R2StorageConfigurationError('insufficient processing scratch')
