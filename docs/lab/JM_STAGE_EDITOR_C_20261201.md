@@ -231,3 +231,91 @@ incomplete UI gesture was canceled without an edit, and one real manual drag
 of cut 2 was requested. Do not deploy/close the workspace while that gesture is
 pending. Afterward compare adjacent shots, then finish public buffering and R2
 recovery acceptance. Default public playback remains OFF until those gates pass.
+
+### Bounded buffering, human drag and R2 acceptance — 2026-12-02
+
+The owner completed the real cut-2 drag in foreground Brave. The UI confirmed
+“Cut saved”; the boundary is now 185.633333 s. Only adjacent segments 1 and 2
+changed (duration / clip_start / master_start). All other segments, the wide
+keyframes and the synchronization map stayed identical. There are still 15 shots.
+This is a human gesture backed by before/after artifacts, not a simulated DOM drag.
+
+Candidate **c6c5736** was activated only in JM after Owner-confirmed closure of
+generation 25. Cold reopening in generation 26 restored all six primary metadata
+files byte-identically; zero managed audiovisual files were present before reopen.
+All 60 protected Push metadata hashes were unchanged. An idle VM shutdown during
+the subsequent gap was retained; the same existing VM was started again without
+changing resources or configuration, and generation 27 reopened the same project.
+
+Authenticated public Brave buffering trace: **1,246 presented frames**, all 15
+shots in order, all 16 HTTP requests successful, AV clock drift max **49.332 ms**,
+P95 **44.065 ms**. Fourteen transition gaps range **23–155 ms**, total 1.326 s,
+versus the earlier 5.367 s maximum. Initial preparation took **15.474 s** for three
+private previews. Visible video height remained 420 px (0 only before first load).
+
+The trace explicitly records a trusted Pause click and a later Play click,
+36.265 s apart. Accordingly it has 16 loads, not 15, and wall duration 122.332 s;
+this interval is not attributed to buffering. A 200 ms frame rewind on that resume
+exposed the old timeupdate-derived seek position. **25a4726** records the actual
+master position on Stop; targeted regression and all 18 JS/bridge/editor tests pass.
+There were no other same-source backward frame jumps above 100 ms. Raw traces
+remain private; no credentials, original paths or recordings are published.
+
+The immutable **25a4726 / Engine API 83e7088 / renderer 5e8e4f3 / Mixer f15ff91**
+bundle passed the exact runtime manifest/hash preflight. After generation 27 closed
+through authenticated Owner, six metadata hashes remained identical and zero
+audiovisual files remained locally. Consistent SQLite/configuration backups and
+R2-compatible rollback to c6c5736 were preserved. Only JM portal/broker restarted;
+protected other service states/PIDs were unchanged. Free disk at activation:
+**33.65 GiB**. Default review is now opted in by the authenticated Owner bridge;
+other deployed labs and entry points were not changed.
+
+Final public reload/recovery and exact-position pause/resume are being verified;
+do not infer those final PASS results from the fixture tests above. No imports,
+synchronization or final concert render were repeated; block D is not started.
+
+### Final deployed public acceptance — 25a4726, generation 28
+
+Normal Brave reload recovered the existing Frames phase and all 15 shots through
+the real Google session, gateway, broker and a new isolated worker. The review
+button was visible **without setting an acceptance flag**. Instrumentation read
+the bridge's existing default as true; it did not grant authentication or replace
+the backend. The restored project retained all six metadata hashes exactly, and
+all 60 protected Push metadata hashes remained identical.
+
+The final live trace contains **3,235 clock samples / 1,262 presented frames**:
+- shot order exactly **0…14**, 16 loads including one deliberate pause/resume;
+- **zero same-source backward frame jumps above 100 ms**, including resume;
+- 14 transitions **38–160 ms**; video/master clock difference max **49.474 ms**,
+  P95 **45.744 ms** while settled and playing;
+- all **16 requests HTTP 200**, 420 px video height throughout presented sources;
+- normal **“Review finished.”** at the end, both media clocks stopped;
+- pause at master **178.38618 s**, resume at **178.399999 s** (13.819 ms forward
+  frame-step rounding), instead of the former 200 ms rewind.
+
+After recovery the real shot-4 dialog showed yaw166.2/pitch−21.3/FOV169 and its
+enabled keyframes at **0 / 8.533333 s**, ending yaw170. Cancel closed the read-only
+check; the plan was not resaved. Cut 2 remained185.633333 s. Final backend check:
+all six metadata hashes unchanged, 15 shots, **33.26 GiB free**. The editor was
+left open in Frames, with its normal Play edit control, without DevTools.
+
+Evidence files are private clock/path-only JSON traces, not media or credentials.
+This is focused authenticated public Brave acceptance, not a rerun of the general
+Linux journey or a certification of final original-quality export (block D).
+
+#### Measurement scope and remaining performance work
+
+| Operation | Actual measurement | Scope |
+|---|---:|---|
+| Edit read | 3.177 s | Authenticated public API; Engine46.9 ms / Owner3057 ms |
+| Full preview read | 3.172 s | Authenticated public API; existing shot, no final render |
+| Cut Save | 7.32 s | Real human drag, browser Network duration |
+| Initial buffered Play | 15.474 s | Three private previews, earlier c6 live run |
+| Final shot transitions | 38–160 ms | Presented-frame callbacks in deployed Brave |
+| Save shot / Swap click latency | Not retained | Functionality previously passed; no invented timing |
+
+The remaining C4 item is a complete comparable latency capture for Save shot and
+Swap. Their existing functional acceptance is retained; no extra mutations were
+made to the preserved user montage solely to manufacture benchmark numbers.
+Playback, real drag, keyframe isolation and cold R2 recovery are now verified and
+enabled in JM. Do not describe the outstanding timing capture as already passed.
