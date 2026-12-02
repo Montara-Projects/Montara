@@ -52,7 +52,7 @@ async function exercise({delayMaster=false,stopBeforeReady=false,failMaster=fals
   assert.match(elements.find(e=>e.tag==='p').textContent,/Playing shot 3 of 3/);
   // A final timeupdate from Pause at a cut must not restart the transport.
   audio.currentTime=shots[2].start;button.onclick();await new Promise(resolve=>setImmediate(resolve));
-  assert.equal(button.textContent,'Play edit');assert.equal(audio.paused,true);
+  assert.equal(button.textContent,'Play edit');assert.equal(audio.paused,true);assert.equal(Number(elements.find(e=>e.tag==='input').value),shots[2].start,'Pause keeps the current master position rather than a stale timeupdate');
   context.cleanup();assert.equal(audio.paused,true);assert.equal(video.paused,true);assert.equal(listeners.size,0);
 }
 test('Stage starts the ready master and video and survives normal buffering',()=>exercise());

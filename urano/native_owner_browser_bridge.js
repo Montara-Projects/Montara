@@ -7,6 +7,9 @@
  */
 (() => {
   'use strict';
+  // Enabled by this reviewed private Owner frontend release. Other deployed
+  // labs keep their own immutable assets and local pages do not load this bridge.
+  window.MONTARA_STAGE_CONTINUOUS_REVIEW = true;
   const originalFetch = window.fetch.bind(window);
   const routes = new Set([
     'api/v1/wizard/projects', 'api/v1/wizard/projects/new',

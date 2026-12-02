@@ -156,9 +156,8 @@ async function openShowShotFrame(doc,shot){
 async function loadMusicCuts(){try{musicTimeline=await cutDocument('music');renderMusicCuts();}catch(error){$('#musicCutStatus').textContent=error.message;}}
 let stageReviewCleanup=null;
 function mountStageReview(host,doc){
-  // Quarantined after the real-Brave transition/flicker failure. The saved
-  // editor and individual shot previews remain available. Enable only in
-  // isolated acceptance until the real-media transport regression passes.
+  // The accepted Owner frontend opts in. Other entry points retain their
+  // existing behavior; the same flag provides an immediate UI rollback.
   if(globalThis.MONTARA_STAGE_CONTINUOUS_REVIEW!==true || state.platform!=='youtube')return;
   const master=state.mixMaster?{path:state.mixMaster}:state.files.find(file=>file.kind==='master');
   if(!master)return;
@@ -203,7 +202,7 @@ function mountStageReview(host,doc){
     });
     pending=task;loaded.set(index,task);task.catch(()=>loaded.delete(index));return task;
   };
-  const stop=()=>{wanted=false;serial++;cancelVideoLoad?.();sound.pause();video.pause();button.textContent='Play edit';};
+  const stop=()=>{if(!starting&&current>=0)seek.value=sound.currentTime;wanted=false;serial++;cancelVideoLoad?.();sound.pause();video.pause();button.textContent='Play edit';};
   const finish=()=>{stop();seek.value=seek.min;status.textContent='Review finished.';};
   const playAt=async (time,nextIndex)=>{
     const token=++serial;let index=nextIndex ?? shotAt(time);

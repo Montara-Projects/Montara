@@ -139,6 +139,7 @@ async function main() {
   };
   vm.runInNewContext(source,context,{filename:'native_owner_browser_bridge.js'});
   assert.equal(typeof window.fetch,'function');
+  assert.equal(window.MONTARA_STAGE_CONTINUOUS_REVIEW,true,'Reviewed Owner release enables Stage review without console steps');
 
   // Chema calls Latest on startup: neither Google CSRF nor the Engine may
   // be contacted until Chema itself shows its original Footage/Stage screen.
