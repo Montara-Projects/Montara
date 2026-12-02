@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const vm=require('node:vm');
 const source=require('node:fs').readFileSync(process.env.MONTARA_STAGE_REVIEW_SOURCE||'web/cut-editor.js','utf8');
 
-async function exercise({delayMaster=false,stopBeforeReady=false,failMaster=false,roundedCuts=false}={}){
+async function exercise({delayMaster=false,stopBeforeReady=false,failMaster=false,roundedCuts=false,deferAhead=false}={}){
   const elements=[];
   class Element {
     constructor(tag){this.tag=tag;this.children=[];this.paused=true;this.currentTime=0;this.plays=0;elements.push(this);}
@@ -12,15 +12,15 @@ async function exercise({delayMaster=false,stopBeforeReady=false,failMaster=fals
     set src(value){this._src=value;if(this.tag==='audio'&&delayMaster)return;queueMicrotask(()=>{this.readyState=1;this.onloadedmetadata?.();});}
     play(){this.plays++;this.paused=false;if(this.tag==='video'){this.onwaiting?.();this.onplaying?.();}return Promise.resolve();}
   }
-  const listeners=new Map();
+  const listeners=new Map();let releaseAhead;const aheadReady=new Promise(resolve=>releaseAhead=resolve);const requests=[];
   const context={
     MONTARA_STAGE_CONTINUOUS_REVIEW:true,
-    document:{createElement:tag=>new Element(tag),querySelector:()=>({dataset:{preview:'/api/v1/wizard/review/preview/0?v=valid'}}),addEventListener:(name,fn)=>listeners.set(name,fn),removeEventListener:name=>listeners.delete(name)},
+    document:{createElement:tag=>new Element(tag),querySelector:selector=>({dataset:{preview:'/api/v1/wizard/review/preview/'+(selector.match(/data-index="(\d+)"/)?.[1]||0)+'?v=valid'}}),addEventListener:(name,fn)=>listeners.set(name,fn),removeEventListener:name=>listeners.delete(name)},
     state:{platform:'youtube',files:[{kind:'master',path:'/owner/song.wav'}]},
     audioUrl:()=>'/montara/audio?path=private',location:{href:'https://example.test/'},
     Audio:class extends Element{constructor(){super('audio');}},
     URL:class extends URL{static createObjectURL(){return 'blob:test';}static revokeObjectURL(){}},
-    fetch:async()=>({ok:true,blob:async()=>new Blob(['video'])}),
+    fetch:async url=>{requests.push(url);if(deferAhead&&url.includes('/preview/2?'))await aheadReady;return{ok:true,blob:async()=>new Blob(['video'])};},
     console
   };
   vm.createContext(context);
@@ -30,6 +30,7 @@ async function exercise({delayMaster=false,stopBeforeReady=false,failMaster=fals
   const video=elements.find(e=>e.tag==='video'),audio=elements.find(e=>e.tag==='audio'),button=elements.find(e=>e.tag==='button');
   assert.equal(video.hidden,true);
   button.onclick();await new Promise(resolve=>setImmediate(resolve));
+  if(deferAhead){assert.equal(video.plays,0,'A cold third shot must be buffered before starting');assert.equal(requests.length,3);releaseAhead();await new Promise(resolve=>setImmediate(resolve));}
   if(delayMaster){
     assert.equal(video.plays,0,'The real private master may still be resolving; do not advance video');
     if(stopBeforeReady)button.onclick();
@@ -50,11 +51,12 @@ async function exercise({delayMaster=false,stopBeforeReady=false,failMaster=fals
   assert.equal(video.currentTime,0,'Natural transition must select the next shot, not the overlapping end of the previous shot');
   assert.match(elements.find(e=>e.tag==='p').textContent,/Playing shot 3 of 3/);
   // A final timeupdate from Pause at a cut must not restart the transport.
-  audio.currentTime=20;button.onclick();await new Promise(resolve=>setImmediate(resolve));
+  audio.currentTime=shots[2].start;button.onclick();await new Promise(resolve=>setImmediate(resolve));
   assert.equal(button.textContent,'Play edit');assert.equal(audio.paused,true);
   context.cleanup();assert.equal(audio.paused,true);assert.equal(video.paused,true);assert.equal(listeners.size,0);
 }
 test('Stage starts the ready master and video and survives normal buffering',()=>exercise());
+test('Startup buffers a bounded three-shot lead before playback',()=>exercise({deferAhead:true}));
 test('Rounded real Stage cut endpoints cannot loop the previous shot',()=>exercise({roundedCuts:true}));
 test('Private master metadata must arrive before video playback starts',()=>exercise({delayMaster:true}));
 test('Stop while the private master loads never starts playback later',()=>exercise({delayMaster:true,stopBeforeReady:true}));

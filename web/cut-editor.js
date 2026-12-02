@@ -204,12 +204,15 @@ function mountStageReview(host,doc){
     pending=task;loaded.set(index,task);task.catch(()=>loaded.delete(index));return task;
   };
   const stop=()=>{wanted=false;serial++;cancelVideoLoad?.();sound.pause();video.pause();button.textContent='Play edit';};
+  const finish=()=>{stop();seek.value=seek.min;status.textContent='Review finished.';};
   const playAt=async (time,nextIndex)=>{
     const token=++serial;let index=nextIndex ?? shotAt(time);
     if(index<0){time=doc.shots[0].start;index=0;}
     cancelVideoLoad?.();starting=true;sound.pause();video.pause();button.textContent='Pause edit';status.textContent='Preparing shot '+(index+1)+'…';
     try{
-      const [src]=await Promise.all([prepare(index),masterReady]);if(disposed||token!==serial||!wanted)return;
+      // Build a bounded three-shot lead before starting/resuming. A cold wide
+      // view must not stall the music at every following short cut.
+      const [src]=await Promise.all([prepare(index),masterReady,...(nextIndex===undefined?[prepare(index+1),prepare(index+2)]:[])]);if(disposed||token!==serial||!wanted)return;
       current=index;video.hidden=false;
       await new Promise((resolve,reject)=>{
         const clear=()=>{video.onloadedmetadata=null;video.onerror=null;cancelVideoLoad=null;};
@@ -228,7 +231,8 @@ function mountStageReview(host,doc){
       if(disposed||token!==serial||!wanted)return;
       starting=false;resumeAudio();
       status.textContent='Playing shot '+(index+1)+' of '+doc.shots.length;button.textContent='Pause edit';
-      prepare(index+1).catch(error=>{if(!disposed)status.textContent=error.message;});
+      prepare(index+3).catch(error=>{if(!disposed&&wanted)status.textContent=error.message;});
+      for(const [old,task]of loaded)if(old<index-1||old>index+3){loaded.delete(old);task.then(url=>{if(url)URL.revokeObjectURL(url);}).catch(()=>{});}
     }catch(error){if(token===serial){stop();status.textContent=error.message;}}
   };
   button.onclick=()=>{if(wanted)stop();else{wanted=true;playAt(Number(seek.value));}};
@@ -239,13 +243,13 @@ function mountStageReview(host,doc){
     if(disposed||!wanted||starting)return;
     seek.value=sound.currentTime;
     if(current>=0 && sound.currentTime>=doc.shots[current].end){
-      if(current===doc.shots.length-1){stop();seek.value=seek.min;status.textContent='Review finished.';}
+      if(current===doc.shots.length-1)finish();
       else playAt(doc.shots[current+1].start,current+1);
     }else if(wanted && !sound.paused && !sound.seeking && !video.paused && !video.seeking && sound.currentTime>=doc.shots[current].start && Math.abs(video.currentTime-(sound.currentTime-doc.shots[current].start))>.15){
       video.currentTime=Math.max(0,sound.currentTime-doc.shots[current].start);
     }
   };
-  video.onended=()=>{if(wanted&&!starting&&!disposed){if(current<doc.shots.length-1)playAt(doc.shots[current+1].start,current+1);else{stop();seek.value=seek.min;}}};
+  video.onended=()=>{if(wanted&&!starting&&!disposed){if(current<doc.shots.length-1)playAt(doc.shots[current+1].start,current+1);else finish();}};
   const resumeAudio=()=>sound.play().catch(error=>{if(error.name!=='AbortError'&&wanted){stop();status.textContent=error.message;}});
   video.onwaiting=()=>{if(wanted&&!starting){sound.pause();status.textContent='Buffering shot '+(current+1)+'…';}};
   video.onplaying=()=>{if(wanted&&!starting&&sound.paused)resumeAudio();};
