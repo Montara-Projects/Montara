@@ -165,3 +165,69 @@ real backward jump; it does **not** prove that every reported oscillation has th
 same cause. Keep block C open. Also pending: native cut drag acceptance, keyframe
 numeric-input precision on non-tenth endpoints and final full-state recovery.
 Do not repeat accepted A/B or begin block D.
+
+### Authenticated foreground Brave failure resolved at the boundary selector
+
+On the existing project, candidate 8019cb2 (including 161ed26) was enabled only
+in the current authenticated Brave tab through its existing runtime flag. No
+synthetic authentication, substitute backend or local media fixture was used.
+The live request trace returned HTTP 200 for full-shot previews 0, 1 and 2.
+The player nevertheless repeatedly returned to shot 2 rather than displaying 3.
+
+The actual numeric clock contract was:
+- shot 1 end: 175.333333; shot 2 start: 175.33333333333334;
+- shot 2 end: 183.46666733333333; shot 3 start: 183.466667.
+
+`findIndex(start <= time < end)` selected shot 2 again when asked to begin shot 3,
+because the serialized ranges overlap by 0.333 microseconds. It repeatedly loaded
+the previous clip at its end. The real trace contains 2,492 samples, including
+1,839 from preview 1 and none from preview 2 despite that request succeeding.
+The recording was stopped immediately after the diagnosis. This is separate from
+the private-master startup race; the earlier two-shot fixture could not cover a
+transition from the second shot into a third overlapping interval.
+
+Correction **deb62bd** advances natural transitions using the exact next shot
+index and compares frame ticks for user seeks. It does not rewrite the plan,
+source associations, camera IDs, cuts or synchronization offsets. The player box
+also retains a stable aspect ratio while replacing the video resource.
+Regression is RED against 8019cb2 (incorrect offset 8.133333666666658 instead of
+0), GREEN with the fix. Sixteen targeted JS/bridge/editor tests passed.
+
+After the VM's overnight automatic shutdown, the existing instance was started
+without configuration/resource changes. JM alone was activated with deb62bd,
+Engine API 83e7088 / native renderer 5e8e4f3 / Mixer f15ff91. Broker confirmed
+safe generation-24 closure; all four edit artifacts remained identical. New
+worker generation 25 retains DynamicUser=yes and PrivateNetwork=yes; broker
+512 MiB, CPU 200%, TasksMax 128 remain in force. Public default still quarantined
+pending the corrected live acceptance. Other service states/PIDs preserved
+across the JM activation. Full block C acceptance is still in progress.
+
+### Live corrected playback and remaining cold-cache waits
+
+The authenticated public test of deb62bd, in normal foreground Brave, decoded
+**1,229 frames across all 15 shots in the expected order**, with exactly 15 loads.
+No same-shot backward jump above 100 ms was observed. Clock drift while playing
+and not seeking: maximum **40.13 ms**, P95 **38.90 ms**. Player height remained
+420 px across resources; all 16 recorded HTTP requests returned 200. The trace
+contains 3,655 50-ms samples and frame callbacks; screenshots were also observed.
+It uses the existing Google session, not synthetic credentials or a substitute
+server. Anonymous clock/route traces are stored privately, not published media.
+
+The cold run had transition waits up to **5.367 s**, so it is not declared a
+seamless continuous playback PASS. Candidate **c6c5736** buffers a bounded lead
+of three shots, evicts blobs outside one prior + three future shots, and marks
+completion on either end path. A dedicated startup-buffer regression passes.
+The immutable bundle and exact runtime preflight passed; activation is pending.
+
+Real keyframe Save on wide shot 4 accepted the non-tenth **8.533333 s** endpoint
+and yaw 166.2→170 at FOV 169. Backend comparisons show **only segment 3 changed**;
+all 14 siblings and the sync-map are unchanged. Applying the saved POV visibly
+cleared the old keyframes and restored its framing; Cancel retained the plan.
+
+Native automated drag produced pointerdown(x=326.5,buttons=1), followed only by
+pointermove(x=326.5,buttons=0), with no actual drag displacement or pointerup.
+Do not report this as a successful drag or manufacture browser events. The
+incomplete UI gesture was canceled without an edit, and one real manual drag
+of cut 2 was requested. Do not deploy/close the workspace while that gesture is
+pending. Afterward compare adjacent shots, then finish public buffering and R2
+recovery acceptance. Default public playback remains OFF until those gates pass.

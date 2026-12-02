@@ -1,24 +1,27 @@
 # STATUS — laboratorio Chema / JM
 Actualizado: 02/12/2026. Rama feat/jm-r2-private-media-20261130.
 
-## Bloque C Stage — abierto; A/B aceptados, no repetidos
-- Runtime JM: Montara **843a3fe**, Engine API **83e7088**, Mixer **f15ff91**; worker generación **22**.
-- Renderizador Companion aprobado **5e8e4f3**, compatibilidad demostrada con manifiesto protegido. Companion/perfiles intactos.
-- El propietario detectó parpadeo real: reproducción continua **FAIL**, pausada y desactivada por defecto en 843a3fe.
-- Brave normal: proyecto reabierto con sus **15 tomas**, editor visible y control problemático ausente; capturas sucesivas estables.
-- Cuatro artefactos de edición comparados idénticos; **60 hashes Push** protegidos idénticos. Disco libre: **34,28 GiB**.
-- Candidato **161ed26**, todavía sin activar: espera metadata del máster privado antes de arrancar vídeo; Stop/error y relojes protegidos.
-- Reproducción aislada con medios reales + bridge real + Brave instalado: antes FAIL (121 muestras prematuras, salto 5,979→0,010 s); corregido PASS, cero saltos/errores y dos tomas completas.
-- HTTP de sesión/ensure y demora son fixtures; no equivale a Google/gateway público ni a certificación completa del parpadeo.
-- Última batería focalizada: **9 JS PASS**. Tres casos RED contra 843a3fe y GREEN con corrección. Driver Python/sintaxis/whitespace PASS.
-- Ediciones reales anteriores: Save shot aislado, Swap, zoom/pan, corte 175.333 s, POV ancho y curva de dos keyframes guardados.
-- Cierres Owner confirmados y reaperturas R2 conservaron artefactos/offsets; primera reapertura con cero medios locales verificada.
-- Engine previo: Linux 41 PASS; acceso/R2 90 PASS +52 subtests. No repetir batería completa por corrección JS aislada.
-- Pendiente: reproducción corregida en Brave público antes de reactivar; drag real, precisión HTML de keyframes y recuperación final de todo el estado.
-- Informe y continuación: **JM_STAGE_EDITOR_C_20261201.md**. Bloque D no iniciado.
+## Bloque C Stage — en aceptación real; A/B no repetidos
+- Runtime JM **deb62bd**, Engine API **83e7088**, Mixer **f15ff91**, worker **25**.
+- Renderer Companion aprobado **5e8e4f3**, perfiles/instalaciones intactos; manifiesto de compatibilidad protegido.
+- **161ed26** corrige el arranque prematuro frente al máster privado; no bastaba para la transición real.
+- **deb62bd**: bucle 2→2 demostrado por solapamiento de 0,333 μs entre end/start; transición por índice exacto y seeks por ticks/fps.
+- Brave normal + Google existente + gateway/broker/worker públicos reales: **15 tomas en orden, 15 cargas, 1.229 frames**, cero retrocesos >100 ms, reloj AV máx. **40,13 ms**, 0 errores HTTP.
+- Altura estable de 420 px; no oscilación de encuadres observada. Caches frías causaron esperas: no se declara continuidad sin pausas.
+- **c6c5736**: precarga limitada a 3 tomas, blobs acotados y fin de review consistente; test PASS, bundle/preflight preparado, **sin activar**.
+- Control continuo público **OFF por defecto**; sólo se habilitó en la pestaña de aceptación. No considerar esta cuarentena una reparación completa.
+- Keyframes guardados realmente en toma 4: extremo 8.533333 s, yaw 166.2→170, FOV 169; sólo segmento 3 cambiado, otras 14 tomas y offsets idénticos.
+- POV guardado probado en UI: restaura sus valores y limpia curvas ajenas; Cancel conservó la edición.
+- Arrastre automático no entrega movimiento con botón ni pointerup (registro DOM). Gesto pendiente solicitado al propietario; no interrumpir esa prueba.
+- Tras el apagado nocturno, VM existente arrancada sin cambios de configuración/recursos. Cierre Owner generación 24 confirmado; 4 artefactos idénticos.
+- Worker conserva DynamicUser/PrivateNetwork; broker 512 MiB, CPU 200%, TasksMax 128. Última activación: 34,12 GiB libres.
+- Regresiones locales: **16 JS PASS**, más test específico de precarga PASS; casos RED contra versiones defectuosas.
+- Próximo: validar arrastre; probar precarga en Brave; cierre/reapertura final R2 y activación exclusiva JM. No repetir A/B ni iniciar D.
+- Informe: **JM_STAGE_EDITOR_C_20261201.md**. Evidencias privadas de trazas/fotogramas fuera de Git.
+- Coordinación: #216 comentario 7341524901; #415 comentario 7341523808. Core/ADR no modificados.
 
 ## Push protegido
-- Dr Acid: 6 cámaras, 21 tomas, 35 s, 18 captions; no editado ni renderizado en C.
-- MP4 previo: H.264 1080×1920/AAC, 14.760.795 bytes.
-- SHA ab1ed7be00f562cc52b036b81fb0de76353dd86af2e7aad58b3d2dbbaee77239.
-- MAIN, FER, staging236, Core #415 y Companion no modificados.
+- Dr Acid: 6 cámaras, 21 tomas, 35 s, 18 captions; no editado/renderizado durante C.
+- 60 hashes de metadatos idénticos en última comprobación; revalidar tras cierre final.
+- MP4 previo H264 1080×1920/AAC, 14.760.795 bytes, SHA ab1ed7be00f562cc52b036b81fb0de76353dd86af2e7aad58b3d2dbbaee77239.
+- MAIN, FER, staging236, Core y Companion no modificados.
