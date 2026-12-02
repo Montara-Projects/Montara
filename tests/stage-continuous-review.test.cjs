@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const vm=require('node:vm');
 const source=require('node:fs').readFileSync(process.env.MONTARA_STAGE_REVIEW_SOURCE||'web/cut-editor.js','utf8');
 
-async function exercise({delayMaster=false,stopBeforeReady=false,failMaster=false}={}){
+async function exercise({delayMaster=false,stopBeforeReady=false,failMaster=false,roundedCuts=false}={}){
   const elements=[];
   class Element {
     constructor(tag){this.tag=tag;this.children=[];this.paused=true;this.currentTime=0;this.plays=0;elements.push(this);}
@@ -26,7 +26,7 @@ async function exercise({delayMaster=false,stopBeforeReady=false,failMaster=fals
   vm.createContext(context);
   const from=source.indexOf('let stageReviewCleanup=null;'),to=source.indexOf('function renderMusicCuts(){',from);
   vm.runInContext(source.slice(from,to)+';globalThis.mount=mountStageReview;globalThis.cleanup=()=>stageReviewCleanup();',context);
-  const host=new Element('host');context.mount(host,{fps:30,shots:[{start:10,end:15},{start:15,end:20},{start:20,end:25}]});
+  const host=new Element('host');const shots=roundedCuts?[{start:165.533333,end:175.333333},{start:175.33333333333334,end:183.46666733333333},{start:183.466667,end:192.066667}]:[{start:10,end:15},{start:15,end:20},{start:20,end:25}];context.mount(host,{fps:30,shots});
   const video=elements.find(e=>e.tag==='video'),audio=elements.find(e=>e.tag==='audio'),button=elements.find(e=>e.tag==='button');
   assert.equal(video.hidden,true);
   button.onclick();await new Promise(resolve=>setImmediate(resolve));
@@ -44,14 +44,18 @@ async function exercise({delayMaster=false,stopBeforeReady=false,failMaster=fals
   assert.equal(video.hidden,false);assert.equal(audio.plays,1);assert.equal(audio.paused,false);
   video.onwaiting();assert.equal(audio.paused,true);
   video.onplaying();await new Promise(resolve=>setImmediate(resolve));assert.equal(audio.paused,false);
-  audio.currentTime=15.1;audio.ontimeupdate();await new Promise(resolve=>setImmediate(resolve));
-  assert.equal(audio.currentTime,15);assert.equal(audio.paused,false);
+  audio.currentTime=shots[0].end+.1;audio.ontimeupdate();await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(audio.currentTime,shots[1].start);assert.equal(audio.paused,false);
+  video.onended();await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(video.currentTime,0,'Natural transition must select the next shot, not the overlapping end of the previous shot');
+  assert.match(elements.find(e=>e.tag==='p').textContent,/Playing shot 3 of 3/);
   // A final timeupdate from Pause at a cut must not restart the transport.
   audio.currentTime=20;button.onclick();await new Promise(resolve=>setImmediate(resolve));
   assert.equal(button.textContent,'Play edit');assert.equal(audio.paused,true);
   context.cleanup();assert.equal(audio.paused,true);assert.equal(video.paused,true);assert.equal(listeners.size,0);
 }
 test('Stage starts the ready master and video and survives normal buffering',()=>exercise());
+test('Rounded real Stage cut endpoints cannot loop the previous shot',()=>exercise({roundedCuts:true}));
 test('Private master metadata must arrive before video playback starts',()=>exercise({delayMaster:true}));
 test('Stop while the private master loads never starts playback later',()=>exercise({delayMaster:true,stopBeforeReady:true}));
 test('Private master failure stays visible and never starts silent video',()=>exercise({delayMaster:true,failMaster:true}));
