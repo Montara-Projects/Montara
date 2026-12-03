@@ -1,28 +1,35 @@
 # STATUS — laboratorio Chema / JM
 Actualizado: 03/12/2026. Rama feat/jm-r2-private-media-20261130.
 
-## Bloque E — PASS funcional Stage + Push
-- A–D aceptados por el propietario; E reutiliza esas pruebas humanas y frío R2 G13. Sin nuevos import/sync/renders ni fase adicional.
-- Runtime **19b7c9855a2af81900f6900b12ce1a375c556d6f**, Engine API **83e7088d40631db5cfb15c4933ad85800f7a330d**.
-- Mixer **f15ff91c1b80fc5f157099dcd9451d958d553ae6**; Companion Mac **0.6.16**, renderer JM **5e8e4f3c4061684b605db5621edc8147ae877d16**.
-- Referencia fijada: **reference/jm-stage-push-2026-12-03**, commit19b7c98; catálogo **G14**.
-- Manifest/gitlinks coinciden; **3.076 entradas inmutables** verificadas. Worker30, Python3.11.18, DynamicUser/PrivateNetwork.
-- Broker **512 MiB / CPU200% / Tasks128**; autoapagado conservado; **32,67 GiB libres** al verificar.
-- **17 HTTP200 reales**: abrir Stage/Push, timeline/review/edit/captions/recipe y resultado existente. Owner/CSRF y gateway/broker reales.
-- Stage: **15 tomas**, dos originales verificados, sin proxies en render; seis archivos de proyecto/edición idénticos tras abrir ambos proyectos.
-- Stage MP4: **192.927.608 bytes /84,267007 s /H264 1920×1080/AAC estéreo44,1kHz**; decode completo vídeo/audio PASS.
-- SHA Stage **cba470d9c9977cc8a0d57d743858535e2aca3293b77af1aeaa98f21f7dc4b6d0**: salida, Brave y recuperación Companion idénticos.
-- Push: **6 cámaras /21 tomas /35 s**, 55 cues completos iguales al archivo guardado; 60 metadatos protegidos idénticos.
-- SHA Push **ab1ed7be00f562cc52b036b81fb0de76353dd86af2e7aad58b3d2dbbaee77239**, 14.760.795 bytes: gateway actual, catálogo R2 y Mac iguales.
-- Cero POST de render en logs de E; ningún job nuevo Companion. Stage queda activo, fase guardada Result.
-- **Almacenamiento:** Stage final se recupera de Companion/Mac; su hash no figura en catálogo R2. No afirmar archivado R2 de ese MP4.
-- Push final y medios privados siguen en R2; se reutiliza el frío certificado G13, sin nueva evacuación/reinicio durante E.
-- **19b7c98** conserva proof exacto: corrige AST3.11/3.12 sin relajar checks; interfaz/player/Engine/Companion no modificados en E.
-- Informe y recuperación: **JM_STAGE_PUSH_GOLDEN_20261203.md**. Evidencias privadas fuera de Git; no nueva batería E2E general.
+## Music/Mixer — recuperación técnica PASS del proyecto existente
+- Código publicado y desplegado sólo JM: **b3cfa736c709fa913aa10a17f46500fd8e2352d9**.
+- Engine API **83e7088d40631db5cfb15c4933ad85800f7a330d**, Mixer **f15ff91c1b80fc5f157099dcd9451d958d553ae6**, renderer JM **5e8e4f3**; sin cambios.
+- GET409: registro62 íntegro,15 previews ausentes y sin catálogoR2; no se atribuye sin pruebas la desaparición a un proceso concreto.
+- Recuperados15 fragmentos desde originales localizados por Companion; ventana38,043574s, offsets/channels/rate del manifiesto. Originales intactos.
+- Tras recuperación: GET200/rev62,15 WAV descargados por HTTPS y decodificados íntegros; controles y Session intactos.
+- Save ahora separa fuentes de la caché mutable Session usando Uploads privado existente, deduplicación y publicación verificada.
+- Gateway verifica archivadoR2 de las fuentes guardadas antes de confirmar Save; no fallback local ni permisos relajados.
+- Mismo proyecto **62→63**,15 controles y15 fuentes conservados;100.665.300 bytes con SHA/recibosR2 reales.
+- Guardado y15 descargas/decodificaciones posteriores PASS; resolver G14 anterior abre correctamente el registro nuevo.
+- Cierre Owner30 confirmado, backups SQLite/configuración/proyecto; portal/broker JM actualizados, worker31 aislado.
+- Cierre Owner31 confirmado: cero WAV guardados locales; reapertura fría32 desdeR2 PASS, mismo registro63 y15 fuentes/SHA.
+- **43 tests PASS +20 gateway PASS/30 subtests**, comparación RED contra G14 falla en los dos defectos. Sin renders nuevos.
+- Web/app/Engine/Mixer/proof idénticos;66 metadatos protegidos Stage/Push intactos. Otros servicios conservan PID/estado.
+- 45 descargas HTTPS/decodes PASS; nombre/tipos/master/controles/creación y Session íntegros.32,30GiB libres.
+- Informe: **JM_MIXER_RECOVERY_20261203.md**. Evidencias privadas fuera de Git; prueba visual Brave pendiente.
 
-## Límites y backlog no bloqueante
-- Medición comparable Save shot/Swap C4; mejoras UX aplazadas. No se optimizó ni rediseñó durante E.
-- Archivado R2 del MP4 nativo Stage no certificado; recuperación aceptada es local en este Mac/perfil. No se añadió funcionalidad nueva.
-- El informe histórico decía18 captions; documento actual guarda55 y se verificó íntegro, sin alterar texto/tiempos.
-- No certifica otro equipo/Windows/notarización ni letra completa Whisper.
-- MAIN, FER, staging236, Core, Companion y Dr Acid no modificados. No desplegar ni iniciar otra fase.
+## Referencia estable G14 — Stage + Push
+- G14 permanece fijada en **reference/jm-stage-push-2026-12-03**, Montara **19b7c98**; no se mueve esa referencia.
+- A–D aceptados por propietario; E certificó17HTTP200 y proyectos/editores/resultados existentes sin nuevos renders.
+- Companion Mac **0.6.16**, perfil JM renderer **5e8e4f3c4061684b605db5621edc8147ae877d16**, sin reinstalación/modificación.
+- Stage:15 tomas,2 originales verificados; MP4 192.927.608bytes/84,267007s/H264 1920×1080/AAC44,1k estéreo.
+- SHA Stage **cba470d9c9977cc8a0d57d743858535e2aca3293b77af1aeaa98f21f7dc4b6d0**; salida/Brave/Companion iguales.
+- Push:6 cámaras/21 tomas/35s/55 cues;SHA **ab1ed7be00f562cc52b036b81fb0de76353dd86af2e7aad58b3d2dbbaee77239**.
+- Push final y medios privadosR2; Stage final sólo Companion/Mac, no afirmar archivadoR2 inexistente.
+- Recuperación G14 documentada en **JM_STAGE_PUSH_GOLDEN_20261203.md**; rollback debe conservarR2 y datos actuales.
+- Broker512MiB/CPU200%/Tasks128; DynamicUser/PrivateNetwork y autoapagado conservados.
+
+## Límites
+- Pendientes previos: medición C4, archivadoR2 del MP4 nativoStage y certificaciones ajenas a este alcance.
+- No se reparan aquí otros proyectos históricos sin originales verificables ni la incidencia separada de borrado.
+- MAIN, FER, staging236, Core, Companion, Stage, Push e interfaz no modificados en esta recuperación.
