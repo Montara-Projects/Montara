@@ -11,6 +11,16 @@ def recipe_digest(source):
     tree=ast.parse(source)
     matches=[node for node in ast.walk(tree) if isinstance(node,ast.FunctionDef) and node.name=='native_recipe']
     if len(matches)!=1:raise ValueError('Native recipe implementation is ambiguous')
+    # Existing protected proofs were built with Python 3.12. Python 3.11's
+    # parser omits the trailing type_params=[] field on definitions, producing
+    # a different dump for identical source in the isolated worker. Preserve
+    # the approved 3.12 schema rather than replacing its digest or ignoring a
+    # source mismatch. Nonempty type parameters and every other field remain
+    # part of the comparison.
+    for node in ast.walk(matches[0]):
+        if isinstance(node,(ast.FunctionDef,ast.AsyncFunctionDef,ast.ClassDef)) and 'type_params' not in node._fields:
+            node._fields=(*node._fields,'type_params')
+            node.type_params=[]
     return hashlib.sha256(ast.dump(matches[0],include_attributes=False).encode()).hexdigest()
 
 def native_renderer_revision(engine_root,server_revision,*,proof_path=None):
