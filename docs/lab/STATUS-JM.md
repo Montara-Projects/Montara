@@ -1,36 +1,28 @@
 # STATUS — laboratorio Chema / JM
 Actualizado: 03/12/2026. Rama feat/jm-r2-private-media-20261130.
 
-## Bloque C Stage — reproductor activado y verificado en JM
-- Runtime **19b7c98**, Engine API **83e7088**, Mixer **f15ff91**, worker **30**.
-- Renderer Companion aprobado **5e8e4f3**; perfiles/instalaciones intactos, compatibilidad por manifiesto protegido.
-- **161ed26** espera el máster privado; **deb62bd** corrige el bucle de corte por solapamiento de 0,333 μs.
-- **c6c5736** precarga tres tomas y acota blobs; Brave autenticado real: 15 tomas en orden, 1.246 frames, todos los HTTP 200.
-- Runtime final: transiciones **38–160 ms**, desfase de relojes AV máx. **49,474 ms**; fin normal, HTTP 200.
-- **25a4726** real: 1.262 frames / 3.235 muestras, 15 tomas; 0 retrocesos >100 ms incluyendo pausa/reanudación.
-- Control Play edit activo por defecto en Owner JM tras recarga normal; sin flag manual ni cambios a otros despliegues.
-- Arrastre humano de corte 2 a **185,633333 s PASS**: sólo segmentos 1/2 afectados; otras 13 tomas, offsets y keyframes idénticos.
-- Keyframes toma 4 PASS: extremo **8,533333 s**, yaw166,2→170/FOV169; sólo segmento 3 cambiado, otras 14 idénticas.
-- POV guardado restaura encuadre y limpia curvas ajenas; Cancel preserva el plan. Zoom/pan plano y Swap ya comprobados.
-- Cierre Owner 27 confirmado, cero audiovisuales locales antes de reapertura fría; worker 28 usa bundle nuevo.
-- **6/6 archivos** de proyecto/edición idénticos tras cierre/reapertura R2; **60/60** hashes Push idénticos.
-- Backups consistentes SQLite/configuración; rollback R2 **c6c5736/83e7088**, no volver a versiones pre-R2.
-- DynamicUser/PrivateNetwork conservados; broker **512 MiB / 200% / 128**. Disco tras recuperación: **33,26 GiB**.
-- VM existente arrancada tras autoapagado de inactividad; montara-idle/configuración/recursos intactos.
-- **18 pruebas JS/bridge/editor PASS**; regresiones RED/GREEN documentadas. Tests previos Engine/R2 no repetidos.
-- Informe/evidencia: **JM_STAGE_EDITOR_C_20261201.md**, trazas privadas de frames/relojes sin medios ni credenciales en Git.
-- C4 pendiente: captura comparable de latencia Save shot/Swap; funcionalidad previamente comprobada, no inventar tiempos. A/B no repetidos; D no iniciado.
+## Bloque E — PASS funcional Stage + Push
+- A–D aceptados por el propietario; E reutiliza esas pruebas humanas y frío R2 G13. Sin nuevos import/sync/renders ni fase adicional.
+- Runtime **19b7c9855a2af81900f6900b12ce1a375c556d6f**, Engine API **83e7088d40631db5cfb15c4933ad85800f7a330d**.
+- Mixer **f15ff91c1b80fc5f157099dcd9451d958d553ae6**; Companion Mac **0.6.16**, renderer JM **5e8e4f3c4061684b605db5621edc8147ae877d16**.
+- Referencia fijada: **reference/jm-stage-push-2026-12-03**, commit19b7c98; catálogo **G14**.
+- Manifest/gitlinks coinciden; **3.076 entradas inmutables** verificadas. Worker30, Python3.11.18, DynamicUser/PrivateNetwork.
+- Broker **512 MiB / CPU200% / Tasks128**; autoapagado conservado; **32,67 GiB libres** al verificar.
+- **17 HTTP200 reales**: abrir Stage/Push, timeline/review/edit/captions/recipe y resultado existente. Owner/CSRF y gateway/broker reales.
+- Stage: **15 tomas**, dos originales verificados, sin proxies en render; seis archivos de proyecto/edición idénticos tras abrir ambos proyectos.
+- Stage MP4: **192.927.608 bytes /84,267007 s /H264 1920×1080/AAC estéreo44,1kHz**; decode completo vídeo/audio PASS.
+- SHA Stage **cba470d9c9977cc8a0d57d743858535e2aca3293b77af1aeaa98f21f7dc4b6d0**: salida, Brave y recuperación Companion idénticos.
+- Push: **6 cámaras /21 tomas /35 s**, 55 cues completos iguales al archivo guardado; 60 metadatos protegidos idénticos.
+- SHA Push **ab1ed7be00f562cc52b036b81fb0de76353dd86af2e7aad58b3d2dbbaee77239**, 14.760.795 bytes: gateway actual, catálogo R2 y Mac iguales.
+- Cero POST de render en logs de E; ningún job nuevo Companion. Stage queda activo, fase guardada Result.
+- **Almacenamiento:** Stage final se recupera de Companion/Mac; su hash no figura en catálogo R2. No afirmar archivado R2 de ese MP4.
+- Push final y medios privados siguen en R2; se reutiliza el frío certificado G13, sin nueva evacuación/reinicio durante E.
+- **19b7c98** conserva proof exacto: corrige AST3.11/3.12 sin relajar checks; interfaz/player/Engine/Companion no modificados en E.
+- Informe y recuperación: **JM_STAGE_PUSH_GOLDEN_20261203.md**. Evidencias privadas fuera de Git; no nueva batería E2E general.
 
-## Bloque D — native-recipe reparado; exportación pendiente
-- HTTP500 reproducido: proof AST Python3.12 frente a worker3.11; renderer real idéntico.
-- **19b7c98** normaliza sólo type_params vacío; proof/core/receta protegidos y rechazos conservados. Sin cambios UI/player/Engine/Companion.
-- 4/4 tests en3.11 +4/4 en3.12; 2 gateway PASS; RED contra código previo.
-- Cierre Owner29 confirmado, bundle inmutable, worker30; público **HTTP200 /15 tomas /2 fuentes /renderer5e8e4f3**.
-- 6 hashes edición +60 Push idénticos; dos originales localizables en Companion. Rollback R2 a25a4726.
-- Render/descarga/recuperación del MP4 aún no certificados; solicitado Frames→Render al propietario por bloqueo del control de Brave.
-- Informe: **JM_STAGE_D_NATIVE_RECIPE_20261203.md**. No iniciar E.
-
-## Push y entornos protegidos
-- Dr Acid: 6 cámaras, 21 tomas, 35 s, 18 captions; no editado/renderizado durante C.
-- 60 hashes de metadatos idénticos tras activación final; MP4 previo conservado en R2.
-- MAIN, FER, staging236, Core y Companion no modificados.
+## Límites y backlog no bloqueante
+- Medición comparable Save shot/Swap C4; mejoras UX aplazadas. No se optimizó ni rediseñó durante E.
+- Archivado R2 del MP4 nativo Stage no certificado; recuperación aceptada es local en este Mac/perfil. No se añadió funcionalidad nueva.
+- El informe histórico decía18 captions; documento actual guarda55 y se verificó íntegro, sin alterar texto/tiempos.
+- No certifica otro equipo/Windows/notarización ni letra completa Whisper.
+- MAIN, FER, staging236, Core, Companion y Dr Acid no modificados. No desplegar ni iniciar otra fase.
