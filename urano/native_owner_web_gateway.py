@@ -622,6 +622,16 @@ def native_owner_gateway_blueprint(
                     for item in value:completed_media(item)
             try:
                 document=json.loads(reply)
+                if upstream_path=='/montara/mix/projects' and upstream_method=='POST':
+                    # The existing save reply is intentionally metadata-only.
+                    # Archive the saved, server-validated source references,
+                    # not the untrusted POST body or only the small reply.
+                    saved_id=document.get('id') if isinstance(document,dict)else None
+                    if not isinstance(saved_id,str)or not re.fullmatch(r'[a-f0-9]{32}',saved_id):
+                        raise ValueError('Saved audio project identity unavailable')
+                    saved_project=private_json('GET','/montara/mix/projects/'+saved_id)
+                    completed_media({'sources':saved_project.get('sources'),
+                                     'master_path':saved_project.get('master_path')})
                 if (kind in ('upload-finish','upload-direct') or upstream_method in ('POST','PATCH') or
                         isinstance(document,dict) and document.get('status')in ('done','completed')):
                     # draft returns {project_id, project: snapshot}; the

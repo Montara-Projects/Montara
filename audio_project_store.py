@@ -7,11 +7,14 @@ Manifests are atomic, revision-gated and share the same identity across saves.
 from __future__ import annotations
 
 import contextlib
+import errno
 import fcntl
+import hashlib
 import json
 import math
 import os
 import re
+import shutil
 import tempfile
 import time
 import uuid
@@ -27,6 +30,80 @@ class AudioProjectError(ValueError):
 
 class AudioProjectConflict(AudioProjectError):
     pass
+
+
+def _durable_session_source(source: str, data_root: Path) -> str:
+    """Snapshot an already-authorized mutable Session preview as a normal upload.
+
+    The API must call resolve_mix_sources first. AudioProjects continues to hold
+    metadata only; bytes use the existing private Uploads/R2 lifecycle and source
+    guard. Repeated saves reuse the same verified content, never a new copy.
+    """
+    path=Path(source);root=Path(data_root).resolve()
+    try:relative=path.relative_to(root)
+    except ValueError:return source  # Local mode retains its existing contract.
+    if not relative.parts or relative.parts[0]!='Sessions':return source
+    parts=relative.parts
+    if (len(parts)!=6 or not re.fullmatch(r'[a-f0-9]{12}',parts[1]) or
+            parts[2]!='preview' or not re.fullmatch(r'[1-9][0-9]{0,3}',parts[3]) or
+            parts[4]!='tracks' or path.suffix.lower()!='.wav'):
+        raise AudioProjectError('Invalid saved Session source')
+    current=root
+    for part in parts:
+        current=current/part
+        if current.is_symlink():raise AudioProjectError('Linked saved audio source')
+    uploads=root/'Uploads'
+    if uploads.is_symlink():raise AudioProjectError('Untrusted upload root')
+    uploads.mkdir(mode=0o700,exist_ok=True)
+    staged=None
+    def same_stat(a,b):return (a.st_ino,a.st_size,a.st_mtime_ns,a.st_ctime_ns)==(b.st_ino,b.st_size,b.st_mtime_ns,b.st_ctime_ns)
+    with os.fdopen(os.open(path,os.O_RDONLY|os.O_NOFOLLOW),'rb') as original:
+        before=os.fstat(original.fileno())
+        if before.st_size<=0:raise AudioProjectError('Empty saved audio source')
+        digest=hashlib.file_digest(original,'sha256').hexdigest()
+        identifier=hashlib.sha256(('saved-session-source-v1\0'+relative.as_posix()+'\0'+digest).encode()).hexdigest()[:32]
+        folder=uploads/identifier;target=folder/path.name
+        def verified_existing():
+            if folder.is_symlink() or target.is_symlink()or(folder/'upload.json').is_symlink():
+                raise AudioProjectError('Linked saved audio upload')
+            try:
+                record=json.loads((folder/'upload.json').read_text())
+                with target.open('rb') as existing:actual=hashlib.file_digest(existing,'sha256').hexdigest()
+                if (record.get('complete')is not True or record.get('name')!=path.name or
+                        record.get('size')!=before.st_size or record.get('sha256')!=digest or actual!=digest):
+                    raise AudioProjectError('Saved audio upload changed')
+            except (OSError,ValueError,TypeError)as exc:
+                raise AudioProjectError('Saved audio upload could not be verified')from exc
+        if folder.exists():
+            verified_existing()
+        else:
+            if shutil.disk_usage(uploads).free<before.st_size+128*1024**2:
+                raise AudioProjectError('Not enough space to preserve this saved mix')
+            staged=Path(tempfile.mkdtemp(prefix='.saved-audio-',dir=uploads))
+            try:
+                original.seek(0)
+                with(staged/path.name).open('wb')as dest:
+                    os.fchmod(dest.fileno(),0o600);shutil.copyfileobj(original,dest,1024*1024);dest.flush();os.fsync(dest.fileno())
+                with(staged/path.name).open('rb')as copied:
+                    if hashlib.file_digest(copied,'sha256').hexdigest()!=digest:
+                        raise AudioProjectError('Session preview changed while saving')
+                original.seek(0);first=original.read(65536);original.seek(max(0,before.st_size-65536));last=original.read(65536)
+                record=dict(name=path.name,restored=path.name,size=before.st_size,
+                            fingerprint=hashlib.sha256(first+last).hexdigest(),sha256=digest,
+                            complete=True,origin='saved-audio-project')
+                with(staged/'upload.json').open('w')as meta:
+                    os.fchmod(meta.fileno(),0o600);json.dump(record,meta);meta.flush();os.fsync(meta.fileno())
+                if not same_stat(before,path.stat(follow_symlinks=False)):
+                    raise AudioProjectError('Session preview changed while saving')
+                try:os.rename(staged,folder);staged=None
+                except OSError as exc:
+                    if exc.errno not in(errno.EEXIST,errno.ENOTEMPTY):raise
+                    verified_existing()
+            finally:
+                if staged is not None:shutil.rmtree(staged)
+        if not same_stat(before,path.stat(follow_symlinks=False)):
+            raise AudioProjectError('Session preview changed while saving')
+    return str(target)
 
 
 def validate_controls(raw: dict, sources: list[str]) -> dict:
@@ -180,6 +257,9 @@ class AudioProjects:
                 project_id = before['id'] if before else uuid.uuid4().hex
             if revision is not None and (not before or before['revision'] != revision):
                 raise AudioProjectConflict('Project changed in another tab. Reload before saving.')
+            try:sources=[_durable_session_source(source,self.root.parent) for source in sources]
+            except OSError as exc:
+                raise AudioProjectError('Could not preserve the audio sources. Your saved mix is unchanged; retry.')from exc
             record = dict(kind='audio',id=project_id,name=name,updated_at=now,
                           revision=(before['revision']+1 if before else 1),
                           sources=sources,controls=controls,track_types=track_types or {},
