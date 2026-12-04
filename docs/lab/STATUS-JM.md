@@ -1,35 +1,34 @@
 # STATUS — laboratorio Chema / JM
-Actualizado: 03/12/2026. Rama feat/jm-r2-private-media-20261130.
+Actualizado: 04/12/2026. Rama feat/jm-r2-private-media-20261130.
 
-## Music/Mixer — recuperación técnica PASS del proyecto existente
-- Código publicado y desplegado sólo JM: **b3cfa736c709fa913aa10a17f46500fd8e2352d9**.
-- Engine API **83e7088d40631db5cfb15c4933ad85800f7a330d**, Mixer **f15ff91c1b80fc5f157099dcd9451d958d553ae6**, renderer JM **5e8e4f3**; sin cambios.
-- GET409: registro62 íntegro,15 previews ausentes y sin catálogoR2; no se atribuye sin pruebas la desaparición a un proceso concreto.
-- Recuperados15 fragmentos desde originales localizados por Companion; ventana38,043574s, offsets/channels/rate del manifiesto. Originales intactos.
-- Tras recuperación: GET200/rev62,15 WAV descargados por HTTPS y decodificados íntegros; controles y Session intactos.
-- Save ahora separa fuentes de la caché mutable Session usando Uploads privado existente, deduplicación y publicación verificada.
-- Gateway verifica archivadoR2 de las fuentes guardadas antes de confirmar Save; no fallback local ni permisos relajados.
-- Mismo proyecto **62→63**,15 controles y15 fuentes conservados;100.665.300 bytes con SHA/recibosR2 reales.
-- Guardado y15 descargas/decodificaciones posteriores PASS; resolver G14 anterior abre correctamente el registro nuevo.
-- Cierre Owner30 confirmado, backups SQLite/configuración/proyecto; portal/broker JM actualizados, worker31 aislado.
-- Cierre Owner31 confirmado: cero WAV guardados locales; reapertura fría32 desdeR2 PASS, mismo registro63 y15 fuentes/SHA.
-- **43 tests PASS +20 gateway PASS/30 subtests**, comparación RED contra G14 falla en los dos defectos. Sin renders nuevos.
-- Web/app/Engine/Mixer/proof idénticos;66 metadatos protegidos Stage/Push intactos. Otros servicios conservan PID/estado.
-- 45 descargas HTTPS/decodes PASS; nombre/tipos/master/controles/creación y Session íntegros.32,30GiB libres.
-- Informe: **JM_MIXER_RECOVERY_20261203.md**. Evidencias privadas fuera de Git; prueba visual Brave pendiente.
+## Incidencia02 — eliminación de proyectos: PASS técnico
+- Runtime **530d12ccc0c4c34e3e7e2aa7f5659b975a815a50**, sólo JM; worker35.
+- Engine API **83e7088d40631db5cfb15c4933ad85800f7a330d**, Mixer **f15ff91c1b80fc5f157099dcd9451d958d553ae6**, rendererJM **5e8e4f3**; sin cambios.
+- Delete Audio/Video deja de hidratar fuentes/cachés; conserva Owner/CSRF/generación/confirmación/revisión y bloqueo por actividad.
+- Handler Video original mueve a Trash y conserva exportaciones; Audio sólo retira metadata. No purga objetosR2.
+- Canal Owner existente retira recibos del conjunto activo sin perderlos; guardas/8MiB de lectura y render conservadas.
+- HTTPS real con fixtures: Video200 con fuente ausente/plan9MiB (2,113s); Audio200 con fuente ausente/sinR2 (0,611s).
+- Cierre34 confirmado/medios de prueba ausentes→reapertura35: catálogos actualizados, sin resurrección; original/exportación recuperados porSHA.
+- **2.847 JSON preexistentes idénticos**; ningún proyecto real borrado ni recreado.31,58GiB libres.
+- **86 tests PASS /34 subtests**, handlers Montara/Engine reales y regresiones Mixer/G14; no renders/import/sync de usuario.
+- Consulta Session metadata-only restaurada: HTTP200/0,069s,14 pistas/24 canciones conservadas. No altera detección ni mezclas.
+- Backups SQLite/configuración/metadata; cierre33/activaciónJM y otros servicios preservados. PrivateNetwork/DynamicUser; broker512MiB/200%/128.
+- Rollback compatible preparado: portal/b3cfa73 +adaptadorR2 compatible530d12c. NO volver a b3 puro con recibosExports nuevos.
+- Informe: **JM_PROJECT_DELETE_20261204.md**. Prueba visual Brave pendiente; no se declara PASS humano.
 
-## Referencia estable G14 — Stage + Push
-- G14 permanece fijada en **reference/jm-stage-push-2026-12-03**, Montara **19b7c98**; no se mueve esa referencia.
-- A–D aceptados por propietario; E certificó17HTTP200 y proyectos/editores/resultados existentes sin nuevos renders.
-- Companion Mac **0.6.16**, perfil JM renderer **5e8e4f3c4061684b605db5621edc8147ae877d16**, sin reinstalación/modificación.
-- Stage:15 tomas,2 originales verificados; MP4 192.927.608bytes/84,267007s/H264 1920×1080/AAC44,1k estéreo.
-- SHA Stage **cba470d9c9977cc8a0d57d743858535e2aca3293b77af1aeaa98f21f7dc4b6d0**; salida/Brave/Companion iguales.
-- Push:6 cámaras/21 tomas/35s/55 cues;SHA **ab1ed7be00f562cc52b036b81fb0de76353dd86af2e7aad58b3d2dbbaee77239**.
-- Push final y medios privadosR2; Stage final sólo Companion/Mac, no afirmar archivadoR2 inexistente.
-- Recuperación G14 documentada en **JM_STAGE_PUSH_GOLDEN_20261203.md**; rollback debe conservarR2 y datos actuales.
-- Broker512MiB/CPU200%/Tasks128; DynamicUser/PrivateNetwork y autoapagado conservados.
+## Transferencias y Companion
+-14/14 Opus de la sesión actual enR2:382.804.808bytes. Son preescuchas pequeñas; no WAV originales enteros.
+- WAV original sintético1.644bytes subido por init/PUT/finish HTTPS y SHA R2 PASS; no nuevos originales reales.
+- Medidas del usuario: setup165–173s/upload75–96s/finalize21–26s; rendimiento de preescuchas requiere fase focal.
+- Selector explícito original/pequeño por importación registrado como pendiente; no se cambió interfaz en esta reparación.
+- Companion JM0.6.16/Engine5e8e4f3:health200, CORS exactoJM, OPTIONS204/Private-Network=true. Sin reinstalar/modificar.
+- «Blocked» de Brave sigue sin motivo/URL verificable; `/health` escrito solo en consola es un errorJS, no un test.
 
-## Límites
-- Pendientes previos: medición C4, archivadoR2 del MP4 nativoStage y certificaciones ajenas a este alcance.
-- No se reparan aquí otros proyectos históricos sin originales verificables ni la incidencia separada de borrado.
-- MAIN, FER, staging236, Core, Companion, Stage, Push e interfaz no modificados en esta recuperación.
+## Referencias conservadas
+- Corrección Mixer **b3cfa73** íntegra; informe **JM_MIXER_RECOVERY_20261203.md**. No restaurar IDs que el usuario ya retiró.
+- G14 fijada en **reference/jm-stage-push-2026-12-03**, Montara **19b7c98**; no se mueve esa referencia.
+- G14 Stage:15 tomas; SHA MP4 **cba470d9c9977cc8a0d57d743858535e2aca3293b77af1aeaa98f21f7dc4b6d0**,84,267007s.
+- G14 Push:6 cámaras/21 tomas/55cues; SHA **ab1ed7be00f562cc52b036b81fb0de76353dd86af2e7aad58b3d2dbbaee77239**,35s.
+- Stage final sigue Companion/Mac, no afirmar archivadoR2 inexistente; Push final y medios enR2.
+- G14 **JM_STAGE_PUSH_GOLDEN_20261203.md**; A–D humanos y E técnico previos reutilizados, sin repetirlos.
+- Web/app/AudioProjects store/Engine/Mixer/proof intactos frente a b3; sin cambios UI/player/Companion/MAIN/FER/staging236/Core.
