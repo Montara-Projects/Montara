@@ -138,6 +138,11 @@ class DemoBroker:
         try:
             media=self.owner_media(owner_id,project_id)
             if media is None:raise RuntimeError('Private cloud storage not configured')
+            if action=='retire-project':
+                if len(references)!=1:raise ValueError('One retired project required')
+                supplied=Path(references[0])
+                relative=str(supplied.relative_to(media._root)) if supplied.is_absolute()else str(supplied)
+                return dict(ok=True,**media.retire_project(relative))
             paths=[]
             for value in references:
                 if value=='@active':

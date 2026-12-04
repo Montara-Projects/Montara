@@ -199,7 +199,7 @@ class PrivateR2S3Storage:
 
     # Engine persists normalized video/reel_framing sources under Owner Cache.
     # These remain fenced by the same workspace, symlink and media-type guards.
-    _MEDIA_ROOTS=frozenset(('AudioProjects','library','Cache','Projects','Uploads','Sessions','Mastering','Music','Mixer','WizardUploads','Branding'))
+    _MEDIA_ROOTS=frozenset(('AudioProjects','library','Cache','Projects','Exports','Uploads','Sessions','Mastering','Music','Mixer','WizardUploads','Branding'))
     _MEDIA_SUFFIXES=frozenset(('.mp4','.mov','.insv','.mkv','.webm','.wav','.mp3','.flac','.ogg','.opus','.wv','.m4a','.aif','.aiff','.png','.jpg','.jpeg'))
 
     def _media_path(self, relative):
@@ -255,7 +255,46 @@ class PrivateR2S3Storage:
                 raise R2StorageConfigurationError('invalid media timestamp')
             if not re.fullmatch('[a-f0-9]{64}',str(receipt.get('sha256'))) or type(receipt.get('size')) is not int or receipt['size']<=0 or receipt.get('key')!=self._object_key(relative,receipt['sha256']):
                 raise R2StorageConfigurationError('invalid Owner object reference')
+        retired=data.get('retired_projects',{})
+        if not isinstance(retired,dict)or len(retired)>10000:
+            raise R2StorageConfigurationError('invalid retired project catalogue')
+        for project,records in retired.items():
+            self._retirable_project(project)
+            if not isinstance(records,dict):raise R2StorageConfigurationError('invalid retired receipts')
+            for object_key,receipt in records.items():
+                relative=receipt.get('relative','') if isinstance(receipt,dict)else ''
+                if not isinstance(relative,str)or not relative.startswith(project+'/'):raise R2StorageConfigurationError('foreign retired receipt')
+                self._media_path(relative)
+                if (not isinstance(receipt,dict) or type(receipt.get('size'))is not int or receipt['size']<=0 or
+                        not re.fullmatch('[a-f0-9]{64}',str(receipt.get('sha256'))) or
+                        receipt.get('key')!=self._object_key(relative,receipt['sha256'])or object_key!=receipt['key']):
+                    raise R2StorageConfigurationError('invalid retired object reference')
         return data
+
+    def _retirable_project(self,relative):
+        path=Path(relative)
+        if not (len(path.parts)==2 and (
+                path.parts[0]=='Projects'and path.suffix=='.zuckervid' or
+                path.parts[0]=='AudioProjects'and re.fullmatch(r'[a-f0-9]{32}\.json',path.name))):
+            raise R2StorageConfigurationError('invalid retired project')
+        return self._media_path(relative)
+
+    def retire_project(self,relative):
+        """Retire receipts only after the existing handler removed its record.
+
+        Keep every remote object and receipt for originals/exports/recovery.
+        These objects must no longer be replayed as an active project. Uses
+        the same Owner catalogue/lock; no object purge or second database.
+        """
+        with self.workspace_lock():
+            path=self._retirable_project(relative)
+            if path.exists():raise R2StorageConfigurationError('project still exists; retirement refused')
+            data=self._catalogue();retired=data.setdefault('retired_projects',{}).setdefault(relative,{})
+            for key in list(data['files']):
+                if key.startswith(relative+'/'):
+                    receipt=data['files'].pop(key);retired[receipt['key']]=dict(receipt,relative=key)
+            self._save_catalogue(data)
+            return dict(retired=relative,protected_objects=len(retired))
 
     def _save_catalogue(self,data):
         fd,name=tempfile.mkstemp(dir=self._root,prefix='.r2-catalogue-')

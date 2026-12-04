@@ -38,7 +38,7 @@ def verify_owner_media_request(raw: bytes, *, owner_db_root):
         raise ValueError('Invalid private media frame')
     packet=json.loads(raw)
     if (not isinstance(packet,dict) or set(packet)!={'op','session','csrf','project_id','generation','action','references'}
-            or packet['op']!='media_owner' or packet['action'] not in ('hydrate','archive')
+            or packet['op']!='media_owner' or packet['action'] not in ('hydrate','archive','retire-project')
             or not isinstance(packet['references'],list) or len(packet['references'])>32
             or any(not isinstance(p,str) or not 1<=len(p)<=512 or '\x00' in p or '\\' in p for p in packet['references'])):
         raise ValueError('Invalid private media selection')

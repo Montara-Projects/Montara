@@ -20,6 +20,8 @@ from __future__ import annotations
 import io
 import json
 import re
+import os
+import fcntl
 from pathlib import Path
 
 from werkzeug.wrappers import Response
@@ -166,7 +168,12 @@ class NativeOwnerWorkspaceGate:
         self.current_project = current_project
 
     def __call__(self, environ, start_response):
-        if self.private_media is None:
+        deleting=(environ.get('REQUEST_METHOD')=='POST' and (
+            environ.get('PATH_INFO')=='/api/v1/wizard/projects/delete' or
+            re.fullmatch(r'/montara/mix/projects/[a-f0-9]{32}/delete',environ.get('PATH_INFO',''))))
+        status_only=(environ.get('REQUEST_METHOD')=='GET' and
+            re.fullmatch(r'/montara/session/[a-f0-9]{12}',environ.get('PATH_INFO','')))
+        if self.private_media is None or deleting or status_only:
             return self._dispatch(environ,start_response)
         def serve():
             with self.private_media.workspace_lock():
@@ -317,6 +324,26 @@ class NativeOwnerWorkspaceGate:
         copy = dict(environ)
         copy["wsgi.input"] = io.BytesIO(data)
         copy["CONTENT_LENGTH"] = str(len(data))
+        if path=='/api/v1/wizard/projects/delete':
+            # Same lock as Engine pipelines, held through the response. No
+            # media hydration or parsing of large edit_plan.json is required.
+            def delete_locked():
+                lock=Path(body['path'])/'.pipeline.lock'
+                try:
+                    fd=os.open(lock,os.O_WRONLY|os.O_CREAT|os.O_NOFOLLOW,0o600)
+                    with os.fdopen(fd,'a')as handle:
+                        try:fcntl.flock(handle,fcntl.LOCK_EX|fcntl.LOCK_NB)
+                        except BlockingIOError:
+                            yield from Response('Project has active work; deletion postponed',status=409)(environ,start_response)
+                            return
+                        response=self.app(copy,start_response)
+                        try:yield from response
+                        finally:
+                            close=getattr(response,'close',None)
+                            if close:close()
+                except OSError:
+                    yield from self._deny(environ,start_response)
+            return delete_locked()
         return self.app(copy, start_response)
 
     def _safe_project(self, path: str) -> bool:

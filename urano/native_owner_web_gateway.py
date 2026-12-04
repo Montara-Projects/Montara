@@ -405,6 +405,11 @@ def native_owner_gateway_blueprint(
         # Chema's original GET /montara/uploads reports the real private
         # disk quota and negotiated chunk size. Never fabricate that reply.
         failure_phase="hydrate"
+        project_delete=(upstream_method=='POST' and (
+            upstream_path=='/api/v1/wizard/projects/delete' or
+            re.fullmatch(r'/montara/mix/projects/[a-f0-9]{32}/delete',upstream_path)))
+        metadata_only=project_delete or (upstream_method=='GET' and
+            re.fullmatch(r'/montara/session/[a-f0-9]{12}',upstream_path))
         try:
             if media_worker is not None:
                 references=['@active']
@@ -437,7 +442,10 @@ def native_owner_gateway_blueprint(
                                 raise ValueError('Untrusted private reference')
                         except ValueError:
                             return jsonify(error='Private workspace resource forbidden'),403
-                media_worker(token,csrf,workspace.workspace_id,int(generation),'hydrate',list(dict.fromkeys(references)))
+                # Retirement needs verified metadata/ownership, not recoverable
+                # recordings or every historical edit/cache JSON in the folder.
+                if not metadata_only:
+                    media_worker(token,csrf,workspace.workspace_id,int(generation),'hydrate',list(dict.fromkeys(references)))
             failure_phase="worker_preflight"
             def private_json(method,url):
                 with closing(connect_worker(token,csrf,workspace.workspace_id,int(generation)))as proof:
@@ -447,6 +455,12 @@ def native_owner_gateway_blueprint(
                     document=json.loads(data)
                     if not isinstance(document,dict):raise ValueError("Unexpected private response")
                     return document
+            if project_delete:
+                for status_path in ('/api/v1/wizard/status','/api/v1/captions/auto-read/status'):
+                    state=private_json('GET',status_path)
+                    if (state.get('status') in ('running','rendering','queued','detecting','preparing','cancelling') or
+                            state.get('background_ingest') or state.get('project_lock')):
+                        return jsonify(error='Editor has active work; project deletion postponed'),409
             if kind=="registered-source":
                 upload_id,source=registered_upload(value,upstream_path)
                 state=private_json("GET","/montara/uploads/"+upload_id)
@@ -612,7 +626,26 @@ def native_owner_gateway_blueprint(
                     Path(project).relative_to(Path(private_media_root(workspace.owner_id)))
                 media_worker(token,csrf,workspace.workspace_id,int(generation),'archive',[output])
             except Exception:return jsonify(error='Private cloud render could not be saved; retry.'),503
-        if media_worker is not None and 200<=code<300 and kind in ('upload-finish','upload-direct','audio-import','json','session-json','product-write') and content_type.startswith('application/json'):
+        if media_worker is not None and project_delete and 200<=code<300:
+            try:
+                document=json.loads(reply)
+                if upstream_path=='/api/v1/wizard/projects/delete':
+                    if document.get('deleted')!=value.get('path'):raise ValueError('Wrong deleted project')
+                    retired=value['path']
+                    # Only local exports actually moved by the original handler
+                    # need archiving. Cold receipts remain protected on retirement.
+                    kept=document.get('kept_exports',[])
+                    if not isinstance(kept,list):raise ValueError('Invalid kept exports')
+                    for start in range(0,len(kept),32):
+                        media_worker(token,csrf,workspace.workspace_id,int(generation),'archive',kept[start:start+32])
+                else:
+                    identifier=upstream_path.split('/')[-2]
+                    if document.get('deleted')!=identifier:raise ValueError('Wrong deleted audio project')
+                    retired='AudioProjects/'+identifier+'.json'
+                media_worker(token,csrf,workspace.workspace_id,int(generation),'retire-project',[retired])
+            except Exception:
+                return jsonify(error='Project was retired locally; private cloud retirement could not be confirmed.'),503
+        if media_worker is not None and not project_delete and 200<=code<300 and kind in ('upload-finish','upload-direct','audio-import','json','session-json','product-write') and content_type.startswith('application/json'):
             saved=[]
             def completed_media(value):
                 if isinstance(value,str) and value.startswith('/var/lib/') and re.search(r'\.(?:mp4|mov|webm|wav|mp3|flac|ogg|opus|wv|m4a|aif|aiff)$',value,re.I):saved.append(value)
