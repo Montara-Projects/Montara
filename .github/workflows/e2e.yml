@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       scope:
-        description: Run every journey or only the private container acceptance
+        description: All journeys, private container, or focused Session readiness
         type: choice
         default: all
         options: [all, container, session-readiness]
@@ -265,7 +265,13 @@ jobs:
       - name: Explicit connection, permissions and audio selection regressions
         run: node --test tests/companion-readiness.test.cjs tests/companion-recheck.test.cjs
       - name: Session source recovery and preserved Mixer/delete contracts
-        run: python -m pytest -q tests/test_r2_session_source_alias.py tests/test_audio_project_session_recovery.py tests/test_private_project_delete_r2.py
+        run: >-
+          python -m pytest -q
+          tests/test_r2_session_source_alias.py tests/test_r2_workspace_lifecycle.py
+          tests/test_audio_project_session_recovery.py tests/test_private_project_delete_r2.py
+          tests/test_native_owner_browser_surface.py tests/test_native_owner_app_assembly.py
+          tests/test_jm_owner_close.py tests/test_full_session.py
+          tests/test_audio_project_api.py tests/test_mixer_source_access.py
       - name: Real browser Companion and session video journey
         run: python tests/e2e_session_video.py --output e2e-output/session-video
       - name: Real Music navigation and mastering journey
