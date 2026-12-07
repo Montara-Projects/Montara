@@ -1,0 +1,16 @@
+# JM R2 — gate de activación / rollback
+Candidato dea5878, evidencia 9570a6a. Preflight 07/12: 42be275, 31 GiB libres, un worker de aceptación generación7 activo. NO GO mientras no se certifique su cierre y archivado; no se ha modificado ninguna configuración. No eludir el bloqueo de la herramienta sobre el cierre administrativo anterior.
+
+## Antes de activar
+1. Verificar que no hay trabajo concurrente ni leases no cerrados. Usar cierre normal autorizado; confirmar checkpoint, cgroup vacío y ledger stopped. Si un Owner no puede cerrarse, conservar datos y no reiniciar.
+2. Inventariar exclusivamente raíces históricas JM exactas (directorio real, sin symlinks, prefijo y digest válidos); congelar lista MONTARA_JM_LEGACY_OWNER_DIRS idéntica para portal y broker. Incluir todas las raíces históricas legítimas, no sólo las actualmente incluidas en ReadWritePaths. No copiar identificadores privados a GitHub. Registrar hashes de metadata y prueba de integridad SQLite. No mover proyectos ni modificar rutas absolutas.
+3. Crear namespace JM fijo root-owned y no escribible por usuarios ajenos; sólo permiso de escritura del broker sobre ese namespace y raíces legacy verificadas. Mantener ProtectSystem=strict, DynamicUser, PrivateNetwork, modos0700, admisión/CSRF/ledger/quotas/pins de Engine/Mixer/Companion existentes. No ampliar escritura a /var/lib/private.
+4. Preparar release inmutable y manifest/hash verificado; contrastar todos los archivos runtime vs fuente para conservar overlays legítimos (pin del worker ya corregido, no copiar fuente completa indiscriminadamente). Preparar también rollback consciente del layout: restaurar el binario anterior sin perder resolución de namespaces si alguno ya existe. No permitir un rollback a la ruta plana para propietarios anidados. No mover datos para forzar compatibilidad ni crear duplicados silenciosos.
+5. Mantener copias consistentes de portal/broker drop-ins, entorno de release y SQLite. Coordinar stop de portal/admisión, revalidación de leases, stop del broker y cambio de ambos pins/configuración en la misma ventana autorizada. Verificar MAIN/FER/staging no cambiados. Si falla arranque antes de admitir un Owner nuevo, restaurar configuración exacta; si hay datos nuevos, detener admisión y conservar layout hasta rollback compatible probado. No declarar rollback certificado sólo por disponer de una copia.
+
+## Aceptación posterior
+- Nuevo Owner sintético no incluido en lista histórica: ensure, apertura, carga real, R2 checkpoint, cgroup vacío, reapertura desde R2 SHA idéntico.
+- Dos Owners concurrentes; rechazar rutas y generaciones ajenas, leer/escribir únicamente su propio workspace. Probar rutas 360, Audio, Video, Mixer y eliminación; comprobar que al crear el segundo Owner no se requiere recargar broker.
+- Owner histórico: mismos paths, metadata y acceso al catálogo, no regenerar archivos reales. No usar proyecto real para pruebas mutantes.
+- Integrar cierre 8c1e31c y refresh visual 0b2bc87 sólo con revisión de compatibilidad y aceptación separada. Repetir benchmark HTTPS/Brave anterior con fixture equivalente; no afirmar mejora por la latencia del intervalo.
+- Publicar #216/#415 tras resultado, no antes. MAIN no se promueve.

@@ -35,3 +35,6 @@ Actualizado: 04/12/2026. Rama feat/jm-r2-private-media-20261130.
 
 ## 07/12 — Owner R2 y benchmark Brave
 Candidato local dea5878: namespace exclusivo JM para nuevos Owners, 65+62 pruebas/subpruebas Linux y aislamiento real 2 workers + R2 SHA PASS. Activación/rollback y admisión pública pendiente. HTTPS público 42be275: 5 Save y 5 Swap HTTP200, medianas diálogo Save0,862s/miniatura6,337s y Swap2,563s. Prioridad refresh post-save, no cuello principal en Engine. Ver JM_OWNER_NAMESPACE_AND_HTTPS_20261207.md. Cierre QA gen7 bloqueado por herramienta, pendiente comprobación; no tocar otros Owners.
+
+## 07/12 — siguiente gate
+Activación R2 dea5878 NO GO temporal: worker QA gen7 activo, cierre/archivado no confirmado, bloqueo de herramienta anterior respetado. Checklist de activación y rollback compatible: JM_OWNER_NAMESPACE_ACTIVATION_GATE_20261207.md. Candidato frontend independiente 0b2bc87, 29 Node PASS, una comprobación adicional read-only de toma Stage a 300ms sólo si falta miniatura; revisión y generación preservadas. Nuevo benchmark público pendiente. Runtime 42be275 sin cambios.
