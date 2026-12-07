@@ -37,7 +37,12 @@ def main():
             assert not page.locator('#footage .branding').is_visible()
             assert 'one finished mix' in page.locator('#taskHelp').inner_text().lower()
             page.locator('[data-drop=audio] input').set_input_files(str(mix))
-            page.wait_for_function('!state.uploads && state.files.length===1 && !document.querySelector("#continueFootage").disabled')
+            page.wait_for_function('!state.uploads && state.files.length===1')
+            # Current product contract requires an explicit project name;
+            # uploads finishing must not bypass this guard or invent a name.
+            assert page.locator('#continueFootage').is_disabled()
+            page.locator('#videoName').fill('Synthetic mastering acceptance')
+            assert page.locator('#continueFootage').is_enabled()
             page.screenshot(path=str(out/'03-finished-mix.png'),full_page=True)
             held=[];master_posts=[]
             def hold_first_status(route):
@@ -77,6 +82,7 @@ def main():
             assert not page.locator('#playerWrap').is_visible()
             page.locator('[data-go=mode]:visible').first.click();page.locator('[data-intent=music]').click()
             page.locator('[data-audio-task=song]').click()
+            page.locator('#videoName').fill('Synthetic song acceptance')
             bass=out/'Bass.wav';sf.write(bass,.1*np.sin(2*np.pi*110*t),sr)
             page.locator('[data-drop=audio] input').set_input_files([str(mix),str(bass)])
             page.wait_for_function('audioTracks().length===2 && !state.uploads')
