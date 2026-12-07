@@ -28,7 +28,7 @@ _WORKSPACE = re.compile(
     r"[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\Z")
 # Operator-pinned read-only Engine. Must match the reviewed Engine gitlink
 # of this release; mismatch silently mislabels native workers.
-_H4_ENGINE_REVISION = "e8d50a4da26300ad306cbff145ed861e9a2f62bb"
+_H4_ENGINE_REVISION = "83e7088d40631db5cfb15c4933ad85800f7a330d"
 _REQUIRED_SITE = (
     "numpy", "scipy", "numba", "librosa", "soundfile",
     "pyloudnorm", "matchering",
@@ -73,12 +73,25 @@ def trusted_native_worker_args(argv: list[str], *,
     # /var/lib/private/<name>. The already-running beta has this layout.
     # Accept *only* that precise systemd-created link, not arbitrary links.
     if state.is_symlink():
-        if (state.parent != systemd_state_parent
-                or state.readlink() != Path("private") / state.name
-                or state.lstat().st_uid != systemd_link_uid
-                or state.resolve(strict=True)
-                    != (systemd_state_parent / "private" / state.name)
-                        .resolve(strict=True)):
+        from urano.worker_state_policy import JM_OWNER_NAMESPACE
+        nested = (H4Instance.from_unit(unit).name == "jmlab" and
+                  state.parent == systemd_state_parent / JM_OWNER_NAMESPACE)
+        if nested:
+            private_parent = systemd_state_parent / "private" / JM_OWNER_NAMESPACE
+            target = Path("..") / "private" / JM_OWNER_NAMESPACE / state.name
+            if (state.parent.is_symlink() or private_parent.is_symlink()
+                    or state.parent.stat().st_uid != systemd_link_uid
+                    or state.parent.stat().st_mode & 0o022):
+                raise NativeSystemdOwnerError("Untrusted JM Owner parent")
+        else:
+            if state.parent != systemd_state_parent:
+                raise NativeSystemdOwnerError("Untrusted StateDirectory parent")
+            private_parent = systemd_state_parent / "private"
+            target = Path("private") / state.name
+        expected = private_parent / state.name
+        if (state.readlink() != target or state.lstat().st_uid != systemd_link_uid
+                or expected.is_symlink()
+                or state.resolve(strict=True) != expected.resolve(strict=True)):
             raise NativeSystemdOwnerError("Untrusted StateDirectory symlink")
     runtime = Path(runtime_root)
     if (runtime.is_symlink() or not runtime.is_dir() or

@@ -216,8 +216,8 @@ class DemoBroker:
     def owner_media(self,owner_id,project_id):
         factory=getattr(self,'private_media_factory',None)
         if factory is None:return None
-        from urano.worker_state_policy import owner_state_directory
-        root=Path('/var/lib/private')/owner_state_directory(owner_id,instance=self.ledger.instance)
+        from urano.worker_state_policy import require_writable_owner_state
+        root=require_writable_owner_state(owner_id,instance=self.ledger.instance)
         # No root or object key may be supplied by the browser. Owner and
         # workspace were independently verified by existing admission.
         if not root.exists():return None
@@ -272,6 +272,9 @@ class DemoBroker:
                             "I26-Synthetic" if project_id==PROJECT else project_id)):
                         uid=marker.get("uid")
                         if isinstance(uid,int) and uid not in (0,os.getuid()):
+                            if getattr(self,'private_media_factory',None) is not None:
+                                if self.owner_media(owner_id,project_id) is None:
+                                    raise RuntimeError("Private Owner storage unavailable")
                             self.ledger.mark_running(lease)
                             return {"ok":True,"job_id":lease.job_id,
                                     "generation":lease.generation,"engine_opened":True,

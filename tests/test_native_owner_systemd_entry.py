@@ -42,7 +42,7 @@ class NativeSystemdOwnerArgsTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix="montara-systemd-contract-")
         self.addCleanup(self.temp.cleanup)
-        self.base = Path(self.temp.name)
+        self.base = Path(self.temp.name).resolve()
         self.run = self.base / "run"
         self.run.mkdir()
         self.runtime = self.run / UNIT
