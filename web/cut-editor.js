@@ -640,7 +640,7 @@ async function openMusicShot(index){
       save.textContent=originalLabel;
       dialog.close();
       $('#musicCutStatus').textContent='Shot saved.';
-      try{await refreshMusicReview(index);await loadMusicCuts();}
+      try{await refreshEditedStageShot(index);await loadMusicCuts();}
       catch(error){toast('Shot saved. Could not refresh the review: '+error.message,true);}
     };
     document.body.append(dialog);dialog.showModal();

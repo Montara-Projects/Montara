@@ -2796,10 +2796,10 @@ function startFrameHover(thumb) {
 }
 function pollFrames() {
   clearTimeout(state.framesPoll);
-  if (state.frameMutationBusy) return; // editing must not compete with review polling
+  if (state.frameMutationBusy || editedShotRefreshes) return; // editing must not compete with review polling
   state.framesPoll=setTimeout(async()=>{
     if($('#frames').hidden && !state.waitingFrames)return;
-    if(state.frameMutationBusy)return;
+    if(state.frameMutationBusy || editedShotRefreshes)return;
     // The dialog must remain interactive; review polling over hundreds of
     // shots previously competed with the edit/shot request and its FFmpeg.
     if(document.querySelector('dialog.cut-dialog[open]')) {pollFrames();return;}
@@ -2847,17 +2847,24 @@ const frameThumbObserver = typeof IntersectionObserver === 'function'
       }
     },{rootMargin:'250px 0px'}) : null;
 let framesRequest=null;
+let editedShotRefreshes=0;
 async function refreshFrames(first, index) {
   // One request in flight. An interval must not fill all server threads.
-  if(framesRequest){await framesRequest;if(first)return refreshFrames(true,index);return;}
+  if(framesRequest){
+    const generation=work.generation,project=state.projectId;
+    await framesRequest;
+    if(generation!==work.generation || project!==state.projectId || work.cancelled)return;
+    if(first || Number.isInteger(index))return refreshFrames(first,index);
+    return;
+  }
   framesRequest=updateFrames(first,index);
   try { return await framesRequest; } finally { framesRequest=null; }
 }
 async function updateFrames(first,index) {
-  const generation=work.generation;
+  const generation=work.generation, project=state.projectId;
   if(state.frameMutationBusy && !first)return;
   const data = await api(`/wizard/review?render=${first ? 1 : 0}${Number.isInteger(index) ? "&shot="+index : ""}`);
-  if(generation!==work.generation)return;
+  if(generation!==work.generation || project!==state.projectId)return;
   const all = data.items || [];
   const partial = data.partial === true;
   // A shot-scoped Save/Swap refresh cannot replace or delete the 304
@@ -2954,6 +2961,40 @@ async function updateFrames(first,index) {
     fig.querySelector(".swap").disabled = item.candidate_count !== undefined && item.candidate_count < 2;
   }
   if (!partial && !pending) { clearTimeout(state.framesPoll); state.framesPoll = null; }
+  return data;
+}
+
+// An edited Stage picture need not wait for the next 3s/12s whole-review
+// polling interval. Ask the existing render route once for this shot, then
+// make at most one early read-only check. Keep ordinary polling as fallback;
+// never start a second render, guess a thumbnail, or change cut revisions.
+async function refreshEditedStageShot(index) {
+  if(state.platform!=='youtube' || !Number.isInteger(index)){
+    await refreshFrames(true,index);
+    if(state.framesPending)pollFrames();
+    return;
+  }
+  const generation=work.generation, project=state.projectId;
+  const current=()=>generation===work.generation && project===state.projectId && !work.cancelled;
+  editedShotRefreshes++;
+  clearTimeout(state.framesPoll);state.framesPoll=null;
+  try {
+    const data=await refreshFrames(true,index);
+    if(!current())return;
+    const item=data?.items?.find(row=>row.index===index);
+    if(!item || item.thumbnail || item.thumbnail_status==='failed')return;
+    // Rendering has already been queued. This read only checks its result.
+    state.framesPending=true;
+    await new Promise(resolve=>setTimeout(resolve,300));
+    if(current() && !state.frameMutationBusy && !document.querySelector('dialog.cut-dialog[open]'))
+      await refreshFrames(false,index);
+  } finally {
+    editedShotRefreshes--;
+    // A newly opened project may have requested ordinary polling while
+    // the previous shot's check was still pending. Resume its own poll,
+    // never the stale shot-specific request.
+    if(!editedShotRefreshes && !work.cancelled && state.framesPending)pollFrames();
+  }
 }
 
 async function swap(index) {
@@ -2985,8 +3026,11 @@ async function swap(index) {
     if(button)button.disabled=false;
   }
   try {
-    await refreshFrames(!uncertain,uncertain?undefined:index);
-    if(!uncertain)await loadMusicCuts();
+    if(uncertain)await refreshFrames(false);
+    else {
+      await refreshEditedStageShot(index);
+      await loadMusicCuts();
+    }
   } catch(error) {
     toast('Could not refresh the review. The project remains saved.',true);
   }
