@@ -38,3 +38,6 @@ Candidato local dea5878: namespace exclusivo JM para nuevos Owners, 65+62 prueba
 
 ## 07/12 — siguiente gate
 Activación R2 dea5878 NO GO temporal: worker QA gen7 activo, cierre/archivado no confirmado, bloqueo de herramienta anterior respetado. Checklist de activación y rollback compatible: JM_OWNER_NAMESPACE_ACTIVATION_GATE_20261207.md. Candidato frontend independiente 0b2bc87, 29 Node PASS, una comprobación adicional read-only de toma Stage a 300ms sólo si falta miniatura; revisión y generación preservadas. Nuevo benchmark público pendiente. Runtime 42be275 sin cambios.
+
+## 08/12 — candidato conjunto de release
+a2dffae integra admisión R2 y refresh visual en rama local fix/jm-release-candidate-20261208. 29 Node +21 Python +7 subtests PASS. Ver JM_RELEASE_CANDIDATE_20261208.md. Activación NO GO: worker QA gen7 activo; no forzar cierre ni reiniciar. Benchmark HTTPS candidato pendiente. Runtime 42be275.
