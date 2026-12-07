@@ -33,10 +33,15 @@ def _broker_frame_request(payload: dict, *, socket_path: str = SOCKET) -> dict:
 
 
 def broker_request(operation: str, session: str, csrf: str, project: str,
-                   *, control_socket: str = SOCKET) -> dict:
-    return _broker_frame_request({
-        "op":operation, "session":session, "csrf":csrf, "project_id":project
-    }, socket_path=control_socket)
+                   *, control_socket: str = SOCKET, generation=None) -> dict:
+    payload={"op":operation, "session":session, "csrf":csrf, "project_id":project}
+    if operation=="close_owner_generation":
+        if type(generation) is not int or not 1<=generation<2**31:
+            raise ValueError("Invalid private Engine generation")
+        payload["generation"]=generation
+    elif generation is not None:
+        raise ValueError("Unexpected private Engine generation")
+    return _broker_frame_request(payload, socket_path=control_socket)
 
 
 def broker_stage_request(session: str, csrf: str, project: str,

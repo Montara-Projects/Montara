@@ -37,7 +37,9 @@ def test_pending_cloud_checkpoint_is_202_and_never_claims_closed_or_reconnects_d
   h.owner_close_reply={'ok':True,'state':'closing','project_id':workspace}
   pending=h.client.post('/urano/v1/native/close',headers=scope,base_url=fixture.ORIGIN)
   assert pending.status_code==202 and pending.json['state']=='closing'
-  h.owner_close_status={'ok':True,'state':'unknown','active_project_id':workspace,'closing':True}
+  h.owner_close_status={'ok':True,'state':'unknown','active_project_id':workspace,'generation':1,'closing':True}
+  stale=h.client.post('/urano/v1/native/close',headers={**scope,'X-Montara-Engine-Generation':'2'},base_url=fixture.ORIGIN)
+  assert stale.status_code==409
   h.stop_worker(workspace)  # R2 archival runs after the exact cgroup is empty.
   polled=h.client.post('/urano/v1/native/close',headers=scope,base_url=fixture.ORIGIN)
   assert polled.status_code==202 and polled.json['state']=='closing'

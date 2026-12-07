@@ -200,6 +200,15 @@ class JobRecoveryLedger:
                 ORDER BY generation""", (owner_id,)).fetchall()
         return tuple(JobLease(**dict(row)) for row in rows)
 
+    def latest_for_owner(self, owner_id: str) -> JobLease | None:
+        """Trusted read of the newest generation, including confirmed stops."""
+        owner_id=self._principal(owner_id)
+        with self._connect() as db:
+            row=db.execute("""SELECT owner_id,project_id,job_id,generation,state
+                FROM urano_engine_jobs WHERE owner_id=?
+                ORDER BY generation DESC LIMIT 1""",(owner_id,)).fetchone()
+        return JobLease(**dict(row)) if row else None
+
     def get_trusted(self,job_id:str)->JobLease|None:
         with self._connect() as db:
             row=db.execute('''SELECT owner_id,project_id,job_id,generation,state

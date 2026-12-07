@@ -49,15 +49,16 @@ class NativeOwnerH3AuthenticatedGatewayTests(unittest.TestCase):
         self.app=Flask(__name__)
         self.app.config["MAX_CONTENT_LENGTH"]=300_000
 
-        def ensure_worker(operation,token,csrf,workspace):
-            raw=json.dumps({"op":operation,"session":token,"csrf":csrf,
-                            "project_id":workspace}).encode()
+        def ensure_worker(operation,token,csrf,workspace,generation=None):
+            raw=json.dumps({"op":"close_owner" if operation=="close_owner_generation" else operation,
+                            "session":token,"csrf":csrf,"project_id":workspace}).encode()
             verified,owner,identity=verify_owner_and_project(
                 raw,owner_db_root=self.root)
             if operation=="status_owner" and getattr(self,"allow_test_owner_close",False):
                 return getattr(self,"owner_close_status",None) or {"ok":True,"state":"on","active_project_id":workspace}
-            if operation=="close_owner" and getattr(self,"allow_test_owner_close",False):
+            if operation=="close_owner_generation" and getattr(self,"allow_test_owner_close",False):
                 self.assertEqual(verified,"close_owner")
+                self.assertEqual(generation,1)
                 self.native_calls.append((owner,"close-owner",workspace))
                 return getattr(self,"owner_close_reply",None) or {"ok":True,"state":"stopped","project_id":workspace}
             self.assertEqual(verified,"ensure_owner")

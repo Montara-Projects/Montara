@@ -140,12 +140,13 @@ def native_owner_gateway_blueprint(
             close_state=ensure_worker('status_owner',token,csrf,workspace.workspace_id)
             if not isinstance(close_state,dict)or close_state.get('ok')is not True:
                 raise RuntimeError('Owner closure state unavailable')
-            if close_state.get('state')=='off'and close_state.get('active_project_id')is None:
-                return jsonify(ok=True,state='stopped')
-            if close_state.get('active_project_id')!=workspace.workspace_id:
+            off=close_state.get('state')=='off'and close_state.get('active_project_id')is None
+            if not off and close_state.get('active_project_id')!=workspace.workspace_id:
                 raise RuntimeError('Owner closure workspace mismatch')
             pending=close_state.get('closing')is True
-            for path in (() if pending else ('/api/v1/wizard/status','/api/v1/captions/auto-read/status')):
+            if pending and close_state.get('generation')!=int(generation):
+                return jsonify(error="Private Engine generation changed"),409
+            for path in (() if pending or off else ('/api/v1/wizard/status','/api/v1/captions/auto-read/status')):
                 with closing(connect_worker(token,csrf,workspace.workspace_id,int(generation)))as conn:
                     conn.request('GET',path);reply=conn.getresponse();raw=reply.read(_MAX_REPLY+1)
                     if reply.status!=200 or len(raw)>_MAX_REPLY:return jsonify(error="Could not verify idle editor"),409
@@ -155,7 +156,7 @@ def native_owner_gateway_blueprint(
                     if state.get('status')not in ('done','completed','waiting_review','waiting_choice','idle','failed') or state.get('background_ingest')or state.get('project_lock'):
                         return jsonify(error="Editor has active work; close postponed"),409
                 elif state.get('status')=='running':return jsonify(error="Lyrics recognition is active; close postponed"),409
-            result=ensure_worker('close_owner',token,csrf,workspace.workspace_id)
+            result=ensure_worker('close_owner_generation',token,csrf,workspace.workspace_id,generation=int(generation))
             if not isinstance(result,dict) or result.get('ok')is not True or result.get('state')not in('closing','stopped') or result.get('project_id')!=workspace.workspace_id:
                 return jsonify(error="Broker did not confirm closure"),503
             if result['state']=='closing':return jsonify(ok=True,state='closing'),202
