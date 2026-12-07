@@ -54,10 +54,12 @@ class NativeOwnerH3AuthenticatedGatewayTests(unittest.TestCase):
                             "project_id":workspace}).encode()
             verified,owner,identity=verify_owner_and_project(
                 raw,owner_db_root=self.root)
+            if operation=="status_owner" and getattr(self,"allow_test_owner_close",False):
+                return getattr(self,"owner_close_status",None) or {"ok":True,"state":"on","active_project_id":workspace}
             if operation=="close_owner" and getattr(self,"allow_test_owner_close",False):
                 self.assertEqual(verified,"close_owner")
                 self.native_calls.append((owner,"close-owner",workspace))
-                return {"ok":True,"state":"stopped","project_id":workspace}
+                return getattr(self,"owner_close_reply",None) or {"ok":True,"state":"stopped","project_id":workspace}
             self.assertEqual(verified,"ensure_owner")
             self.assertEqual(identity,workspace)
             self.ensure_calls.append((owner,workspace))

@@ -119,7 +119,7 @@ def native_owner_gateway_blueprint(
         if owned_workspace(token)is None:return jsonify(error="Private workspace unavailable"),409
         import secrets
         nonce=secrets.token_urlsafe(20)
-        html="""<!doctype html><html lang="en"><meta charset="utf-8"><title>Close saved JM editor session</title><h1>Close saved editor session</h1><p>Your saved projects and files remain available. Save your current edits first.</p><button id="close">Close saved editor session</button><p id="status" role="status"></p><script nonce="NONCE">document.getElementById('close').onclick=async function(){this.disabled=true;const out=document.getElementById('status');try{const refreshed=await fetch('/urano/v1/session/refresh',{method:'POST',credentials:'same-origin'});const account=await refreshed.json();if(!refreshed.ok||!/^([a-f0-9]{64})$/.test(account.csrf||''))throw Error('Session expired');const headers={'X-Urano-CSRF':account.csrf};let state;for(;;){const ready=await fetch('/urano/v1/native/ensure',{method:'POST',credentials:'same-origin',headers});state=await ready.json();if(!ready.ok)throw Error(state.error||'Editor unavailable');if(ready.status===202&&state.state==='preparing'){out.textContent='Recovering private media…';await new Promise(resolve=>setTimeout(resolve,1000));continue;}if(state.state!=='ready'||!Number.isSafeInteger(state.generation))throw Error('Editor unavailable');break;}headers['X-Montara-Engine-Generation']=String(state.generation);const response=await fetch('/urano/v1/native/close',{method:'POST',credentials:'same-origin',headers});const result=await response.json();if(!response.ok)throw Error(result.error||'Could not close editor');out.textContent='Editor session closed safely. Saved projects preserved.';}catch(error){out.textContent=error.message;this.disabled=false;}};</script></html>""".replace('NONCE',nonce)
+        html="""<!doctype html><html lang="en"><meta charset="utf-8"><title>Close saved JM editor session</title><h1>Close saved editor session</h1><p>Your saved projects and files remain available. Save your current edits first.</p><button id="close">Close saved editor session</button><p id="status" role="status"></p><script nonce="NONCE">document.getElementById('close').onclick=async function(){this.disabled=true;const out=document.getElementById('status');try{const refreshed=await fetch('/urano/v1/session/refresh',{method:'POST',credentials:'same-origin'});const account=await refreshed.json();if(!refreshed.ok||!/^([a-f0-9]{64})$/.test(account.csrf||''))throw Error('Session expired');const headers={'X-Urano-CSRF':account.csrf};let state;for(;;){const ready=await fetch('/urano/v1/native/ensure',{method:'POST',credentials:'same-origin',headers});state=await ready.json();if(!ready.ok)throw Error(state.error||'Editor unavailable');if(ready.status===202&&state.state==='preparing'){out.textContent='Recovering private media…';await new Promise(resolve=>setTimeout(resolve,1000));continue;}if(state.state!=='ready'||!Number.isSafeInteger(state.generation))throw Error('Editor unavailable');break;}headers['X-Montara-Engine-Generation']=String(state.generation);for(;;){const response=await fetch('/urano/v1/native/close',{method:'POST',credentials:'same-origin',headers});const result=await response.json();if(response.status===202&&result.state==='closing'){out.textContent='Saving verified private media to cloud storage…';await new Promise(resolve=>setTimeout(resolve,1000));continue;}if(!response.ok||result.state!=='stopped')throw Error(result.error||'Could not confirm editor closure');break;}out.textContent='Editor session closed safely. Saved projects preserved.';}catch(error){out.textContent=error.message;this.disabled=false;}};</script></html>""".replace('NONCE',nonce)
         response=current_app.response_class(html,mimetype="text/html")
         response.headers['Cache-Control']='private, no-store'
         response.headers['Content-Security-Policy']="default-src 'none'; script-src 'nonce-"+nonce+"'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'"
@@ -137,7 +137,15 @@ def native_owner_gateway_blueprint(
         generation=request.headers.get('X-Montara-Engine-Generation','')
         if not _GEN.fullmatch(generation)or int(generation)>=2**31:return jsonify(error="Private Engine generation required"),409
         try:
-            for path in ('/api/v1/wizard/status','/api/v1/captions/auto-read/status'):
+            close_state=ensure_worker('status_owner',token,csrf,workspace.workspace_id)
+            if not isinstance(close_state,dict)or close_state.get('ok')is not True:
+                raise RuntimeError('Owner closure state unavailable')
+            if close_state.get('state')=='off'and close_state.get('active_project_id')is None:
+                return jsonify(ok=True,state='stopped')
+            if close_state.get('active_project_id')!=workspace.workspace_id:
+                raise RuntimeError('Owner closure workspace mismatch')
+            pending=close_state.get('closing')is True
+            for path in (() if pending else ('/api/v1/wizard/status','/api/v1/captions/auto-read/status')):
                 with closing(connect_worker(token,csrf,workspace.workspace_id,int(generation)))as conn:
                     conn.request('GET',path);reply=conn.getresponse();raw=reply.read(_MAX_REPLY+1)
                     if reply.status!=200 or len(raw)>_MAX_REPLY:return jsonify(error="Could not verify idle editor"),409
@@ -148,8 +156,9 @@ def native_owner_gateway_blueprint(
                         return jsonify(error="Editor has active work; close postponed"),409
                 elif state.get('status')=='running':return jsonify(error="Lyrics recognition is active; close postponed"),409
             result=ensure_worker('close_owner',token,csrf,workspace.workspace_id)
-            if not isinstance(result,dict) or result.get('ok')is not True or result.get('state')!='stopped' or result.get('project_id')!=workspace.workspace_id:
+            if not isinstance(result,dict) or result.get('ok')is not True or result.get('state')not in('closing','stopped') or result.get('project_id')!=workspace.workspace_id:
                 return jsonify(error="Broker did not confirm closure"),503
+            if result['state']=='closing':return jsonify(ok=True,state='closing'),202
             return jsonify(ok=True,state='stopped')
         except (OSError,ValueError,RuntimeError,TimeoutError):
             return jsonify(error="Authenticated closure unavailable; editor was not forced to stop"),503

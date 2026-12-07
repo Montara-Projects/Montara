@@ -387,10 +387,16 @@ class DemoBroker:
         """
         jobs = self.ledger.unverified_for_owner(owner_id)
         if not jobs:
+            with _OWNER_LOCK_GUARD:
+                getattr(self,'_owner_stop_futures',{}).pop(owner_id,None)
             return {"ok":True,"state":"off","active_project_id":None}
         if len(jobs) != 1:
             return {"ok":True,"state":"unknown","active_project_id":None}
         lease = jobs[0]
+        with _OWNER_LOCK_GUARD:
+            closing=getattr(self,'_owner_stop_futures',{}).get(owner_id)
+        if closing is not None and closing[0]==lease.project_id:
+            return {"ok":True,"state":"unknown","active_project_id":lease.project_id,"closing":True}
         if lease.state != "running":
             return {"ok":True,"state":"unknown",
                     "active_project_id":lease.project_id}
@@ -413,6 +419,31 @@ class DemoBroker:
             return {"ok":True,"state":"unknown",
                     "active_project_id":lease.project_id}
         return {"ok":True,"state":"on","active_project_id":lease.project_id}
+
+    def stop_owner_progress(self, owner_id, project_id, submit):
+        """Reuse the existing media executor/Future pattern for R2 closure.
+
+        Polls never enqueue another stop and never claim completion before
+        stop_owner has proved an empty cgroup and verified the cloud copy.
+        """
+        with _OWNER_LOCK_GUARD:
+            if not hasattr(self,'_owner_stop_futures'):self._owner_stop_futures={}
+            pending=self._owner_stop_futures.get(owner_id)
+            if pending is not None:
+                workspace,future=pending
+                if workspace!=project_id:raise BusyOwner('Owner has another closure in progress')
+                if not future.done():return {'ok':True,'project_id':project_id,'state':'closing'}
+                del self._owner_stop_futures[owner_id]
+                result=future.result()  # A cloud failure stays an error.
+                if self.ledger.unverified_for_owner(owner_id):
+                    raise StaleJob('Closure did not release the original Owner slot')
+                return result
+            jobs=self.ledger.unverified_for_owner(owner_id)
+            if not jobs:return {'ok':True,'project_id':project_id,'state':'stopped'}
+            if len(jobs)!=1 or jobs[0].project_id!=project_id:raise StaleJob('No matching project session')
+            future=submit(self.stop_owner,owner_id,project_id)
+            self._owner_stop_futures[owner_id]=(project_id,future)
+            return {'ok':True,'project_id':project_id,'state':'closing'}
 
     @serialized_owner_operation
     def stop_owner(self, owner_id, project_id):
@@ -522,7 +553,7 @@ def dispatch_owner(conn, web_uid:int, owner_db_root:Path, broker:DemoBroker, *, 
         # Start/reopen/close can hydrate or checkpoint R2 too. Never run
         # these potentially long transfers on the reserved control executor.
         if op=="ensure_owner":return broker.ensure_owner_progress(owner_id,project_id,media_submit)
-        if op=="close_owner":return media_submit(broker.stop_owner,owner_id,project_id)
+        if op=="close_owner":return broker.stop_owner_progress(owner_id,project_id,media_submit)
         if op=="open_owner":
             def opened():
                 result=broker.demo_start(owner_id,project_id)
