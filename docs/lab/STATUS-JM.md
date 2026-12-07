@@ -32,3 +32,6 @@ Actualizado: 04/12/2026. Rama feat/jm-r2-private-media-20261130.
 - Stage final sigue Companion/Mac, no afirmar archivadoR2 inexistente; Push final y medios enR2.
 - G14 **JM_STAGE_PUSH_GOLDEN_20261203.md**; A–D humanos y E técnico previos reutilizados, sin repetirlos.
 - Web/app/AudioProjects store/Engine/Mixer/proof intactos frente a b3; sin cambios UI/player/Companion/MAIN/FER/staging236/Core.
+
+## 07/12 — Owner R2 y benchmark Brave
+Candidato local dea5878: namespace exclusivo JM para nuevos Owners, 65+62 pruebas/subpruebas Linux y aislamiento real 2 workers + R2 SHA PASS. Activación/rollback y admisión pública pendiente. HTTPS público 42be275: 5 Save y 5 Swap HTTP200, medianas diálogo Save0,862s/miniatura6,337s y Swap2,563s. Prioridad refresh post-save, no cuello principal en Engine. Ver JM_OWNER_NAMESPACE_AND_HTTPS_20261207.md. Cierre QA gen7 bloqueado por herramienta, pendiente comprobación; no tocar otros Owners.

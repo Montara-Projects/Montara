@@ -1,0 +1,1062 @@
+{
+  "scope": "Public LAB-JM 42be275, installed Brave isolated headless, synthetic historical QA owner, 2 cameras 640x360 CFR30, 15 shots",
+  "samples": [
+    {
+      "index": 1,
+      "open_dialog_ms": 913.58,
+      "save_dialog_close_ms": 862.48,
+      "save_thumbnail_ready_ms": 7216.95,
+      "swap_thumbnail_ready_ms": 2511.49
+    },
+    {
+      "index": 2,
+      "open_dialog_ms": 832.74,
+      "save_dialog_close_ms": 829.39,
+      "save_thumbnail_ready_ms": 6184.05,
+      "swap_thumbnail_ready_ms": 2476.12
+    },
+    {
+      "index": 3,
+      "open_dialog_ms": 833.27,
+      "save_dialog_close_ms": 838.49,
+      "save_thumbnail_ready_ms": 6152.2,
+      "swap_thumbnail_ready_ms": 2562.69
+    },
+    {
+      "index": 4,
+      "open_dialog_ms": 831.15,
+      "save_dialog_close_ms": 1343.93,
+      "save_thumbnail_ready_ms": 6336.81,
+      "swap_thumbnail_ready_ms": 2611.2
+    },
+    {
+      "index": 5,
+      "open_dialog_ms": 834.44,
+      "save_dialog_close_ms": 1333.1,
+      "save_thumbnail_ready_ms": 6818.1,
+      "swap_thumbnail_ready_ms": 2762.88
+    }
+  ],
+  "requests": [
+    {
+      "phase": "opening",
+      "path": "api/v1/wizard/review",
+      "method": "GET",
+      "http": 200,
+      "total_ms": 719.71,
+      "ttfb_ms": 683.11,
+      "server": {
+        "owner": 144.5,
+        "broker": 14.8,
+        "engine": 91.3
+      }
+    },
+    {
+      "phase": "opening",
+      "path": "api/v1/edit/timeline",
+      "method": "GET",
+      "http": 200,
+      "total_ms": 620.15,
+      "ttfb_ms": 615.12,
+      "server": {
+        "owner": 74.1,
+        "broker": 12.1,
+        "engine": 4.8
+      }
+    },
+    {
+      "phase": "opening",
+      "path": "api/v1/wizard/review",
+      "method": "GET",
+      "http": 200,
+      "total_ms": 881.78,
+      "ttfb_ms": 694.46,
+      "server": {
+        "owner": 144.6,
+        "broker": 11.8,
+        "engine": 49.3
+      }
+    },
+    {
+      "phase": "opening",
+      "path": "review/thumbnail",
+      "method": "GET",
+      "http": 200,
+      "total_ms": 648.38,
+      "ttfb_ms": 584.62,
+      "server": {
+        "owner": 69.1,
+        "broker": 14.8,
+        "engine": 3.8
+      }
+    },
+    {
+      "phase": "opening",
+      "path": "review/thumbnail",
+      "method": "GET",
+      "http": 200,
+      "total_ms": 708.11,
+      "ttfb_ms": 646.0,
+      "server": {
+        "owner": 122.2,
+        "broker": 17.0,
+        "engine": 1.9
+      }
+    },
+    {
+      "phase": "opening",
+      "path": "review/thumbnail",
+      "method": "GET",
+      "http": 200,
+      "total_ms": 771.54,
+      "ttfb_ms": 703.55,
+      "server": {
+        "owner": 190.9,
+        "broker": 18.5,
+        "engine": 2.0
+      }
+    },
+    {
+      "phase": "opening",
+      "path": "review/thumbnail",
+      "method": "GET",
+      "http": 200,
+      "total_ms": 852.25,
+      "ttfb_ms": 791.49,
+      "server": {
+        "owner": 262.6,
+        "broker": 22.3,
+        "engine": 3.1
+      }
+    },
+    {
+      "phase": "opening",
+      "path": "review/thumbnail",
+      "method": "GET",
+      "http": 200,
+      "total_ms": 908.48,
+      "ttfb_ms": 852.1,
+      "server": {
+        "owner": 263.7,
+        "broker": 16.1,
+        "engine": 2.1
+      }
+    },
+    {
+      "phase": "opening",
+      "path": "review/thumbnail",
+      "method": "GET",
+      "http": 200,
+      "total_ms": 957.35,
+      "ttfb_ms": 905.37,
+      "server": {
+        "owner": 253.3,
+        "broker": 16.4,
+        "engine": 2.4
+      }
+    },
+    {
+      "phase": "opening",
+      "path": "review/thumbnail",
+      "method": "GET",
+      "http": 200,
+      "total_ms": 958.8,
+      "ttfb_ms": 957.37,
+      "server": {
+        "owner": 240.9,
+        "broker": 18.8,
+        "engine": 2.1
+      }
+    },
+    {
+      "phase": "opening",
+      "path": "review/thumbnail",
+      "method": "GET",
+      "http": 200,
+      "total_ms": 1143.75,
+      "ttfb_ms": 992.34,
+      "server": {
+        "owner": 205.1,
+        "broker": 12.7,
+        "engine": 2.5
+      }
+    },
+    {
+      "phase": "open-1",
+      "path": "api/v1/edit/shot",
+      "method": "GET",
+      "http": 200,
+      "total_ms": 641.78,
+      "ttfb_ms": 640.21,
+      "server": {
+        "owner": 85.0,
+        "broker": 17.6,
+        "engine": 5.0
+      }
+    },
+    {
+      "phase": "save-1",
+      "path": "api/v1/edit/shot/frame",
+      "method": "GET",
+      "http": 200,
+      "total_ms": 959.04,
+      "ttfb_ms": 772.16,
+      "server": {
+        "owner": 243.2,
+        "broker": 21.6,
+        "engine": 172.0
+      }
+    },
+    {
+      "phase": "save-1",
+      "path": "review/preview",
+      "method": "GET",
+      "http": 200,
+      "total_ms": 1109.13,
+      "ttfb_ms": 1037.19,
+      "server": {
+        "owner": 498.3,
+        "broker": 14.0,
+        "engine": 392.0
+      }
+    },
+    {
+      "phase": "save-1",
+      "path": "api/v1/edit/shot/save",
+      "method": "POST",
+      "http": 200,
+      "total_ms": 667.49,
+      "ttfb_ms": 630.99,
+      "server": {
+        "owner": 80.1,
+        "broker": 14.6,
+        "engine": 12.7
+      }
+    },
+    {
+      "phase": "save-1",
+      "path": "api/v1/wizard/review",
+      "method": "GET",
+      "http": 200,
+      "total_ms": 903.1,
+      "ttfb_ms": 715.15,
+      "server": {
+        "owner": 121.9,
+        "broker": 12.6,
+        "engine": 60.0
+      }
+    },
+    {
+      "phase": "save-1",
+      "path": "review/thumbnail",
+      "method": "GET",
+      "http": 200,
+      "total_ms": 639.78,
+      "ttfb_ms": 584.85,
+      "server": {
+        "owner": 65.3,
+        "broker": 13.9,
+        "engine": 2.6
+      }
+    },
+    {
+      "phase": "save-1",
+      "path": "review/thumbnail",
+      "method": "GET",
+      "http": 200,
+      "total_ms": 695.38,
+      "ttfb_ms": 635.98,
+      "server": {
+        "owner": 115.2,
+        "broker": 15.4,
+        "engine": 2.8
+      }
+    },
+    {
+      "phase": "save-1",
+      "path": "review/thumbnail",
+      "method": "GET",
+      "http": 200,
+      "total_ms": 746.87,
+      "ttfb_ms": 691.98,
+      "server": {
+        "owner": 164.0,
+        "broker": 15.1,
+        "engine": 3.4
+      }
+    },
+    {
+      "phase": "save-1",
+      "path": "review/thumbnail",
+      "method": "GET",
+      "http": 200,
+      "total_ms": 775.5,
+      "ttfb_ms": 741.32,
+      "server": {
+        "owner": 218.2,
+        "broker": 15.7,
+        "engine": 2.1
+      }
+    },
+    {
+      "phase": "save-1",
+      "path": "review/thumbnail",
+      "method": "GET",
+      "http": 200,
+      "total_ms": 849.7,
+      "ttfb_ms": 798.88,
+      "server": {
+        "owner": 208.5,
+        "broker": 14.1,
+        "engine": 2.7
+      }
+    },
+    {
+      "phase": "save-1",
+      "path": "review/thumbnail",
+      "method": "GET",
+      "http": 200,
+      "total_ms": 906.87,
+      "ttfb_ms": 846.34,
+      "server": {
+        "owner": 206.0,
+        "broker": 16.2,
+        "engine": 2.1
+      }
+    },
+    {
+      "phase": "save-1",
+      "path": "review/thumbnail",
+      "method": "GET",
+      "http": 200,
+      "total_ms": 962.97,
+      "ttfb_ms": 906.2,
+      "server": {
+        "owner": 204.1,
+        "broker": 14.2,
+        "engine": 2.2
+      }
+    },
+    {
+      "phase": "save-1",
+      "path": "api/v1/edit/timeline",
+      "method": "GET",
+      "http": 200,
+      "total_ms": 772.38,
+      "ttfb_ms": 584.84,
+      "server": {
+        "owner": 62.1,
+        "broker": 13.8,
+        "engine": 2.8
+      }
+    },
+    {
+      "phase": "save-1",
+      "path": "api/v1/wizard/review",
+      "method": "GET",
+      "http": 200,
+      "total_ms": 814.25,
+      "ttfb_ms": 626.87,
+      "server": {
+        "owner": 110.1,
+        "broker": 12.8,
+        "engine": 50.9
+      }
+    },
+    {
+      "phase": "save-1",
+      "path": "review/thumbnail",
+      "method": "GET",
+      "http": 200,
+      "total_ms": 778.05,
+      "ttfb_ms": 590.86,
+      "server": {
+        "owner": 58.8,
+        "broker": 12.8,
+        "engine": 2.2
+      }
+    },
+    {
+      "phase": "swap-1",
+      "path": "api/v1/wizard/review/replace",
+      "method": "POST",
+      "http": 200,
+      "total_ms": 863.83,
+      "ttfb_ms": 672.15,
+      "server": {
+        "owner": 150.5,
+        "broker": 14.3,
+        "engine": 77.9
+      }
+    },
+    {
+      "phase": "swap-1",
+      "path": "api/v1/wizard/review",
+      "method": "GET",
+      "http": 200,
+      "total_ms": 820.86,
+      "ttfb_ms": 633.78,
+      "server": {
+        "owner": 113.6,
+        "broker": 12.5,
+        "engine": 49.4
+      }
+    },
+    {
+      "phase": "swap-1",
+      "path": "review/thumbnail",
+      "method": "GET",
+      "http": 200,
+      "total_ms": 757.23,
+      "ttfb_ms": 569.61,
+      "server": {
+        "owner": 57.1,
+        "broker": 11.6,
+        "engine": 2.0
+      }
+    },
+    {
+      "phase": "open-2",
+      "path": "api/v1/edit/timeline",
+      "method": "GET",
+      "http": 200,
+      "total_ms": 681.16,
+      "ttfb_ms": 585.6,
+      "server": {
+        "owner": 62.6,
+        "broker": 12.6,
+        "engine": 2.8
+      }
+    },
+    {
+      "phase": "open-2",
+      "path": "api/v1/edit/shot",
+      "method": "GET",
+      "http": 200,
+      "total_ms": 669.76,
+      "ttfb_ms": 577.22,
+      "server": {
+        "owner": 59.8,
+        "broker": 11.9,
+        "engine": 3.3
+      }
+    },
+    {
+      "phase": "save-2",
+      "path": "api/v1/edit/shot/frame",
+      "method": "GET",
+      "http": 200,
+      "total_ms": 945.7,
+      "ttfb_ms": 790.34,
+      "server": {
+        "owner": 252.5,
+        "broker": 12.1,
+        "engine": 158.3
+      }
+    },
+    {
+      "phase": "save-2",
+      "path": "review/preview",
+      "method": "GET",
+      "http": 200,
+      "total_ms": 969.57,
+      "ttfb_ms": 944.65,
+      "server": {
+        "owner": 402.5,
+        "broker": 13.7,
+        "engine": 344.0
+      }
+    },
+    {
+      "phase": "save-2",
+      "path": "api/v1/edit/shot/save",
+      "method": "POST",
+      "http": 200,
+      "total_ms": 604.94,
+      "ttfb_ms": 599.64,
+      "server": {
+        "owner": 73.5,
+        "broker": 11.5,
+        "engine": 9.2
+      }
+    },
+    {
+      "phase": "save-2",
+      "path": "api/v1/wizard/review",
+      "method": "GET",
+      "http": 200,
+      "total_ms": 936.19,
+      "ttfb_ms": 730.35,
+      "server": {
+        "owner": 110.1,
+        "broker": 12.0,
+        "engine": 54.0
+      }
+    },
+    {
+      "phase": "save-2",
+      "path": "api/v1/edit/timeline",
+      "method": "GET",
+      "http": 200,
+      "total_ms": 785.98,
+      "ttfb_ms": 598.46,
+      "server": {
+        "owner": 60.7,
+        "broker": 12.6,
+        "engine": 3.1
+      }
+    },
+    {
+      "phase": "save-2",
+      "path": "api/v1/wizard/review",
+      "method": "GET",
+      "http": 200,
+      "total_ms": 818.19,
+      "ttfb_ms": 630.58,
+      "server": {
+        "owner": 109.1,
+        "broker": 12.2,
+        "engine": 50.6
+      }
+    },
+    {
+      "phase": "save-2",
+      "path": "review/thumbnail",
+      "method": "GET",
+      "http": 200,
+      "total_ms": 760.64,
+      "ttfb_ms": 574.59,
+      "server": {
+        "owner": 58.1,
+        "broker": 12.1,
+        "engine": 2.4
+      }
+    },
+    {
+      "phase": "swap-2",
+      "path": "api/v1/wizard/review/replace",
+      "method": "POST",
+      "http": 200,
+      "total_ms": 824.41,
+      "ttfb_ms": 632.51,
+      "server": {
+        "owner": 113.3,
+        "broker": 12.3,
+        "engine": 56.2
+      }
+    },
+    {
+      "phase": "swap-2",
+      "path": "api/v1/wizard/review",
+      "method": "GET",
+      "http": 200,
+      "total_ms": 835.67,
+      "ttfb_ms": 648.44,
+      "server": {
+        "owner": 110.8,
+        "broker": 12.2,
+        "engine": 49.3
+      }
+    },
+    {
+      "phase": "swap-2",
+      "path": "review/thumbnail",
+      "method": "GET",
+      "http": 200,
+      "total_ms": 761.34,
+      "ttfb_ms": 573.81,
+      "server": {
+        "owner": 59.2,
+        "broker": 12.6,
+        "engine": 2.2
+      }
+    },
+    {
+      "phase": "open-3",
+      "path": "api/v1/edit/timeline",
+      "method": "GET",
+      "http": 200,
+      "total_ms": 776.67,
+      "ttfb_ms": 589.04,
+      "server": {
+        "owner": 72.2,
+        "broker": 13.9,
+        "engine": 2.8
+      }
+    },
+    {
+      "phase": "open-3",
+      "path": "api/v1/edit/shot",
+      "method": "GET",
+      "http": 200,
+      "total_ms": 688.48,
+      "ttfb_ms": 687.07,
+      "server": {
+        "owner": 61.0,
+        "broker": 12.0,
+        "engine": 3.5
+      }
+    },
+    {
+      "phase": "save-3",
+      "path": "api/v1/edit/shot/frame",
+      "method": "GET",
+      "http": 200,
+      "total_ms": 922.51,
+      "ttfb_ms": 732.01,
+      "server": {
+        "owner": 214.5,
+        "broker": 18.9,
+        "engine": 144.8
+      }
+    },
+    {
+      "phase": "save-3",
+      "path": "api/v1/edit/shot/save",
+      "method": "POST",
+      "http": 200,
+      "total_ms": 614.55,
+      "ttfb_ms": 612.56,
+      "server": {
+        "owner": 73.5,
+        "broker": 12.5,
+        "engine": 11.7
+      }
+    },
+    {
+      "phase": "save-3",
+      "path": "review/preview",
+      "method": "GET",
+      "http": 200,
+      "total_ms": 1108.74,
+      "ttfb_ms": 966.47,
+      "server": {
+        "owner": 411.5,
+        "broker": 12.3,
+        "engine": 329.4
+      }
+    },
+    {
+      "phase": "save-3",
+      "path": "api/v1/wizard/review",
+      "method": "GET",
+      "http": 200,
+      "total_ms": 896.44,
+      "ttfb_ms": 710.66,
+      "server": {
+        "owner": 110.5,
+        "broker": 12.2,
+        "engine": 51.2
+      }
+    },
+    {
+      "phase": "save-3",
+      "path": "api/v1/edit/timeline",
+      "method": "GET",
+      "http": 200,
+      "total_ms": 766.09,
+      "ttfb_ms": 578.29,
+      "server": {
+        "owner": 59.9,
+        "broker": 12.7,
+        "engine": 2.7
+      }
+    },
+    {
+      "phase": "save-3",
+      "path": "api/v1/wizard/review",
+      "method": "GET",
+      "http": 200,
+      "total_ms": 815.5,
+      "ttfb_ms": 627.95,
+      "server": {
+        "owner": 108.9,
+        "broker": 12.2,
+        "engine": 50.3
+      }
+    },
+    {
+      "phase": "save-3",
+      "path": "review/thumbnail",
+      "method": "GET",
+      "http": 200,
+      "total_ms": 766.38,
+      "ttfb_ms": 579.22,
+      "server": {
+        "owner": 57.1,
+        "broker": 11.8,
+        "engine": 1.9
+      }
+    },
+    {
+      "phase": "swap-3",
+      "path": "api/v1/wizard/review/replace",
+      "method": "POST",
+      "http": 200,
+      "total_ms": 825.49,
+      "ttfb_ms": 638.2,
+      "server": {
+        "owner": 116.1,
+        "broker": 12.3,
+        "engine": 58.6
+      }
+    },
+    {
+      "phase": "swap-3",
+      "path": "api/v1/wizard/review",
+      "method": "GET",
+      "http": 200,
+      "total_ms": 819.7,
+      "ttfb_ms": 631.32,
+      "server": {
+        "owner": 109.2,
+        "broker": 12.3,
+        "engine": 48.0
+      }
+    },
+    {
+      "phase": "swap-3",
+      "path": "review/thumbnail",
+      "method": "GET",
+      "http": 200,
+      "total_ms": 850.65,
+      "ttfb_ms": 662.78,
+      "server": {
+        "owner": 59.5,
+        "broker": 12.2,
+        "engine": 2.5
+      }
+    },
+    {
+      "phase": "open-4",
+      "path": "api/v1/edit/timeline",
+      "method": "GET",
+      "http": 200,
+      "total_ms": 775.82,
+      "ttfb_ms": 588.63,
+      "server": {
+        "owner": 59.2,
+        "broker": 11.9,
+        "engine": 2.5
+      }
+    },
+    {
+      "phase": "open-4",
+      "path": "api/v1/edit/shot",
+      "method": "GET",
+      "http": 200,
+      "total_ms": 678.51,
+      "ttfb_ms": 677.33,
+      "server": {
+        "owner": 61.1,
+        "broker": 12.3,
+        "engine": 3.3
+      }
+    },
+    {
+      "phase": "save-4",
+      "path": "api/v1/edit/shot/frame",
+      "method": "GET",
+      "http": 200,
+      "total_ms": 1065.73,
+      "ttfb_ms": 813.51,
+      "server": {
+        "owner": 276.1,
+        "broker": 12.9,
+        "engine": 183.1
+      }
+    },
+    {
+      "phase": "save-4",
+      "path": "review/preview",
+      "method": "GET",
+      "http": 200,
+      "total_ms": 1326.46,
+      "ttfb_ms": 1078.61,
+      "server": {
+        "owner": 436.6,
+        "broker": 16.7,
+        "engine": 368.2
+      }
+    },
+    {
+      "phase": "save-4",
+      "path": "api/v1/edit/shot/save",
+      "method": "POST",
+      "http": 200,
+      "total_ms": 979.16,
+      "ttfb_ms": 964.41,
+      "server": {
+        "owner": 73.4,
+        "broker": 12.3,
+        "engine": 11.5
+      }
+    },
+    {
+      "phase": "save-4",
+      "path": "api/v1/wizard/review",
+      "method": "GET",
+      "http": 200,
+      "total_ms": 810.87,
+      "ttfb_ms": 624.85,
+      "server": {
+        "owner": 107.2,
+        "broker": 12.2,
+        "engine": 49.8
+      }
+    },
+    {
+      "phase": "save-4",
+      "path": "api/v1/edit/timeline",
+      "method": "GET",
+      "http": 200,
+      "total_ms": 584.2,
+      "ttfb_ms": 582.16,
+      "server": {
+        "owner": 60.6,
+        "broker": 12.4,
+        "engine": 3.0
+      }
+    },
+    {
+      "phase": "save-4",
+      "path": "api/v1/wizard/review",
+      "method": "GET",
+      "http": 200,
+      "total_ms": 818.11,
+      "ttfb_ms": 630.47,
+      "server": {
+        "owner": 114.5,
+        "broker": 13.0,
+        "engine": 54.6
+      }
+    },
+    {
+      "phase": "save-4",
+      "path": "review/thumbnail",
+      "method": "GET",
+      "http": 200,
+      "total_ms": 656.44,
+      "ttfb_ms": 577.86,
+      "server": {
+        "owner": 61.1,
+        "broker": 12.2,
+        "engine": 2.1
+      }
+    },
+    {
+      "phase": "swap-4",
+      "path": "api/v1/wizard/review/replace",
+      "method": "POST",
+      "http": 200,
+      "total_ms": 825.92,
+      "ttfb_ms": 639.18,
+      "server": {
+        "owner": 117.7,
+        "broker": 12.1,
+        "engine": 59.9
+      }
+    },
+    {
+      "phase": "swap-4",
+      "path": "api/v1/wizard/review",
+      "method": "GET",
+      "http": 200,
+      "total_ms": 868.35,
+      "ttfb_ms": 679.43,
+      "server": {
+        "owner": 139.8,
+        "broker": 12.8,
+        "engine": 67.2
+      }
+    },
+    {
+      "phase": "swap-4",
+      "path": "review/thumbnail",
+      "method": "GET",
+      "http": 200,
+      "total_ms": 856.05,
+      "ttfb_ms": 651.97,
+      "server": {
+        "owner": 64.3,
+        "broker": 12.2,
+        "engine": 2.1
+      }
+    },
+    {
+      "phase": "open-5",
+      "path": "api/v1/edit/timeline",
+      "method": "GET",
+      "http": 200,
+      "total_ms": 757.9,
+      "ttfb_ms": 572.15,
+      "server": {
+        "owner": 60.0,
+        "broker": 12.4,
+        "engine": 2.6
+      }
+    },
+    {
+      "phase": "open-5",
+      "path": "api/v1/edit/shot",
+      "method": "GET",
+      "http": 200,
+      "total_ms": 661.7,
+      "ttfb_ms": 660.66,
+      "server": {
+        "owner": 62.4,
+        "broker": 12.1,
+        "engine": 3.4
+      }
+    },
+    {
+      "phase": "save-5",
+      "path": "api/v1/edit/shot/frame",
+      "method": "GET",
+      "http": 200,
+      "total_ms": 1133.84,
+      "ttfb_ms": 795.23,
+      "server": {
+        "owner": 270.2,
+        "broker": 13.2,
+        "engine": 161.4
+      }
+    },
+    {
+      "phase": "save-5",
+      "path": "review/preview",
+      "method": "GET",
+      "http": 200,
+      "total_ms": 1607.39,
+      "ttfb_ms": 1132.37,
+      "server": {
+        "owner": 405.6,
+        "broker": 15.3,
+        "engine": 342.4
+      }
+    },
+    {
+      "phase": "save-5",
+      "path": "api/v1/edit/shot/save",
+      "method": "POST",
+      "http": 200,
+      "total_ms": 1291.05,
+      "ttfb_ms": 1223.21,
+      "server": {
+        "owner": 73.8,
+        "broker": 12.4,
+        "engine": 9.4
+      }
+    },
+    {
+      "phase": "save-5",
+      "path": "api/v1/wizard/review",
+      "method": "GET",
+      "http": 200,
+      "total_ms": 824.73,
+      "ttfb_ms": 638.85,
+      "server": {
+        "owner": 122.4,
+        "broker": 12.7,
+        "engine": 61.2
+      }
+    },
+    {
+      "phase": "save-5",
+      "path": "api/v1/edit/timeline",
+      "method": "GET",
+      "http": 200,
+      "total_ms": 770.24,
+      "ttfb_ms": 583.51,
+      "server": {
+        "owner": 62.1,
+        "broker": 12.6,
+        "engine": 2.7
+      }
+    },
+    {
+      "phase": "save-5",
+      "path": "api/v1/wizard/review",
+      "method": "GET",
+      "http": 200,
+      "total_ms": 873.69,
+      "ttfb_ms": 683.17,
+      "server": {
+        "owner": 110.6,
+        "broker": 12.8,
+        "engine": 50.8
+      }
+    },
+    {
+      "phase": "save-5",
+      "path": "review/thumbnail",
+      "method": "GET",
+      "http": 200,
+      "total_ms": 762.73,
+      "ttfb_ms": 575.72,
+      "server": {
+        "owner": 59.6,
+        "broker": 12.6,
+        "engine": 2.1
+      }
+    },
+    {
+      "phase": "swap-5",
+      "path": "api/v1/wizard/review/replace",
+      "method": "POST",
+      "http": 200,
+      "total_ms": 928.92,
+      "ttfb_ms": 723.4,
+      "server": {
+        "owner": 117.1,
+        "broker": 12.1,
+        "engine": 56.8
+      }
+    },
+    {
+      "phase": "swap-5",
+      "path": "api/v1/wizard/review",
+      "method": "GET",
+      "http": 200,
+      "total_ms": 911.5,
+      "ttfb_ms": 713.96,
+      "server": {
+        "owner": 147.5,
+        "broker": 13.1,
+        "engine": 69.2
+      }
+    },
+    {
+      "phase": "swap-5",
+      "path": "review/thumbnail",
+      "method": "GET",
+      "http": 200,
+      "total_ms": 854.49,
+      "ttfb_ms": 583.87,
+      "server": {
+        "owner": 60.4,
+        "broker": 12.0,
+        "engine": 2.3
+      }
+    },
+    {
+      "phase": "restore",
+      "path": "api/v1/edit/timeline",
+      "method": "GET",
+      "http": 200,
+      "total_ms": 894.04,
+      "ttfb_ms": 686.8,
+      "server": {
+        "owner": 73.7,
+        "broker": 17.3,
+        "engine": 2.8
+      }
+    }
+  ],
+  "medians": {
+    "open_dialog_ms": 833.27,
+    "save_dialog_close_ms": 862.48,
+    "save_thumbnail_ready_ms": 6336.81,
+    "swap_thumbnail_ready_ms": 2562.69
+  }
+}
