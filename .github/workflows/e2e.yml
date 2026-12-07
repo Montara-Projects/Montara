@@ -272,6 +272,8 @@ jobs:
           tests/test_native_owner_browser_surface.py tests/test_native_owner_app_assembly.py
           tests/test_jm_owner_close.py tests/test_full_session.py
           tests/test_audio_project_api.py tests/test_mixer_source_access.py
+          tests/test_r2_broker_lifecycle.py tests/test_r2_owner_ipc.py
+          tests/test_h4_owner_preflight.py tests/test_native_owner_h3_authenticated_gateway.py
       - name: Real browser Companion and session video journey
         run: python tests/e2e_session_video.py --output e2e-output/session-video
       - name: Real Music navigation and mastering journey

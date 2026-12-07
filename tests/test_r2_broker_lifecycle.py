@@ -62,3 +62,34 @@ def test_completed_recovery_never_reuses_a_closed_or_superseded_generation():
  future=Future();future.set_result({'ok':True,'project_id':'workspace','state':'ready','generation':3})
  b._owner_start_futures={'owner':('workspace',future)}
  with pytest.raises(StaleJob):b.ensure_owner_progress('owner','workspace',lambda *a:pytest.fail('must not admit another worker'))
+
+
+def test_long_close_polls_one_future_per_owner_without_repeating_stop_or_hiding_cloud_error():
+ from concurrent.futures import Future
+ b=DemoBroker.__new__(DemoBroker);jobs={'a':[SimpleNamespace(project_id='workspace-a',state='running')],
+                                     'b':[SimpleNamespace(project_id='workspace-b',state='running')]}
+ b.ledger=SimpleNamespace(unverified_for_owner=lambda owner:jobs[owner])
+ submitted=[]
+ def submit(fn,*args):
+  f=Future();submitted.append((args,f));return f
+ pending=b.stop_owner_progress('a','workspace-a',submit)
+ assert pending=={'ok':True,'project_id':'workspace-a','state':'closing'}
+ for _ in range(40):assert b.stop_owner_progress('a','workspace-a',submit)==pending
+ assert len(submitted)==1
+ with pytest.raises(Exception):b.stop_owner_progress('a','workspace-b',submit)
+ assert b.stop_owner_progress('b','workspace-b',submit)['state']=='closing'
+ assert len(submitted)==2
+ jobs['a']=[];submitted[0][1].set_result({'ok':True,'project_id':'workspace-a','state':'stopped'})
+ assert b.stop_owner_progress('a','workspace-a',submit)['state']=='stopped'
+ submitted[1][1].set_exception(RuntimeError('Cloud archive failed'))
+ with pytest.raises(RuntimeError,match='Cloud archive failed'):b.stop_owner_progress('b','workspace-b',submit)
+ assert jobs['b']  # A failed archive never releases the Owner slot.
+
+
+def test_close_completion_cannot_attest_a_reopened_owner():
+ from concurrent.futures import Future
+ from urano.job_recovery_ledger import StaleJob
+ b=DemoBroker.__new__(DemoBroker);f=Future();f.set_result({'ok':True,'project_id':'workspace','state':'stopped'})
+ b._owner_stop_futures={'owner':('workspace',f)}
+ b.ledger=SimpleNamespace(unverified_for_owner=lambda _: [SimpleNamespace(project_id='workspace',state='running')])
+ with pytest.raises(StaleJob):b.stop_owner_progress('owner','workspace',lambda *a:pytest.fail('No second stop'))
