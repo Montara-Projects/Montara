@@ -216,18 +216,29 @@ class PrivateR2S3Storage:
     def referenced_media_path(self, relative):
         referenced=self._root/relative
         relative=Path(relative)
-        # Mixer deliberately links tracks to registered uploads instead
+        # Mixer and Full Session link tracks to registered uploads instead
         # of duplicating originals. Resolve only that exact internal
         # alias, never arbitrary symlinks supplied by a browser.
-        if (len(relative.parts)==4 and relative.parts[0]=='Mixer' and
+        if (len(relative.parts)==4 and relative.parts[0] in ('Mixer','Sessions') and
                 re.fullmatch('[a-f0-9]{12}',relative.parts[1]) and
                 relative.parts[2]=='tracks' and referenced.is_symlink()):
             self._media_path(str(relative.parent))
+            session_alias=relative.parts[0]=='Sessions'
+            if session_alias:
+                manifest=referenced.parents[1]/'session.json'
+                if manifest.is_symlink()or not manifest.is_file()or manifest.stat().st_size>8*1024**2:
+                    raise R2StorageConfigurationError('unsafe Session source manifest')
+                state=json.loads(manifest.read_text())
+                if (state.get('id')!=relative.parts[1] or not isinstance(state.get('tracks'),list) or
+                        not any(isinstance(t,dict)and t.get('path')==str(referenced)and
+                                t.get('file')==referenced.name for t in state['tracks'])):
+                    raise R2StorageConfigurationError('unregistered Session source')
             target=referenced.resolve(strict=False)
             try:target_relative=target.relative_to(self._root)
             except ValueError:raise R2StorageConfigurationError('foreign Mixer source')
             if (len(target_relative.parts)!=3 or target_relative.parts[0]!='Uploads' or
-                    not re.fullmatch('[a-f0-9]{32}',target_relative.parts[1]) or target.name!=referenced.name):
+                    not re.fullmatch('[a-f0-9]{32}',target_relative.parts[1]) or
+                    (not session_alias and target.name!=referenced.name)):
                 raise R2StorageConfigurationError('unregistered Mixer source')
             self._media_path(str(target_relative))
             record=target.parent/'upload.json'

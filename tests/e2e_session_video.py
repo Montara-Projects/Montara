@@ -58,6 +58,8 @@ def main():
             page.locator('[data-platform="youtube"]').click();page.locator('#videoName').fill('Session camera song')
             page.locator('#stageAudioOptions summary').click()
             page.locator('#fullSessionOn').check()
+            # Follow the real permission-gated user action; no synthetic grant.
+            page.locator('#companionConnect').click()
             page.wait_for_function('montaraCompanion.info !== null',timeout=10000)
             page.locator('[data-drop=video] input').set_input_files(str(source))
             page.locator('[data-drop=audio] input').set_input_files([str(media/'Kick.wav'),str(media/'Bass.wav')])

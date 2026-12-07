@@ -10,7 +10,7 @@ on:
         description: Run every journey or only the private container acceptance
         type: choice
         default: all
-        options: [all, container]
+        options: [all, container, session-readiness]
 
 concurrency:
   group: montara-e2e-${{ github.ref }}
@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   e2e:
-    if: github.event_name != 'workflow_dispatch' || inputs.scope != 'container'
+    if: github.event_name != 'workflow_dispatch' || (inputs.scope != 'container' && inputs.scope != 'session-readiness')
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     strategy:
@@ -145,6 +145,7 @@ jobs:
             e2e-output/**/server.log
 
   private-container:
+    if: github.event_name != 'workflow_dispatch' || inputs.scope != 'session-readiness'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -237,3 +238,41 @@ jobs:
       - name: Remove only the isolated CI container and volume
         if: always()
         run: docker compose -p montara-ci down -v
+
+  session-readiness:
+    if: github.event_name == 'workflow_dispatch' && inputs.scope == 'session-readiness'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Existing Session dependencies and browser on disposable runner
+        run: |
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install --no-install-recommends -y ffmpeg fonts-dejavu-core
+          fi
+          pip install -r requirements.txt
+          python -m playwright install --with-deps chromium
+      - name: Explicit connection, permissions and audio selection regressions
+        run: node --test tests/companion-readiness.test.cjs tests/companion-recheck.test.cjs
+      - name: Session source recovery and preserved Mixer/delete contracts
+        run: python -m pytest -q tests/test_r2_session_source_alias.py tests/test_audio_project_session_recovery.py tests/test_private_project_delete_r2.py
+      - name: Real browser Companion and session video journey
+        run: python tests/e2e_session_video.py --output e2e-output/session-video
+      - name: Real Music navigation and mastering journey
+        run: python tests/e2e_guided_audio.py --output e2e-output/guided-audio
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: jm-v1-session-readiness
+          retention-days: 3
+          path: e2e-output/

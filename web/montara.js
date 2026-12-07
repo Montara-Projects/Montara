@@ -440,7 +440,8 @@ $("#reelDuration").addEventListener("input", (e) => { $("#reelDurationOut").text
 
 async function addFiles(list, handles = []) {
   if (rejectRaw360(list)) return;
-  if (list.some(file => montaraCompanion.isVideo(file)) && !montaraCompanion.info) {
+  if (list.some(file => montaraCompanion.isVideo(file) ||
+      (state.platform !== 'show' && montaraCompanion.isAudio(file))) && !montaraCompanion.info) {
     // File selection/drop is a user action: this is the right moment for
     // Chromium/Brave to ask for loopback access instead of probing on page load.
     await montaraCompanion.detect({userInitiated:true});
@@ -613,6 +614,8 @@ $("#rangeBar").addEventListener("click", (e) => {
 
 // ---------- companion: offer it on a Mac, notice when it starts ----------
 const isDesktopMac = /Macintosh|Mac OS X/.test(navigator.userAgent) && !/iPhone|iPad/.test(navigator.userAgent) && navigator.maxTouchPoints < 2;
+const isCompanionDesktop = !/Android|iPhone|iPad/.test(navigator.userAgent) &&
+  !(/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 let companionWatch = null;
 function ensureCompanionConnectButton() {
   const offer = $('#companionOffer');
@@ -635,7 +638,8 @@ function ensureCompanionConnectButton() {
       }
     } finally { button.disabled = false; }
   });
-  offer.append(document.createTextNode(' '), button);
+  // Connection is cross-platform; the Mac-only installer offer is separate.
+  $('#companionNote').after(button);
 }
 async function watchCompanion() {
   clearTimeout(companionWatch);
@@ -659,7 +663,9 @@ async function watchCompanion() {
           ? 'Companion has not been verified. Press Connect Companion to check local access.'
           : 'Cannot reach Companion. It may be stopped or local access may be blocked. Open Companion and check this site’s local network permission.';
   $('#companionOffer').hidden = Boolean(info) || !isDesktopMac || state.platform === 'show';
-  if (!info && isDesktopMac && state.platform !== 'show') ensureCompanionConnectButton();
+  if (!info && isCompanionDesktop && state.platform !== 'show') ensureCompanionConnectButton();
+  const connect = $('#companionConnect');
+  if (connect) connect.hidden = Boolean(info) || !isCompanionDesktop || state.platform === 'show';
   // Poll only after the browser already granted loopback. Never repeatedly poke
   // localhost while permission is prompt/denied.
   if (permission === 'granted' && !$('#footage').hidden)
