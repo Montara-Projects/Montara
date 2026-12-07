@@ -66,13 +66,26 @@ class NativeOwnerChemaSurfaceTests(unittest.TestCase):
         self.assertNotIn(b"owner_project_picker",bridge.data)
 
     def test_no_login_or_wrong_host_rejected_before_index_or_assets(self):
-        for path in ("/urano/v1/native/","/urano/v1/native/montara.js",
+        page=self.client.get("/urano/v1/native/?next=https://evil.test",base_url=ORIGIN)
+        self.assertEqual(page.status_code,302)
+        self.assertEqual(page.location,"/urano/v1/google/start")
+        self.assertEqual(page.headers["Cache-Control"],"private, no-store")
+        self.assertNotIn(b'id="newVideo"',page.data)
+        for path in ("/urano/v1/native/montara.js",
                      "/urano/v1/native/owner-bridge.js"):
             self.assertEqual(self.client.get(path,base_url=ORIGIN).status_code,401)
         self.auth()
         for path in ("/urano/v1/native/","/urano/v1/native/montara.js"):
             self.assertEqual(self.client.get(
                 path,base_url="https://evil.test").status_code,403)
+
+    def test_revoked_session_returns_to_google_without_serving_private_assets(self):
+        self.auth()
+        self.sessions.revoke(self.issued.token)
+        page=self.client.get("/urano/v1/native/",base_url=ORIGIN)
+        self.assertEqual(page.status_code,302)
+        self.assertEqual(page.location,"/urano/v1/google/start")
+        self.assertEqual(self.client.get("/urano/v1/native/montara.js",base_url=ORIGIN).status_code,401)
 
     def test_unknown_assets_dotfiles_and_traversal_not_served(self):
         self.auth()
