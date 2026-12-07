@@ -31,9 +31,11 @@ def main():
     from spherical_proxy import preserve_panorama
     preserve_panorama(source,probe)
     home=out/'companion';home.mkdir(exist_ok=True)
+    projects=out/'projects';projects.mkdir(exist_ok=True)
     port,hport=free_port(),free_port();url=f'http://127.0.0.1:{port}';base=f'http://127.0.0.1:{hport}'
     env={**os.environ,'MONTARA_COMPANION_HOME':str(home),'MONTARA_COMPANION_PORT':str(hport),
-         'MONTARA_COMPANION_ROOTS':str(media),'OMP_NUM_THREADS':'2','OPENBLAS_NUM_THREADS':'2'}
+         'MONTARA_COMPANION_ROOTS':str(media),'MONTARA_COMPANION_PROJECTS':str(projects),
+         'OMP_NUM_THREADS':'2','OPENBLAS_NUM_THREADS':'2'}
     logs=[(out/'server.log').open('w'),(out/'companion.log').open('w')]
     procs=[subprocess.Popen([sys.executable,str(ROOT/'app.py'),'--port',str(port),'--data',str(out/'data'),'--no-samples'],cwd=ROOT,env=env,stdout=logs[0],stderr=subprocess.STDOUT),
            subprocess.Popen([sys.executable,str(ROOT/'companion/companion.py')],cwd=ROOT,env=env,stdout=logs[1],stderr=subprocess.STDOUT)]
@@ -50,7 +52,6 @@ def main():
             browser=pw.chromium.launch();page=browser.new_page(viewport={'width':1280,'height':900})
             page.on('pageerror',lambda e:print('BROWSER',e,flush=True))
             page.route('**/companion.js',lambda r:r.fulfill(body=(ROOT/'web/companion.js').read_text().replace('http://127.0.0.1:47820',base),content_type='application/javascript'))
-            page.route(base+'/projects',lambda r:r.fulfill(json=None,headers={'Access-Control-Allow-Origin':url}))
             # Any original-video fallback must fail this journey rather than authorize it.
             page.on('dialog',lambda d:(_ for _ in ()).throw(AssertionError(d.message)))
             page.goto(url);page.locator('#mode').wait_for(state='visible',timeout=30000)
@@ -81,6 +82,9 @@ def main():
             page.on('request',lambda request:mixer_requests.append(request.url) if '/montara/mix' in request.url else None)
             page.wait_for_function("!document.querySelector('#cameras').hidden || /Could not|different songs|several songs|failed/i.test(document.querySelector('#toast:not([hidden])')?.textContent || '') || document.querySelector('#failed:not([hidden])')",timeout=600000)
             assert page.locator('#cameras').is_visible(),page.locator('#toast').inner_text()
+            local=page.evaluate('state.localProject')
+            assert local and (Path(local['folder'])/'montara-project.json').is_file()
+            assert Path(local['folder']).is_relative_to(projects)
             assert page.evaluate('fullSession.data.songs.filter(s=>s.selected).length')==1
             song=page.evaluate('fullSession.data.songs.find(s=>s.selected)')
             session_id=page.evaluate('fullSession.id')
