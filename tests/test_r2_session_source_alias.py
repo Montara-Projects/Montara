@@ -25,6 +25,20 @@ def test_session_alias_recovers_cold_compact_upload_without_uploading_original(t
     assert cold.referenced_media_path(str(alias.relative_to(root)))==media
 
 
+@pytest.mark.parametrize('suffix',['.ogg','.mp3','.flac','.wav'])
+def test_actual_session_inspection_uses_pcm_name_with_exact_compressed_source(tmp_path,suffix):
+    root=tmp_path/'owner';r2=setup(root);media,alias,work=session(root)
+    # Match mixer_adapter.session's real inspect result: file=<stem>.wav,
+    # path=Sessions/.../tracks/<stem>.<source extension>.
+    alias.unlink();alias=work/'tracks'/('Original'+suffix);alias.symlink_to(media)
+    state=json.loads((work/'session.json').read_text())
+    state['tracks']=[{'file':alias.stem+'.wav','path':str(alias)}]
+    (work/'session.json').write_text(json.dumps(state))
+    r2.archive_workspace_media(media);media.unlink()
+    assert r2.hydrate_workspace([work])['files']==1
+    assert alias.read_bytes()==b'preserved compact preview'
+
+
 @pytest.mark.parametrize('invalid',['unlisted','wrong_id','incomplete','foreign','linked_manifest','different_alias'])
 def test_session_alias_requires_same_owner_completed_upload_and_exact_manifest(tmp_path,invalid):
     root=tmp_path/'owner';r2=setup(root);media,alias,work=session(root);m=work/'session.json';state=json.loads(m.read_text())

@@ -231,8 +231,13 @@ class PrivateR2S3Storage:
                 state=json.loads(manifest.read_text())
                 if (state.get('id')!=relative.parts[1] or not isinstance(state.get('tracks'),list) or
                         not any(isinstance(t,dict)and t.get('path')==str(referenced)and
-                                t.get('file')==referenced.name for t in state['tracks'])):
+                                t.get('file') in (referenced.name,referenced.stem+'.wav')
+                                for t in state['tracks'])):
                     raise R2StorageConfigurationError('unregistered Session source')
+                # Session inspection names the extracted mixer track <stem>.wav
+                # even when its exact registered source remains compact .ogg
+                # (or MP3/FLAC). The source path, completed upload and Owner
+                # checks below remain authoritative; this is not a free alias.
             target=referenced.resolve(strict=False)
             try:target_relative=target.relative_to(self._root)
             except ValueError:raise R2StorageConfigurationError('foreign Mixer source')
