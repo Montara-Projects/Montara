@@ -32,3 +32,6 @@ e466629 / APIab348e8 / renderer2b02cab / Companion0.6.16 / Mixerf15ff91. 12/12 v
 
 ## 08/12 — P0 importación: finish frío R2
 15 registros completos compactos con recibos catálogo y tamaños iguales, todos sin bytes locales; finish500 confirmado sf.info. Candidato local fix/jm-cold-upload-finish-20261208 52 PASS Mac /86 PASS+30 subtests Linux. Recuperar sólo Uploads/id antes de finish, guard missing/decoder409. No retransferir ni borrar. Runtime e466629 intacto; worker real activo durante diagnóstico. Cierre seguro/activación/prueba pública pendiente. Ver JM_COLD_UPLOAD_FINISH_20261208.md.
+
+## 08/12 — P0 sesión y finish frío desplegados
+2d26e90 / ab348e8 / renderer2b02cab / Companion0.6.16. 77 Mac+2subtests y111 Linux+32subtests PASS, 4065 metadatos SHA iguales, SQLite backup íntegro. HTTPS sintético: refresh estable, versión200/CSRF inválido403, 2/2 Opus cold replay mismo id/SHA/metadata, 0 bytes retransmitidos, cierre2,482/2,537s y revocación PASS; 0 workers. Candidato activo sólo JM, rollback e466629 preparado. VM arrancada para aceptación. Pendiente prueba humana con15 pistas reales; no certificar Golden general. Ver JM_UPLOAD_SESSION_PUBLIC_20261208.md.

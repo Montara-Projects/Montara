@@ -1,0 +1,304 @@
+{
+  "deployment": {
+    "activated": true,
+    "montara": "2d26e90ffd3a9bdf30b27f2c558b2d2204243d66",
+    "engine": "ab348e8f77f397e03cea2006343bdacb3347601c",
+    "metadata_identical": 4065,
+    "namespace_unchanged": true,
+    "protected_services_unchanged": true,
+    "health": true,
+    "rollback_release": "e4666294b60ebe71e0c33e770a0ba7d88068648b",
+    "workers_at_end": false
+  },
+  "public": {
+    "release": "2d26e90ffd3a9bdf30b27f2c558b2d2204243d66",
+    "scope": "Public HTTPS: same-session refresh and replay of cold compact Opus uploads, temporary synthetic Owner",
+    "owners": {
+      "A": {
+        "csrf_stable_two_refreshes": true,
+        "invalid_csrf_403": true,
+        "companion_version_200": true,
+        "initial_uploads": 2,
+        "first_close": {
+          "seconds": 2.482,
+          "http": [
+            202,
+            202,
+            202,
+            202,
+            200
+          ],
+          "confirmed": true
+        },
+        "cold_replay": [
+          {
+            "same_id": true,
+            "same_bytes_sha256": true,
+            "same_metadata": true,
+            "retransmitted_bytes": 0,
+            "duration": 2.0,
+            "unrelated_uploads_still_cold": true
+          },
+          {
+            "same_id": true,
+            "same_bytes_sha256": true,
+            "same_metadata": true,
+            "retransmitted_bytes": 0,
+            "duration": 2.0,
+            "unrelated_uploads_still_cold": true
+          }
+        ],
+        "final_close": {
+          "seconds": 2.537,
+          "http": [
+            202,
+            202,
+            202,
+            202,
+            200
+          ],
+          "confirmed": true
+        },
+        "session_revoked": true
+      }
+    },
+    "pass": true,
+    "timings": [
+      {
+        "owner": "A",
+        "operation": "session-refresh",
+        "http": 200,
+        "seconds": 0.203
+      },
+      {
+        "owner": "A",
+        "operation": "session-refresh",
+        "http": 200,
+        "seconds": 0.121
+      },
+      {
+        "owner": "A",
+        "operation": "ensure",
+        "http": 202,
+        "seconds": 0.11
+      },
+      {
+        "owner": "A",
+        "operation": "ensure",
+        "http": 202,
+        "seconds": 0.283
+      },
+      {
+        "owner": "A",
+        "operation": "ensure",
+        "http": 202,
+        "seconds": 0.27
+      },
+      {
+        "owner": "A",
+        "operation": "ensure",
+        "http": 202,
+        "seconds": 0.098
+      },
+      {
+        "owner": "A",
+        "operation": "ensure",
+        "http": 202,
+        "seconds": 0.148
+      },
+      {
+        "owner": "A",
+        "operation": "ensure",
+        "http": 202,
+        "seconds": 0.12
+      },
+      {
+        "owner": "A",
+        "operation": "ensure",
+        "http": 202,
+        "seconds": 0.076
+      },
+      {
+        "owner": "A",
+        "operation": "ensure",
+        "http": 200,
+        "seconds": 0.111
+      },
+      {
+        "owner": "A",
+        "operation": "rpc",
+        "http": 200,
+        "seconds": 0.115
+      },
+      {
+        "owner": "A",
+        "operation": "rpc",
+        "http": 403,
+        "seconds": 0.106
+      },
+      {
+        "owner": "A",
+        "operation": "rpc",
+        "http": 201,
+        "seconds": 0.171
+      },
+      {
+        "owner": "A",
+        "operation": "rpc",
+        "http": 200,
+        "seconds": 0.136
+      },
+      {
+        "owner": "A",
+        "operation": "rpc",
+        "http": 200,
+        "seconds": 2.565
+      },
+      {
+        "owner": "A",
+        "operation": "rpc",
+        "http": 201,
+        "seconds": 0.19
+      },
+      {
+        "owner": "A",
+        "operation": "rpc",
+        "http": 200,
+        "seconds": 0.142
+      },
+      {
+        "owner": "A",
+        "operation": "rpc",
+        "http": 200,
+        "seconds": 2.271
+      },
+      {
+        "owner": "A",
+        "operation": "close",
+        "http": 202,
+        "seconds": 0.154
+      },
+      {
+        "owner": "A",
+        "operation": "close",
+        "http": 202,
+        "seconds": 0.079
+      },
+      {
+        "owner": "A",
+        "operation": "close",
+        "http": 202,
+        "seconds": 0.089
+      },
+      {
+        "owner": "A",
+        "operation": "close",
+        "http": 202,
+        "seconds": 0.079
+      },
+      {
+        "owner": "A",
+        "operation": "close",
+        "http": 200,
+        "seconds": 0.08
+      },
+      {
+        "owner": "A",
+        "operation": "ensure",
+        "http": 202,
+        "seconds": 0.057
+      },
+      {
+        "owner": "A",
+        "operation": "ensure",
+        "http": 202,
+        "seconds": 0.074
+      },
+      {
+        "owner": "A",
+        "operation": "ensure",
+        "http": 202,
+        "seconds": 0.09
+      },
+      {
+        "owner": "A",
+        "operation": "ensure",
+        "http": 202,
+        "seconds": 0.095
+      },
+      {
+        "owner": "A",
+        "operation": "ensure",
+        "http": 202,
+        "seconds": 0.089
+      },
+      {
+        "owner": "A",
+        "operation": "ensure",
+        "http": 200,
+        "seconds": 0.121
+      },
+      {
+        "owner": "A",
+        "operation": "rpc",
+        "http": 200,
+        "seconds": 0.142
+      },
+      {
+        "owner": "A",
+        "operation": "rpc",
+        "http": 200,
+        "seconds": 0.505
+      },
+      {
+        "owner": "A",
+        "operation": "rpc",
+        "http": 200,
+        "seconds": 0.082
+      },
+      {
+        "owner": "A",
+        "operation": "rpc",
+        "http": 200,
+        "seconds": 0.451
+      },
+      {
+        "owner": "A",
+        "operation": "close",
+        "http": 202,
+        "seconds": 0.214
+      },
+      {
+        "owner": "A",
+        "operation": "close",
+        "http": 202,
+        "seconds": 0.073
+      },
+      {
+        "owner": "A",
+        "operation": "close",
+        "http": 202,
+        "seconds": 0.066
+      },
+      {
+        "owner": "A",
+        "operation": "close",
+        "http": 202,
+        "seconds": 0.067
+      },
+      {
+        "owner": "A",
+        "operation": "close",
+        "http": 200,
+        "seconds": 0.116
+      }
+    ]
+  },
+  "ledger": [
+    [
+      "stopped",
+      76
+    ]
+  ],
+  "workers_active": 0
+}
