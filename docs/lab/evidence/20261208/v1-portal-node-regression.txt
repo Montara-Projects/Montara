@@ -1,0 +1,158 @@
+✔ Companion download is a single native pkg, never a ZIP/script bundle (3.255956ms)
+✔ Native installer runs pinned video updater as logged-in user, not root (0.420812ms)
+✔ Installer refuses to stop an active Companion render (0.229719ms)
+✔ Installer scripts pass shell parser (55.841693ms)
+✔ Installer scripts are readable after dropping privileges and failures are logged (0.338315ms)
+✔ An already-running matching Companion must not be launched again (0.260536ms)
+✔ A stale listener can only be stopped if idle and owned by the installing user (0.33883ms)
+✔ The previous KeepAlive agent is unloaded before touching installed files (0.370847ms)
+✔ Verification uses read-only health JSON without launchctl/sudo stdin forwarding (0.400787ms)
+✔ Exact engine and stable managed listener determine success (0.522033ms)
+✔ macOS validates the actual threaded HTTP date formatter before selecting Python (299.170001ms)
+✔ explicit connection action is available without probing on Mozilla/5.0 (X11; Linux x86_64) (15.39869ms)
+✔ explicit connection action is available without probing on Mozilla/5.0 (Windows NT 10.0; Win64; x64) (2.568232ms)
+✔ explicit connection action is available without probing on Mozilla/5.0 (Macintosh; Intel Mac OS X) (2.244264ms)
+✔ audio selection establishes readiness before Full Session upload (9.107907ms)
+✔ audio selection establishes readiness for Music/Mixer song mode (7.715202ms)
+✔ denied permission does not create background network traffic (2.100615ms)
+✔ Show audio does not acquire a new Companion dependency (1.884301ms)
+✔ Check again explicitly probes loopback even when permission is prompt (10.099791ms)
+✔ blocked permission and inaccessible connection are distinct (4.745598ms)
+✔ invalid health is not a connected renderer (2.488819ms)
+✔ central status distinguishes connected, incompatible, blocked and unreachable (8.675184ms)
+✔ only the central connection action remains and export keeps compatibility checks (8.181058ms)
+✔ revoked browser permission clears a previously connected cached health without probing (2.957357ms)
+✔ Push pans horizontally at zoom 1 inside the actual 9:16 crop (5.996057ms)
+✔ horizontal and vertical controls preserve zoom and each other (1.822887ms)
+✔ changing one framing controller does not change another shot (5.033896ms)
+✔ 360 projection uses the selected output aspect, not fixed landscape (2.369204ms)
+✔ Montara JavaScript parses (12.50486ms)
+✔ loader provides a reachable accessible transport (2.746825ms)
+✔ transport controls only the original range player (0.653073ms)
+✔ music stops when leaving the loading screen (0.632343ms)
+✔ Music camera editor uses English labels and one name field, never musician allocation lists (4.503342ms)
+✔ Switching cameras resets the preview from the selected camera, not the prior shot (0.323564ms)
+✔ Saved musician buttons apply a view only to the current selected shot (0.339891ms)
+✔ saving a local file surfaces the actual Companion HTTP status and error (24.454334ms)
+✔ Native export recovers only unknown project errors by reselecting local destination (0.92994ms)
+✔ montara client JavaScript parses (21.729342ms)
+✔ original camera lookup is bounded, and complete video downloads are sequential (1.25155ms)
+✔ bar display waits for a real started shot (0.299979ms)
+✔ native status uses phase and elapsed time (0.454713ms)
+✔ percentage text is not inside the animated zoom wrapper (0.380845ms)
+✔ Companion shows explicit pre-render phases before the FFmpeg export (0.972971ms)
+✔ cold recovery polls real pending state and shares admission with concurrent calls (103.674966ms)
+✔ real failure is surfaced; no unqualified 503 is silently retried (2.504369ms)
+✔ authenticated close helper waits for cold readiness before sending generation (5.239908ms)
+✔ video private media does not emit unavailable while authorized bytes are pending (6.607884ms)
+✔ image private media does not emit unavailable while authorized bytes are pending (2.679798ms)
+✔ audio private media does not emit unavailable while authorized bytes are pending (2.880412ms)
+✔ error return reveals retained Footage even when optional cleanup fails (5.598809ms)
+✔ Continue on a reopened private edit updates that edit and never creates another project (2.249296ms)
+✔ phase recovery follows last valid phase, never starts finished work (6.461372ms)
+✔ draft survives save and fresh UI state; project and revisions accompany writes (1.996499ms)
+✔ reopening does not save loading phase or overwrite saved captions (2.747182ms)
+✔ render music has a visible icon and accessible labels (2.422842ms)
+✔ music play button toggles icons with pressed state, no text replacement (0.358664ms)
+✔ saved 35 second reel preserves existing plan and camera settings (5.089756ms)
+✔ changed range, aspect or invalidated edit cannot bypass preparation (6.91247ms)
+✔ cold recovery reads canonical camera settings and does not reset saved master range (0.433879ms)
+✔ unchanged legacy camera defaults do not invalidate an existing edit (5.740319ms)
+✔ Stage starts the ready master and video and survives normal buffering (19.051165ms)
+✔ Startup buffers a bounded three-shot lead before playback (12.714542ms)
+✔ Rounded real Stage cut endpoints cannot loop the previous shot (4.095607ms)
+✔ Private master metadata must arrive before video playback starts (5.561184ms)
+✔ Stop while the private master loads never starts playback later (6.534691ms)
+✔ Private master failure stays visible and never starts silent video (2.812352ms)
+✔ uncertified continuous review creates no player, audio or network work by default (2.23955ms)
+✔ Montara client syntax still parses (10.332695ms)
+✔ loading hover previews never makes completed thumbnails busy (0.670855ms)
+✔ targeted shot save still sends the requested index (0.675542ms)
+✔ obsolete reminder is removed while the real version endpoint remains (0.965447ms)
+✔ recalling a saved POV restores its independent curve and clears stale motion (8.627257ms)
+✔ Stage editor JavaScript parses (5.185173ms)
+✔ Stage framing Save explicitly restricts the patch to one shot (0.7955ms)
+✔ musician memory remains explicit and opt-in (0.296767ms)
+✔ each Stage shot has a movement checkbox, saved without touching siblings (0.288965ms)
+✔ Companion native recipe keeps the movement choice for each shot (0.934389ms)
+✔ ready Stage shot needs one render-scoped request only (7.787152ms)
+✔ pending shot gets one early read-only scoped check and fallback poll (2.051107ms)
+✔ failed picture does not trigger another request (1.853553ms)
+✔ new project/generation cannot receive the delayed check (2.080702ms)
+✔ concurrent mutation or reopened dialog suppresses early read (3.504017ms)
+✔ transient failure releases the refresh guard and retains polling (2.209693ms)
+✔ Push retains existing single refresh semantics (1.947949ms)
+✔ new project with pending frames regains ordinary polling (1.337157ms)
+✔ queued scoped refresh cannot cross project identity (1.627389ms)
+JM_AUDIO_OWNER_UI_STATIC_PASS
+✔ tests/test_audio_projects_owner_ui.cjs (234.789367ms)
+✔ session import limits preparation AND transfer to three slots (15.022101ms)
+MAIN_JM_PROMOTION_PLAN_STATIC_PASS
+✔ tests/test_main_jm_promotion_plan.cjs (224.745507ms)
+MIXER_CHANNEL_GROUPS_PASS 12_instruments_manual_override_stereo_drums_voices_link_unlink
+✔ tests/test_mixer_channel_groups.cjs (287.38779ms)
+PAN MODEL PASS: unique pairing, no ambiguous pairing, explicit pan and choir group
+✔ tests/test_mixer_pan_recovery.cjs (234.847482ms)
+✔ saved identity survives renamed proxy paths; basename guesses are rejected (5.106707ms)
+✔ optional insert omission retains exact master clock and records decision (2.377258ms)
+✔ required shots block; optional shots preserve time even without camera coverage (0.76453ms)
+✔ unused missing source does not block the plan (0.322273ms)
+✔ 80 saved shots with 16 missing Tune Up inserts yield one warning and exact clocks (1.490388ms)
+H3_NATIVE_BROWSER_BRIDGE_PASS startup-lazy, csrf, owner-worker, new, secured-thumbnail-blob, blocked-routes
+✔ tests/test_native_owner_browser_bridge.cjs (563.564668ms)
+7 session-video matching scenarios passed
+10 camera-window safety scenarios passed
+5 restored-session routing scenarios passed
+Push wrapper preserves Stage master completion
+✔ tests/test_session_video.cjs (223.533887ms)
+✔ silent footage is separate from uncertain cameras; filler does not need sync (5.094948ms)
+✔ high confidence cannot rescue nonoverlap, missing results or invalid times (0.444107ms)
+✔ FER real incident: trim 98–132s does not overlap camera offset 207s (0.499556ms)
+✔ preflight respects camera eligibility and fillers (0.293611ms)
+✔ preflight validates window and overlap boundary (0.710715ms)
+✔ confirmed discontinuous ranges reject uncovered gaps and scalar-only false positives (1.200674ms)
+✔ confirmed clip-local ranges use master offset, including negative offsets (0.597236ms)
+✔ invalid confirmed range records fall back to scalar like Engine; ineligible cameras do not count (0.488867ms)
+TRACK_TYPES_SOURCE_LABEL_PASS
+✔ tests/test_track_types_browser_api.cjs (218.895314ms)
+✔ companion.js parses (2.774029ms)
+✔ companion.js records phase durations without source filenames (0.708962ms)
+✔ resumable-upload.js parses (1.042611ms)
+✔ resumable-upload.js records phase durations without source filenames (0.236656ms)
+✔ a dropped response body retries only the ready proxy read (63.910143ms)
+COMPANION_BROWSER_BRIDGE_PASS success 5 1
+COMPANION_BROWSER_BRIDGE_PASS missing 2 0
+COMPANION_BROWSER_BRIDGE_PASS failed 4 0
+URANO_BROWSER_COMPANION_CONTRACT_PASS: 3 cases, actual browser functions, mocked HTTP
+✔ tests/urano_companion_browser_bridge.cjs (308.034317ms)
+U3C_POLICY no_companion_2MiB none no transfer
+U3C_POLICY no_companion_10MiB none no transfer
+U3C_POLICY no_companion_300MiB none no transfer
+U3C_POLICY companion_missing_10MiB none no transfer
+U3C_POLICY companion_missing_300MiB none no transfer
+U3C_POLICY proxy_read_failed_no_original_prompt none no transfer
+U3C_POLICY companion_failed_300MiB none no transfer
+U3C_POLICY companion_ffmpeg_throws_300MiB none no transfer
+U3C_POLICY companion_success_300MiB proxy /montara/uploads
+U3C_POLICY restored_small_no_companion_10MiB none no transfer
+U3C_POLICY restored_small_missing_original_300MiB none no transfer
+U3C_POLICY restored_small_no_companion_explicit_test_10MiB original /montara/uploads
+U3C_POLICY renamed_proxy_lookalike none no transfer
+U3C_POLICY manual_no_companion_2MiB original /api/v1/wizard/upload
+U3C_POLICY manual_no_companion_300MiB_rejected none no transfer
+U3C_POLICY manual_failed_proxy_300MiB_rejected none no transfer
+U3C_POLICY small_master_uses_registered_upload original /montara/uploads
+U3C_POLICY small_stage_audio_unchanged original /api/v1/wizard/upload
+U3C_POLICY legacy_stage_audio_10MiB original /montara/uploads
+URANO_U3C_MANUAL_FALLBACK_PASS: 19 mocked cases; silent original uploads blocked, explicit test consent retains upload.
+✔ tests/urano_u3a_upload_baseline.cjs (238.611597ms)
+PASS 9 lyric quality cases + preserve existing captions + installed-model selection
+✔ tests/whisper-lyrics-quality.test.cjs (207.06632ms)
+ℹ tests 115
+ℹ suites 0
+ℹ pass 115
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1567.188314

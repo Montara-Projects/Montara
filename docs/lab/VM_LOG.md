@@ -155,3 +155,5 @@ Una línea por acción de administrador (`sudo`). Sin contraseñas, tokens ni ll
 -08/12/2026 JM/misma autorización:benchmark Brave porHTTPS sobre muestras propias,cierreOwnergen9/ledgerstopped/cgroupvacío yevicciónR2;revocadas5sesiones temporales. Fuente yedición de proyectos reales sin cambio.
 
 - 2026-12-08 · JM · confirmación 3f8708c activo; ensayo HTTPS CFR30 sobre Owner sintético nuevo, dos intentos cerrados 202→200 y revocados (1,789s/3,47s), 3ventanas exactas y receta native2b02cab, wrapper local 129frames/4,30s SHA idéntico. Candidato retime plano cd7bc76 local, 33PASS; 71PASS/5FAIL heredadas360 baseline confirmado. 0workers/28GiB al final, MAIN activo61a57fd sin intervención. Sin despliegue; G16 local acotada, plan MAIN preparado. No se certifica V1 general.
+
+- 2026-12-08 · JM · release e466629 / Engineab348e8 / renderer2b02cab verificado y activado sólo JM, 3455 metadatos idénticos/SQLite íntegro/namespace inmutable/servicios protegidos intactos. Cuatro previews retime públicas exactas, cierre4,075s, sesión QA revocada y 0 workers final. Rollback3f8708c preparado, no ejecutado. Sin cambios MAIN/FER/Core/G14–G16 ni originales reales.

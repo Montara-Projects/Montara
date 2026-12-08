@@ -1,0 +1,82 @@
+{
+  "deployment": {
+    "activated": true,
+    "montara": "e4666294b60ebe71e0c33e770a0ba7d88068648b",
+    "engine": "ab348e8f77f397e03cea2006343bdacb3347601c",
+    "metadata_identical": 3455,
+    "namespace_unchanged": true,
+    "protected_services_unchanged": true,
+    "health": true,
+    "rollback_release": "3f8708c3548a6a5869c3fefcc7053eac63093e3f",
+    "workers_at_end": false
+  },
+  "public": {
+    "release": "e4666294b60ebe71e0c33e770a0ba7d88068648b",
+    "scope": "Public Stage sphere and Push flat retimed previews, two synthetic projects, one temporary QA identity",
+    "cases": [
+      {
+        "platform": "youtube",
+        "sphere": true,
+        "moving": false,
+        "speed": 0.5,
+        "start_frame": 9,
+        "frames": 30,
+        "audio_seconds": 1.0,
+        "sequence_exact": true,
+        "preview_sha256": "b8a960cac0fd056cd4ddcbadb580cde3846a2c9853d32a8e5b57a227dcd3d2e6"
+      },
+      {
+        "platform": "youtube",
+        "sphere": true,
+        "moving": true,
+        "speed": 2.0,
+        "start_frame": 9,
+        "frames": 30,
+        "audio_seconds": 1.0,
+        "sequence_exact": true,
+        "preview_sha256": "ed405e17810851e7bb8d3ac8f050d909014ba89e0ef8f15b6c07e650f4b290ba"
+      },
+      {
+        "platform": "reel",
+        "sphere": false,
+        "moving": false,
+        "speed": 0.5,
+        "start_frame": 9,
+        "frames": 30,
+        "audio_seconds": 1.0,
+        "sequence_exact": true,
+        "preview_sha256": "51b8cae57c0ab9bafc41cca5995b6c05ca26bec725f2259f063b93b77181d639"
+      },
+      {
+        "platform": "reel",
+        "sphere": false,
+        "moving": false,
+        "speed": 2.0,
+        "start_frame": 9,
+        "frames": 30,
+        "audio_seconds": 1.0,
+        "sequence_exact": true,
+        "preview_sha256": "db50ffcd3406d85ed43f5ac2fd60bb85c484c9e8102d22e7cd26a23d2b04c40d"
+      }
+    ],
+    "native_recipe_engine": "2b02cab44cd2619eaaac423b13dd6a1aee6b5809",
+    "originals_unchanged": true,
+    "plans_unchanged": true,
+    "final_close": {
+      "seconds": 4.075,
+      "http": [
+        202,
+        202,
+        202,
+        202,
+        202,
+        202,
+        202,
+        200
+      ],
+      "confirmed": true
+    },
+    "session_revoked": true
+  },
+  "workers_active": 0
+}
