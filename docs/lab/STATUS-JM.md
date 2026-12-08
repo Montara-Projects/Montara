@@ -23,3 +23,6 @@ Actualizado: 08/12/2026. Rama fix/jm-release-candidate-20261208.
 - G14 inmutable: reference/jm-stage-push-2026-12-03. No se altera.
 - Stage final G14 permanece Companion/Mac; no afirmar R2 de ese MP4. PushG14/R2 conserva evidencia previa.
 - Detalle: JM_RELEASE_CERTIFICATION_20261208.md. Ninguna aceptación humana nueva atribuida a tests sintéticos.
+
+## 08/12 — precisión pública y siguiente gate D
+Runtime 3f8708c / API9a25f8c / renderer2b02cab confirmado. HTTPS full-shot 3 ventanas exactas + recipe pública→wrapper nativo129frames/4,30s, SHA f8278d79..., cierre3,47s y revocación PASS; G16 referencia acotada, no Golden general. 71 regresiones PASS/5 FAIL heredadas360 confirmadas en83e7088. VFR una muestra PASS; retime0,5/2 FAIL reproducido y candidato plano cd7bc76 33PASS local, sin deploy. Pendiente resto D y V1. Consolidación MAIN preparada no activada (27 drop-ins MAIN vs3 JM; comparación Git local 169archivos/124commits). Informes JM_D_PRECISION_CERTIFICATION_20261208.md y JM_MAIN_CONSOLIDATION_PREPARATION_20261208.md. 0workers/28GiB; no cambios en MAIN/FER/Core/Companion ni proyectos reales.

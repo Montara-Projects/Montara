@@ -1,0 +1,24 @@
+{
+  "scope": "Actual HTTPS native recipe and native wrapper, isolated synthetic originals; not a browser-initiated render",
+  "public_release": "3f8708c3548a6a5869c3fefcc7053eac63093e3f",
+  "renderer": "2b02cab44cd2619eaaac423b13dd6a1aee6b5809",
+  "preview_and_final_interior_frames": [
+    62,
+    63,
+    64,
+    65,
+    66,
+    67,
+    68,
+    95,
+    62
+  ],
+  "frame_count": 129,
+  "video_duration": "4.300000",
+  "audio_duration": "4.300000",
+  "sha256": "f8278d793ae61f01be0b25fb9035d823234ba0bd37a0d3ac6a0574f49224dbd1",
+  "full_decode": true,
+  "originals_unchanged": true,
+  "elapsed_seconds": 16.033,
+  "fixture_retry": "canonical /private/tmp path; initial /tmp symlink lookup failed"
+}

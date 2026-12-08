@@ -1,0 +1,43 @@
+FFFFF                                                                    [100%]
+=================================== FAILURES ===================================
+___ test_automatic_plan_restores_zero_weight_performers_and_opens_on_singer ____
+tests/test_spherical_native_motion.py:51: in test_automatic_plan_restores_zero_weight_performers_and_opens_on_singer
+    assert len({segment['spherical_shot'].get('movement') for segment in segments}) == 8
+E   AssertionError: assert 6 == 8
+E    +  where 6 = len({'pan_right', 'close_hold', 'pull_out', None, 'push_in', 'reveal'})
+_______________ test_spherical_proxy_fallback_keeps_v360_sendcmd _______________
+tests/test_export.py:471: in test_spherical_proxy_fallback_keeps_v360_sendcmd
+    rendered_from = _render_segment(
+core/render_watchdog.py:208: in guarded
+    result = render(*args, **call_kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+core/stages/export.py:2368: in _render_segment
+    source, using_spherical_proxy = _spherical_export_source_info(project, base_source, segment, progress_callback)
+                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+core/stages/export.py:2274: in _spherical_export_source_info
+    raise FFmpegError("Could not create the spherical export proxy")
+E   core.ffmpeg.FFmpegError: Could not create the spherical export proxy
+_____________ test_spherical_pan_steps_keep_angle_increments_small _____________
+tests/test_export.py:653: in test_spherical_pan_steps_keep_angle_increments_small
+    assert pan_yaws == []
+E   assert [22.0, 24.0, ....0, 32.0, ...] == []
+E     
+E     Left contains 12 more items, first extra item: 22.0
+E     Use -v to get more diff
+____________ test_continuous_spherical_segments_keep_cut_count_flat ____________
+tests/test_export.py:718: in test_continuous_spherical_segments_keep_cut_count_flat
+    assert render_segments[1]["spherical_shot"]["previous_shot"]["type"] == "singer"
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'previous_shot'
+_ test_normal_landmark_fov_stays_natural_and_reaches_v360_unchanged_when_in_range _
+tests/test_export.py:930: in test_normal_landmark_fov_stays_natural_and_reaches_v360_unchanged_when_in_range
+    assert _effective_flat_fov({"type": "audience", "fov": 111.4}) == 111.4
+E   AssertionError: assert 110.0 == 111.4
+E    +  where 110.0 = _effective_flat_fov({'type': 'audience', 'fov': 111.4})
+=========================== short test summary info ============================
+FAILED tests/test_spherical_native_motion.py::test_automatic_plan_restores_zero_weight_performers_and_opens_on_singer
+FAILED tests/test_export.py::test_spherical_proxy_fallback_keeps_v360_sendcmd
+FAILED tests/test_export.py::test_spherical_pan_steps_keep_angle_increments_small
+FAILED tests/test_export.py::test_continuous_spherical_segments_keep_cut_count_flat
+FAILED tests/test_export.py::test_normal_landmark_fov_stays_natural_and_reaches_v360_unchanged_when_in_range
+5 failed in 2.85s

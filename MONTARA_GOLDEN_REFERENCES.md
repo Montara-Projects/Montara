@@ -212,3 +212,9 @@ El catálogo conserva hechos y límites; **“mejor referencia encontrada” no 
 - PASS público:2Owners nuevos concurrentes,vídeo+audio,R2coldSHA,aislamiento403/CSRF403,DynamicUser/PrivateNetwork,cierre202→200 yevicción verificada. Rollbackdea5878 probado con medios sóloR2.
 - Brave frío:5Save/5Swap,10aislamientos;imagenSave3,620s frente6,337s,Swap2,557s.15tomas/tiempos preservados,0workers QA al terminar.
 - Evidencia:docs/lab/JM_RELEASE_CERTIFICATION_20261208.md y evidence/20261208. Conserva referencia operativa del namespace y cierre seguro;no sustituyeG14 ni acredita un nuevo Stage/Push E2E humano completo. PrecisiónCFR30 en candidato separado,no incluida.
+
+## G16 — LAB-JM Stage CFR30: preview pública y receta nativa (08/12/2026, alcance acotado)
+- Montara 3f8708c3548a6a5869c3fefcc7053eac63093e3f, API9a25f8c31f81264eda574e5bb6b11dda73c78445, renderer2b02cab44cd2619eaaac423b13dd6a1aee6b5809, Mixerf15ff91, Companion0.6.16. Referencia local reference/jm-stage-cfr30-https-2026-12-08; no push/merge.
+- HTTPS Owner sintético autorizado: 3 ventanas full-shot exactas 62–68,95,62, audio correcto; receta HTTPS real consumida por wrapper nativo con originales SHA verificados. MP4 129frames/4,30s audio+video, interiores60:69 coinciden con preview, decode íntegro, SHA f8278d793ae61f01be0b25fb9035d823234ba0bd37a0d3ac6a0574f49224dbd1. Cierre3,47s/revocación PASS.
+- Alcance plano CFR30 PTS0 velocidad1, fixture; no browser-click→Companion E2E nuevo ni aceptación humana, 360/VFR/retime general ni Stage MP4 en R2. G14/G15 conservados. Retime plano cd7bc76 candidato independiente no desplegado; 5 fallos360 heredados reproducidos; NO Golden V1 general.
+- Evidencia: docs/lab/JM_D_PRECISION_CERTIFICATION_20261208.md y evidence/20261208.
