@@ -429,6 +429,12 @@ def register_resumable_upload(app, data_root, classify):
                     data['complete'] = True
                     save(work / 'upload.json', data)
                 path = work / data.get('restored', data['name'])
+                # A complete record is not proof that the local media cache
+                # is warm. The private gateway hydrates the exact upload
+                # before this call. If bytes remain unavailable, retain the
+                # record and return a retryable error, not a decoder 500.
+                if not path.is_file():
+                    return failure('Completed upload media is unavailable. Retry recovery; your original is unchanged.', 409)
                 if app.config.get('MONTARA_STORAGE_BACKEND') == 'r2':
                     # Set only by the trusted per-owner worker bootstrap. Never
                     # take bucket, credentials or tenant scope from request JSON.
@@ -447,8 +453,14 @@ def register_resumable_upload(app, data_root, classify):
                     save(work / 'upload.json', data)
                 if data.get('compact_preview'):
                     import soundfile as sf
+                    try:
+                        info = sf.info(str(path))
+                    except (OSError, RuntimeError):
+                        return failure('Could not read this audio preview. Retry recovery; your original is unchanged.', 409)
+                    if info.format != 'OGG' or info.subtype != 'OPUS' or info.frames <= 0:
+                        return failure('Could not read this audio preview.', 409)
                     return jsonify(master=[dict(path=str(path), name=path.name, kind='master',
-                        duration=sf.info(str(path)).duration)], videos=[], songs=[], ignored=[])
+                        duration=info.duration)], videos=[], songs=[], ignored=[])
                 return jsonify(classify([str(path)]))
         except ValueError as exc:
             return failure(str(exc), 404)

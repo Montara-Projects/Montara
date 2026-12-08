@@ -423,6 +423,15 @@ def native_owner_gateway_blueprint(
         try:
             if media_worker is not None:
                 references=['@active']
+                # A resumable upload may be complete but cold in R2, even
+                # when no project references it. The route has already passed
+                # the exact upload-id, method, Owner and generation checks.
+                # Restore only this upload's registered directory, never the
+                # entire Uploads tree or a path supplied in the request body.
+                if kind == 'upload-finish':
+                    upload = re.fullmatch(r'/montara/uploads/([a-f0-9]{32})/finish', upstream_path)
+                    if upload:
+                        references.append('Uploads/' + upload[1])
                 def cloud_references(value):
                     if isinstance(value,str) and value.startswith('/var/lib/'):references.append(value)
                     elif isinstance(value,dict):
