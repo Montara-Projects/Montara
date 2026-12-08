@@ -35,3 +35,6 @@ e466629 / APIab348e8 / renderer2b02cab / Companion0.6.16 / Mixerf15ff91. 12/12 v
 
 ## 08/12 — P0 sesión y finish frío desplegados
 2d26e90 / ab348e8 / renderer2b02cab / Companion0.6.16. 77 Mac+2subtests y111 Linux+32subtests PASS, 4065 metadatos SHA iguales, SQLite backup íntegro. HTTPS sintético: refresh estable, versión200/CSRF inválido403, 2/2 Opus cold replay mismo id/SHA/metadata, 0 bytes retransmitidos, cierre2,482/2,537s y revocación PASS; 0 workers. Candidato activo sólo JM, rollback e466629 preparado. VM arrancada para aceptación. Pendiente prueba humana con15 pistas reales; no certificar Golden general. Ver JM_UPLOAD_SESSION_PUBLIC_20261208.md.
+
+## 08/12 — P0 Mixer local
+Falso mismatch f15ff91 por bundle sin Git; además adaptadores locales antiguos. 09aded1 candidato manifiesto/adapter SHA/perfil JM separado/guard contra transferencia masiva por incompatibilidad; firma MP3 local y reuse reparados. 49 PASS Mac,118 Node PASS; mix sintético3 pistas exacto audio decodificado, no DSP servidor al reutilizar. Perfil Mac preparado e inactivo. Runtime2d26e90, worker real activo en último check; sin despliegue, gate cierre y prueba HTTPS pendiente. Ver JM_LOCAL_MIXER_COMPATIBILITY_20261208.md.
