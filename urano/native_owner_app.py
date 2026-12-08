@@ -77,7 +77,7 @@ def create_native_owner_api(private_dir: Path, *, settings: OIDCSettings,
         token=request.cookies.get(SESSION_COOKIE)
         if sessions.verify(token) is None:
             return jsonify(error="Authentication required"),401
-        csrf=sessions.rotate_csrf(token)
+        csrf=sessions.refresh_native_csrf(token)
         if csrf is None:
             return jsonify(error="Authentication required"),401
         response=jsonify(csrf=csrf)

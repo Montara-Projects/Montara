@@ -126,6 +126,26 @@ class SessionStore:
                     (_digest(csrf), _digest(token), timestamp))
         return csrf if result.rowcount == 1 else None
 
+    def refresh_native_csrf(self, token: str | None, *, now: int | None = None) -> str | None:
+        """Stable synchronizer token for tabs sharing a native Owner session.
+
+        Derive from the secret HttpOnly session token using a separate HMAC
+        domain. Only its digest is persisted; refresh never extends expiry.
+        A legacy random CSRF is replaced on the first native refresh. A new
+        login has a new secret and cannot share another session's CSRF.
+        Other applications retain their explicit rotation contract.
+        """
+        if not isinstance(token, str) or not _TOKEN_RE.fullmatch(token):
+            return None
+        timestamp = int(time.time()) if now is None else now
+        csrf = hmac.new(bytes.fromhex(token), b"montara/native-owner/csrf/v1",
+                        hashlib.sha256).hexdigest()
+        with self._connect() as db:
+            result = db.execute("""UPDATE urano_auth_sessions SET csrf_hash=?
+                    WHERE token_hash=? AND expires_at>?""",
+                    (_digest(csrf), _digest(token), timestamp))
+        return csrf if result.rowcount == 1 else None
+
     def revoke(self, token: str | None) -> None:
         if not isinstance(token, str) or not _TOKEN_RE.fullmatch(token):
             return
