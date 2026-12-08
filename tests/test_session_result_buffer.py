@@ -1,5 +1,6 @@
 """A slow MP3 transfer must not enable partial playback or restart finished players."""
 import re
+import os
 import mimetypes
 import subprocess
 import threading
@@ -21,7 +22,7 @@ def test_results_wait_for_complete_mp3_and_keep_players_across_polls(tmp_path):
     html = re.sub(r'<script\b[^>]*>.*?</script>', '', (ROOT / 'web/index.html').read_text(), flags=re.S)
     html = html.replace('</body>', '''<script>
       const $ = s => document.querySelector(s);
-      const renderFiles = () => {}, show = () => {}, toast = () => {};
+      let renderFiles = () => {}, registerProject = async () => {}; const state = {}, show = () => {}, toast = () => {};
       const escapeHtml = s => String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');
       const clock = s => Math.round(s) + 's';
       </script><script src="/full-session.js"></script></body>''')
@@ -53,7 +54,7 @@ def test_results_wait_for_complete_mp3_and_keep_players_across_polls(tmp_path):
     thread = threading.Thread(target=server.serve_forever, daemon=True); thread.start()
     try:
         with sync_playwright() as p:
-            browser = p.chromium.launch(headless=True)
+            browser = p.chromium.launch(headless=True, **({"executable_path": os.environ["MONTARA_TEST_CHROMIUM_EXECUTABLE"]} if os.environ.get("MONTARA_TEST_CHROMIUM_EXECUTABLE") else {}))
             page = browser.new_page()
             errors = []; page.on('pageerror', lambda e: errors.append(str(e)))
             page.goto(f'http://127.0.0.1:{server.server_port}/')
@@ -61,7 +62,7 @@ def test_results_wait_for_complete_mp3_and_keep_players_across_polls(tmp_path):
               fullSession.id = 'test';
               const songs = [1,2].map(id => ({id, name:'Song '+id, start:id*10, end:id*10+2, selected:true}));
               fullSession.data = {status:'rendering', songs, results:songs, track_files:['voice.wav','keys.wav']};
-              document.querySelector('#sessionReview').hidden = false;
+              document.querySelectorAll('section.screen').forEach(screen => screen.hidden = screen.id !== 'sessionReview');
               drawSessionResults(fullSession.data); paintSessionRender(fullSession.data);
             }''')
             assert blocked.wait(10)
@@ -69,14 +70,22 @@ def test_results_wait_for_complete_mp3_and_keep_players_across_polls(tmp_path):
             # Song 2 can be heard while song 1 is still downloading. No partial song-1 source.
             assert page.locator('[data-result="1"] audio').get_attribute('src') is None
             assert page.locator('[data-result="1"] audio').is_hidden()
-            assert page.locator('[data-result="1"] progress').is_visible()
-            assert page.locator('[data-render-song="1"]').get_attribute('aria-valuenow') != '100'
-            page.evaluate("window.secondPlayer = document.querySelector('[data-result=\"2\"] audio'); drawSessionResults(fullSession.data)")
+            # The current UI has a visible song bar; the legacy audio DOM
+            # remains hidden for complete-blob buffering. Assert the actual
+            # player gates rather than its obsolete visible progress row.
+            assert page.locator('[data-preview-play="1"]').is_visible()
+            assert page.locator('[data-preview-play="1"]').is_disabled()
+            assert page.locator('[data-preview-seek="1"]').get_attribute('aria-disabled') == 'true'
+            assert page.locator('[data-preview-play="2"]').is_enabled()
+            assert page.locator('[data-preview-seek="2"]').get_attribute('aria-disabled') == 'false'
+            assert 'Loading preview' in page.locator('[data-preview-time="1"]').inner_text()
+            page.evaluate("window.secondPlayer = document.querySelector('[data-result=\"2\"] audio'); window.secondButton = document.querySelector('[data-preview-play=\"2\"]'); drawSessionResults(fullSession.data); paintSessionRender(fullSession.data)")
             release.set()
             page.wait_for_function("document.querySelector('[data-result=\"1\"] audio').src.startsWith('blob:')")
-            assert page.locator('[data-render-song="1"]').get_attribute('aria-valuenow') == '100'
-            assert page.evaluate("secondPlayer === document.querySelector('[data-result=\"2\"] audio')")
-            page.evaluate("document.querySelector('[data-result=\"1\"] audio').play()")
+            assert page.locator('[data-preview-play="1"]').is_enabled()
+            assert page.locator('[data-preview-seek="1"]').get_attribute('aria-disabled') == 'false'
+            assert page.evaluate("secondPlayer === document.querySelector('[data-result=\"2\"] audio') && secondButton === document.querySelector('[data-preview-play=\"2\"]')")
+            page.locator('[data-preview-play="1"]').click()
             page.wait_for_function("document.querySelector('[data-result=\"1\"] audio').ended")
             assert len(requests) == 2 and not errors
             page.screenshot(path=str(tmp_path / 'buffered-results.png'), full_page=True)
