@@ -1089,7 +1089,7 @@ async function mixSongsLocally(songs, perSong) {
   const mixer = montaraCompanion.localMixer();
   if (!mixer) return songs;
   const left = [], uploads = [];
-  let warned = false;
+  let warned = false, compatibilityError = false;
   for (const song of songs) {
     if (fullSession.cancelRequested) break;
     const mix = perSong[song.id] || {};
@@ -1105,10 +1105,10 @@ async function mixSongsLocally(songs, perSong) {
       const query = new URLSearchParams({ song: song.id, start: song.start, end: song.end, name: song.name || '' });
       const plan = await api(`/montara/session/${fullSession.id}/local-plan?${query}`);
       checkSessionCancel();
-      if (plan.mixer !== mixer) {
-        if (!warned) console.info('Companion mixer version differs; using the server.');
-        warned = true; left.push(song);
-        delete fullSession.localProgress[song.id]; continue;
+      if (plan.mixer !== mixer || (plan.adapter && plan.adapter !== montaraCompanion.localMixerAdapter())) {
+        console.info('Companion Mixer or adapter differs; original transfers not started.');
+        compatibilityError = true;
+        delete fullSession.localProgress[song.id]; break;
       }
       fullSession.localProgress[song.id].tracks = plan.tracks.map(t => ({file: t.file, progress: 0, active: true}));
       paintSessionRender(fullSession.data);
@@ -1126,7 +1126,7 @@ async function mixSongsLocally(songs, perSong) {
         let uploadId = null;
         await sendResumableUpload(new File([blob], name, { type: 'audio/mpeg' }), () => {}, id => { uploadId = id; },()=>fullSession.cancelRequested);
         checkSessionCancel();
-        await sessionRequest(`/montara/session/${fullSession.id}/local-result`, { song: song.id, window: plan.window, upload_id: uploadId, mixer: plan.mixer, seconds, mix });
+        await sessionRequest(`/montara/session/${fullSession.id}/local-result`, { song: song.id, window: plan.window, upload_id: uploadId, mixer: plan.mixer, adapter: plan.adapter, seconds, mix });
         fullSession.localProgress[song.id] = {status: 'ready', progress: 1, tracks: plan.tracks.map(t => ({file: t.file, progress: 1}))};
         fullSession.localResults.push(song);
         drawSessionResults({results: fullSession.localResults}, {[song.id]: blob});
@@ -1141,6 +1141,7 @@ async function mixSongsLocally(songs, perSong) {
     }
   }
   await Promise.all(uploads);
+  if (compatibilityError) throw new Error('Local Mixer needs a compatible runtime. Original transfers were not started. Update the local Mixer and retry.');
   return songs.filter(song => left.includes(song));
 }
 

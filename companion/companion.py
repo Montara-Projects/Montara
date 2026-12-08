@@ -256,13 +256,51 @@ def candidates(name: str):
             yield path
 
 
-def local_mixer() -> dict | None:
-    """The optional local mixer: {"mixer": commit} when installed and usable."""
-    python = MIXER_HOME / "venv" / "bin" / "python"
-    commit = MIXER_HOME / "MIXER_COMMIT"
-    if not (python.is_file() and commit.is_file() and (MIXER_HOME / "local_mix.py").is_file()):
+def mixer_runtime_home(origin=None):
+    # Only the locally provisioned profile map selects a runtime; never
+    # accept a runtime path or revision from a browser's request body.
+    try:
+        profiles = json.loads((HOME / 'mixer-profiles.json').read_text())
+    except FileNotFoundError:
+        profiles = {}
+    except (OSError, ValueError, UnicodeError):
         return None
-    return {"mixer": commit.read_text().strip()}
+    if not isinstance(profiles, dict):
+        return None
+    profile = profiles.get(origin) if origin else None
+    if profile is None:
+        return MIXER_HOME
+    if not isinstance(profile, str) or not re.fullmatch('[a-f0-9]{64}', profile):
+        return None
+    root = HOME / 'mixer-runtimes' / profile
+    if root.is_symlink() or root.parent.is_symlink() or (root / 'INSTALLING').exists():
+        return None
+    return root
+
+
+def local_mixer(origin=None) -> dict | None:
+    """Identify both the vendor Mixer and its actual rendering adapters."""
+    root = mixer_runtime_home(origin)
+    if root is None:
+        return None
+    python = root / 'venv' / 'bin' / 'python'
+    commit = root / 'MIXER_COMMIT'
+    if not (python.is_file() and commit.is_file() and (root / 'mixer').is_dir()):
+        return None
+    try:
+        revision = commit.read_text().strip()
+        if not re.fullmatch('[a-f0-9]{40}', revision):
+            return None
+        digest = hashlib.sha256(b'montara-local-mix-adapter-v1\0')
+        for name in ('local_mix.py', 'mixer_adapter/single_song.py', 'mixer_adapter/extract.py',
+                     'mixer_adapter/render_progress.py', 'track_types.py'):
+            digest.update(name.encode() + b'\0' + hashlib.sha256((root / name).read_bytes()).digest())
+        adapter = digest.hexdigest()
+        if root != MIXER_HOME and root.name != adapter:
+            return None
+        return {'mixer': revision, 'adapter': adapter}
+    except (OSError, UnicodeError):
+        return None
 
 
 def valid_original(original) -> bool:
@@ -707,7 +745,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, {"app": "montara-companion", "version": VERSION, "ffmpeg": bool(FFMPEG and FFPROBE),
                                     "hardware_encoder": HW_H264, "tonemap": TONEMAP, "lossless_audio": True,
                                     "audio_preview": OPUS, "segment_formats": ["lossless"] + (["opus"] if OPUS else []),
-                                    "local_mix": local_mixer(), "mix_progress": True, "local_video": video_jobs.runtime(origin=self.origin_ok()),
+                                    "local_mix": local_mixer(self.origin_ok()), "mix_progress": True, "local_video": video_jobs.runtime(origin=self.origin_ok()),
                                     "video_diagnostics": True, "repair_remux": True,
                                     "busy": any(
                                         row.get("status") not in {"ready", "done", "failed", "cancelled", "skipped", "recovered"}
@@ -941,13 +979,14 @@ class Handler(BaseHTTPRequestHandler):
 
     def mix_song(self, body: dict):
         """Mix one song here with the server's mixer and send back the MP3 (the page uploads it)."""
-        mixer = local_mixer()
+        runtime = mixer_runtime_home(self.origin_ok())
+        mixer = local_mixer(self.origin_ok())
         if not mixer:
             return self.reply(503, {"error": "the local mixer is not installed"})
         plan = body.get("plan")
         if not isinstance(plan, dict) or not isinstance(plan.get("tracks"), list) or not 0 < len(plan["tracks"]) <= 128:
             return self.reply(400, {"error": "invalid song plan"})
-        if plan.get("mixer") != mixer["mixer"]:
+        if plan.get("mixer") != mixer["mixer"] or (plan.get("adapter") is not None and plan.get("adapter") != mixer["adapter"]):
             return self.reply(409, {"error": "this companion has another mixer version", "mixer": mixer["mixer"]})
         tracks = []
         for track in plan["tracks"]:
@@ -985,8 +1024,8 @@ class Handler(BaseHTTPRequestHandler):
                 with mix_jobs_lock:
                     job=mix_jobs.get(progress_id,{})
                     if job.get('cancelled'):return self.reply(409,{'error':'mix cancelled'})
-                    process=subprocess.Popen([str(MIXER_HOME / "venv" / "bin" / "python"), str(MIXER_HOME / "local_mix.py"), str(plan_file), str(output), str(progress_file)],
-                                      cwd=MIXER_HOME, stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,start_new_session=True,
+                    process=subprocess.Popen([str(runtime / "venv" / "bin" / "python"), str(runtime / "local_mix.py"), str(plan_file), str(output), str(progress_file)],
+                                      cwd=runtime, stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,start_new_session=True,
                                       env={**os.environ, "MONTARA_FFMPEG": FFMPEG or "ffmpeg"})
                     job['process']=process
                 _,stderr=process.communicate(timeout=3600)

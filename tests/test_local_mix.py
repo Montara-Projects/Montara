@@ -98,7 +98,7 @@ def test_local_plan_and_result_endpoints_and_render_skips_local_songs(tmp_path, 
     subprocess.run(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i', 'sine=d=2', str(upload / 'Song 01.mp3')], check=True)
     (upload / 'upload.json').write_text(json.dumps({'name': 'Song 01.mp3', 'complete': True}))
     response = client.post('/montara/session/abcdefabcdef/local-result', json={'song': 1, 'window': [2, 11], 'upload_id': 'd' * 32,
-                           'mixer': plan['mixer'], 'mix': data['settings']['per_song']['1']})
+                           'mixer': plan['mixer'], 'adapter': plan.get('adapter'), 'mix': data['settings']['per_song']['1']})
     assert response.status_code == 200 and (work / 'exports' / 'local-2.000-11.000.mp3').is_file()
     assert client.get('/montara/session/abcdefabcdef/result/1').status_code == 200  # published before the batch ends
     tagged = json.loads(subprocess.check_output(['ffprobe', '-v', 'error', '-show_format', '-of', 'json',
@@ -139,6 +139,9 @@ def test_local_plan_and_result_endpoints_and_render_skips_local_songs(tmp_path, 
     subprocess.run([sys.executable, '-m', 'mixer_adapter.session', str(work), 'render'], cwd=ROOT, check=True, capture_output=True, timeout=300)
     result = read(work)
     assert result['status'] == 'done' and result['results'][0]['local'] is True and result['results'][0]['path'].endswith('local-2.000-11.000.mp3')
+    assert client.get('/montara/session/abcdefabcdef/result/1').status_code == 200
+    assert not (work / 'songs' / '1').exists()  # no server DSP for the local result
+
 
 
 def test_companion_reports_real_track_progress_over_http(tmp_path, monkeypatch):

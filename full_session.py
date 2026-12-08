@@ -16,7 +16,7 @@ from pathlib import Path
 from flask import jsonify, request, send_file
 from mixer_adapter.session import (listen_range, original_windows, read, received_originals, register_original, save, session_listen,
                                    session_waveform, song_windows, validate_songs, window_song, original_key,
-                                   local_plan, window_key, local_mix_signature, listen_percent, deployed_mixer_revision)
+                                   local_plan, window_key, local_mix_signature, listen_percent, deployed_mixer_revision, mixer_adapter_revision, effective_local_mix, render_signature)
 from resumable_upload import preview_original
 
 ROOT = Path(__file__).resolve().parent
@@ -497,7 +497,13 @@ def register_full_session(app, data_root, fixtures):
             plan = local_plan(data, song)
             if plan is None:
                 return error('These tracks were uploaded whole: this song is mixed on the server.', 409)
-            return jsonify({**plan, 'mixer': mixer_commit()})
+            revision = mixer_commit()
+            if (ROOT / 'montara-jm-bundle.json').exists():
+                adapter = mixer_adapter_revision(ROOT)
+                if not revision or not adapter:
+                    return error('Local Mixer identity unavailable.', 409)
+                return jsonify({**plan, 'mixer': revision, 'adapter': adapter})
+            return jsonify({**plan, 'mixer': revision})
         except ValueError as exc:
             return error(exc)
 
@@ -520,6 +526,9 @@ def register_full_session(app, data_root, fixtures):
             revision = mixer_commit()
             if not revision or body.get('mixer') != revision:
                 return error('Local Mixer revision does not match this release.', 409)
+            adapter = mixer_adapter_revision(ROOT) if (ROOT / 'montara-jm-bundle.json').exists() else None
+            if adapter is not None and (not adapter or body.get('adapter') != adapter):
+                return error('Local Mixer adapter does not match this release.', 409)
             uploads = (Path(data_root).resolve() / 'Uploads').resolve()
             upload_id = str(body.get('upload_id') or '')
             if not re.fullmatch('[a-f0-9]{32}', upload_id):
@@ -530,24 +539,32 @@ def register_full_session(app, data_root, fixtures):
             source = (uploads / upload_id / record.get('restored', record['name'])).resolve()
             if not source.is_relative_to(uploads) or not source.is_file() or source.suffix.lower() != '.mp3':
                 raise ValueError('Send the song as MP3.')
-            key = window_key([song['start'], song['end']])
-            target = work / 'exports' / f'local-{key}.mp3'
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.move(str(source), target)
-            # Older companions also sent the vendor's fixed Jam/artist/song-1 tags.
-            from mixer_adapter.single_song import clean_song_export
-            clean_song_export(target)
-            (work / 'local_results').mkdir(exist_ok=True)
-            save(work / 'local_results' / f'{key}.json', dict(window=[song['start'], song['end']], path=str(target),
-                                                               mixer=str(body.get('mixer') or '')[:40], seconds=body.get('seconds'),
-                                                               mix_signature=local_mix_signature(data, local_mix)))
-            # Publish each finished song while the companion is already mixing the next.
+            # The saved mix and sources may change while Companion renders.
+            # Never mark a stale local MP3 as the current signed result.
             with (work / 'request.lock').open('a') as lock:
                 fcntl.flock(lock, fcntl.LOCK_EX)
                 latest = read(work)
+                current = next((x for x in latest['songs'] if x['id']==song['id']), None)
+                if not current or render_signature(latest,current)!=render_signature(data,saved_song):
+                    return error('Song or saved mix changed while mixing locally.', 409)
+                expected = effective_local_mix(latest,current)
+                if expected.get('reference') or expected.get('pans') or expected.get('base_gains'):
+                    return error('These saved controls require the server Mixer.', 409)
+                signature = local_mix_signature(latest,local_mix)
+                if signature != local_mix_signature(latest,expected):
+                    return error('Local result does not match the saved mix.', 409)
+                key = window_key([song['start'], song['end']])
+                target = work / 'exports' / f'local-{key}.mp3'
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.move(str(source), target)
+                from mixer_adapter.single_song import clean_song_export
+                clean_song_export(target)
+                (work / 'local_results').mkdir(exist_ok=True)
+                save(work / 'local_results' / f'{key}.json', dict(window=[song['start'], song['end']], path=str(target),
+                    mixer=revision, adapter=adapter, seconds=body.get('seconds'), mix_signature=signature))
                 latest['results'] = [r for r in latest.get('results', []) if r['id'] != song['id']]
                 latest['results'].append(dict(id=song['id'], name=song['name'], start=song['start'], end=song['end'],
-                                              path=str(target), local=True))
+                                              path=str(target), local=True,signature=render_signature(latest,current)))
                 save(work / 'session.json', latest)
             shutil.rmtree(uploads / upload_id, ignore_errors=True)
             return jsonify(ok=True, window=[song['start'], song['end']])

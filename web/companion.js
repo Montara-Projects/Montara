@@ -246,6 +246,7 @@ const montaraCompanion = (() => {
     canFastSegments() { return Boolean(info?.segment_formats?.includes('opus')); },
     /* Local mixer (install.sh --mixer): the mixer commit it has, or null. */
     localMixer() { return info?.local_mix?.mixer || null; },
+    localMixerAdapter() { return info?.local_mix?.adapter || null; },
     /* Mix one song on this computer with the server's plan; resolves to {blob, seconds}. */
     async mixSong(plan, mix, onProgress = () => {}, signal) {
       const progressId = crypto.randomUUID().replaceAll('-', '');

@@ -15,6 +15,9 @@ def test_manifest_mixer_pin_shared_by_plan_and_receipt(tmp_path,monkeypatch):
         "schema":1,"editor_commit":"a"*40,"engine_commit":"b"*40,
         "mixer_commit":PIN,"private_proxy_limit_mib":2048,
         "patched_resumable_sha256":"c"*64}))
+    source=Path(__file__).resolve().parents[1]
+    for name in ('companion/local_mix.py','mixer_adapter/single_song.py','mixer_adapter/extract.py','mixer_adapter/render_progress.py','track_types.py'):
+        target=root/name;target.parent.mkdir(parents=True,exist_ok=True);target.write_bytes((source/name).read_bytes())
     monkeypatch.setattr(full_session,"ROOT",root)
     monkeypatch.setattr(engine,"__file__",str(root/"mixer_adapter"/"session.py"))
     data_root,work,data,song=session(tmp_path)
@@ -22,12 +25,16 @@ def test_manifest_mixer_pin_shared_by_plan_and_receipt(tmp_path,monkeypatch):
     plan=client.get('/montara/session/abcdefabcdef/local-plan?song=1&start=2&end=11')
     assert plan.status_code==200
     assert plan.json["mixer"]==PIN
+    assert plan.json["adapter"]==engine.mixer_adapter_revision(root)
     receipt_dir=work/"local_results";receipt_dir.mkdir()
     master=work/"master.mp3";master.write_bytes(b"synthetic-result-fixture")
     item={"window":[2,11],"path":str(master),"mixer":PIN,
-          "mix_signature":engine.local_mix_signature(data,data["settings"]["per_song"]["1"])}
+          "adapter":plan.json["adapter"],"mix_signature":engine.local_mix_signature(data,data["settings"]["per_song"]["1"])}
     receipt=receipt_dir/"2.000-11.000.json";receipt.write_text(json.dumps(item))
     assert engine.local_results(work,data)
+    item["adapter"]="0"*64;receipt.write_text(json.dumps(item))
+    assert not engine.local_results(work,data)
+    item["adapter"]=plan.json["adapter"]
     item["mixer"]="0"*40;receipt.write_text(json.dumps(item))
     assert not engine.local_results(work,data)
 

@@ -171,11 +171,19 @@ def window_key(window):
 def local_mix_signature(data, settings):
     """Never reuse a local master after its faders, source set or master policy changed."""
     from mixer_adapter.single_song import AUTO_MASTER_TARGET_LUFS
-    values = {key: settings.get(key) or {} for key in ('faders', 'mutes', 'eq', 'pans')}
+    values = {key: settings.get(key) or {} for key in ('faders', 'mutes', 'eq', 'pans', 'base_gains')}
     values.update(effects=settings.get('effects'), reference=settings.get('reference') or None,
                   target_lufs=AUTO_MASTER_TARGET_LUFS, track_types=data.get('track_types') or {},
-                  tracks=[t['file'] for t in used_tracks(data)])
+                  tracks=[(t['file'],t.get('offset'),t.get('duration'),t.get('channels'),t.get('samplerate'),
+                           (data.get('previews') or {}).get(t['file'])) for t in used_tracks(data)])
     return hashlib.sha256(json.dumps(values, sort_keys=True).encode()).hexdigest()
+
+
+def effective_local_mix(data, song):
+    settings = data.get('settings') or {}
+    mine = (settings.get('per_song') or {}).get(str(song['id'])) or {}
+    return {key: mine.get(key, settings.get(key)) for key in
+            ('faders', 'mutes', 'effects', 'eq', 'pans', 'base_gains', 'reference')}
 
 
 def deployed_mixer_revision(root=None):
@@ -218,11 +226,28 @@ def deployed_mixer_revision(root=None):
         return ''
 
 
+def mixer_adapter_revision(root=None):
+    """Fingerprint the exact local-render adapter files in the reviewed bundle."""
+    root = Path(root) if root is not None else Path(__file__).resolve().parents[1]
+    names = ('local_mix.py', 'mixer_adapter/single_song.py', 'mixer_adapter/extract.py',
+             'mixer_adapter/render_progress.py', 'track_types.py')
+    digest = hashlib.sha256(b'montara-local-mix-adapter-v1\0')
+    try:
+        for name in names:
+            source = root / ('companion/local_mix.py' if name == 'local_mix.py' else name)
+            digest.update(name.encode() + b'\0' + hashlib.sha256(source.read_bytes()).digest())
+        return digest.hexdigest()
+    except OSError:
+        return ''
+
+
 def local_results(work, data=None):
     """Songs mixed on the person's computer, by window: {window key: {path, window}}."""
     result = {}
     if data is not None:
         version = deployed_mixer_revision()
+        root = Path(__file__).resolve().parents[1]
+        required_adapter = mixer_adapter_revision(root) if (root / 'montara-jm-bundle.json').exists() else None
     for path in (Path(work) / 'local_results').glob('*.json'):
         try:
             item = json.loads(path.read_text())
@@ -232,10 +257,10 @@ def local_results(work, data=None):
             song = next((s for s in data['songs'] if window_key([s['start'], s['end']]) == window_key(item['window'])), None)
             if not song:
                 continue
-            settings = data.get('settings') or {}
-            mine = (settings.get('per_song') or {}).get(str(song['id'])) or {}
-            effective = {key: mine.get(key, settings.get(key)) for key in ('faders', 'mutes', 'effects', 'eq', 'pans', 'reference')}
+            effective = effective_local_mix(data, song)
             if not version or item.get('mixer') != version or item.get('mix_signature') != local_mix_signature(data, effective):
+                continue
+            if required_adapter is not None and (not required_adapter or item.get('adapter') != required_adapter):
                 continue
         if Path(item.get('path', '')).is_file():
             result[window_key(item['window'])] = item
@@ -829,7 +854,7 @@ def execute(work, action):
             done = local.get(window_key([song['start'], song['end']]))
             if done:
                 clean_song_export(Path(done['path']))
-                data['results'].append(dict(id=song['id'], name=song['name'], start=song['start'], end=song['end'], path=done['path'], local=True))
+                data['results'].append(dict(id=song['id'], name=song['name'], start=song['start'], end=song['end'], path=done['path'], local=True, signature=render_signature(data,song)))
         local_ids = {r['id'] for r in data['results']}
         save(work / 'session.json', data)
         pending, running, finished = [s for s in selected if s['id'] not in local_ids], {}, len(local_ids)
