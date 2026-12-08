@@ -1,0 +1,232 @@
+{
+  "comparison": "Same Mac, installed Brave, EngineAPI83e7088, publicHTTPS, same original source files, fresh synthetic project and mutation caches; 5 samples each. Baseline retained historical completion-phase tagging; current requests use issue-phase tagging. No extra HTTP isolation assertions during measured actions.",
+  "before": {
+    "open_dialog_ms": 833.27,
+    "save_dialog_close_ms": 862.48,
+    "save_thumbnail_ready_ms": 6336.81,
+    "swap_thumbnail_ready_ms": 2562.69
+  },
+  "after": {
+    "open_dialog_ms": 823.57,
+    "save_dialog_close_ms": 822.41,
+    "save_thumbnail_ready_ms": 3619.79,
+    "swap_thumbnail_ready_ms": 2557.46
+  },
+  "after_p95_nearest_rank": {
+    "open_dialog_ms": 862.25,
+    "save_dialog_close_ms": 1330.95,
+    "save_thumbnail_ready_ms": 3701.38,
+    "swap_thumbnail_ready_ms": 3157.63
+  },
+  "save_picture_reduction_percent": 42.88,
+  "requests": {
+    "before": [
+      {
+        "phase": "save",
+        "method": "GET",
+        "route": "api/v1/edit/shot/frame",
+        "count": 5,
+        "median_total_ms": 959.04,
+        "median_server_ms": {
+          "owner": 252.5,
+          "broker": 13.2,
+          "engine": 161.4
+        }
+      },
+      {
+        "phase": "save",
+        "method": "GET",
+        "route": "review/preview",
+        "count": 5,
+        "median_total_ms": 1109.13,
+        "median_server_ms": {
+          "owner": 411.5,
+          "broker": 14.0,
+          "engine": 344.0
+        }
+      },
+      {
+        "phase": "save",
+        "method": "POST",
+        "route": "api/v1/edit/shot/save",
+        "count": 5,
+        "median_total_ms": 667.49,
+        "median_server_ms": {
+          "owner": 73.5,
+          "broker": 12.4,
+          "engine": 11.5
+        }
+      },
+      {
+        "phase": "save",
+        "method": "GET",
+        "route": "api/v1/wizard/review",
+        "count": 10,
+        "median_total_ms": 821.46,
+        "median_server_ms": {
+          "owner": 110.3,
+          "broker": 12.4,
+          "engine": 51.05
+        }
+      },
+      {
+        "phase": "save",
+        "method": "GET",
+        "route": "review/thumbnail",
+        "count": 12,
+        "median_total_ms": 764.56,
+        "median_server_ms": {
+          "owner": 90.25,
+          "broker": 14.0,
+          "engine": 2.2
+        }
+      },
+      {
+        "phase": "save",
+        "method": "GET",
+        "route": "api/v1/edit/timeline",
+        "count": 5,
+        "median_total_ms": 770.24,
+        "median_server_ms": {
+          "owner": 60.7,
+          "broker": 12.6,
+          "engine": 2.8
+        }
+      },
+      {
+        "phase": "swap",
+        "method": "POST",
+        "route": "api/v1/wizard/review/replace",
+        "count": 5,
+        "median_total_ms": 825.92,
+        "median_server_ms": {
+          "owner": 117.1,
+          "broker": 12.3,
+          "engine": 58.6
+        }
+      },
+      {
+        "phase": "swap",
+        "method": "GET",
+        "route": "api/v1/wizard/review",
+        "count": 5,
+        "median_total_ms": 835.67,
+        "median_server_ms": {
+          "owner": 113.6,
+          "broker": 12.5,
+          "engine": 49.4
+        }
+      },
+      {
+        "phase": "swap",
+        "method": "GET",
+        "route": "review/thumbnail",
+        "count": 5,
+        "median_total_ms": 850.65,
+        "median_server_ms": {
+          "owner": 59.5,
+          "broker": 12.2,
+          "engine": 2.2
+        }
+      }
+    ],
+    "after": [
+      {
+        "phase": "save",
+        "method": "POST",
+        "route": "api/v1/edit/shot/save",
+        "count": 5,
+        "median_total_ms": 676.1,
+        "median_server_ms": {
+          "owner": 117.6,
+          "broker": 12.8,
+          "engine": 10.4
+        }
+      },
+      {
+        "phase": "save",
+        "method": "GET",
+        "route": "api/v1/wizard/review",
+        "count": 10,
+        "median_total_ms": 865.37,
+        "median_server_ms": {
+          "owner": 148.95,
+          "broker": 12.75,
+          "engine": 54.25
+        }
+      },
+      {
+        "phase": "save",
+        "method": "GET",
+        "route": "review/thumbnail",
+        "count": 5,
+        "median_total_ms": 827.36,
+        "median_server_ms": {
+          "owner": 100.3,
+          "broker": 13.0,
+          "engine": 2.4
+        }
+      },
+      {
+        "phase": "save",
+        "method": "GET",
+        "route": "api/v1/edit/timeline",
+        "count": 5,
+        "median_total_ms": 787.08,
+        "median_server_ms": {
+          "owner": 103.7,
+          "broker": 16.8,
+          "engine": 2.7
+        }
+      },
+      {
+        "phase": "swap",
+        "method": "POST",
+        "route": "api/v1/wizard/review/replace",
+        "count": 5,
+        "median_total_ms": 782.43,
+        "median_server_ms": {
+          "owner": 194.0,
+          "broker": 12.4,
+          "engine": 63.7
+        }
+      },
+      {
+        "phase": "swap",
+        "method": "GET",
+        "route": "api/v1/wizard/review",
+        "count": 5,
+        "median_total_ms": 881.32,
+        "median_server_ms": {
+          "owner": 149.7,
+          "broker": 13.0,
+          "engine": 55.9
+        }
+      },
+      {
+        "phase": "swap",
+        "method": "GET",
+        "route": "review/thumbnail",
+        "count": 5,
+        "median_total_ms": 830.77,
+        "median_server_ms": {
+          "owner": 92.4,
+          "broker": 12.3,
+          "engine": 2.2
+        }
+      },
+      {
+        "phase": "swap",
+        "method": "GET",
+        "route": "api/v1/edit/timeline",
+        "count": 5,
+        "median_total_ms": 810.26,
+        "median_server_ms": {
+          "owner": 94.4,
+          "broker": 12.5,
+          "engine": 2.8
+        }
+      }
+    ]
+  }
+}

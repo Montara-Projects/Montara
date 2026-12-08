@@ -1,0 +1,549 @@
+{
+  "p0": {
+    "mode": "--close",
+    "exact_identity": true,
+    "generation": 7,
+    "original_session_expired": true,
+    "metadata_files": 66,
+    "media_files": 72,
+    "media_bytes": 37841177,
+    "idle_verified": true,
+    "close_http": 503,
+    "closed": true,
+    "ledger_stopped": true,
+    "cgroup_empty": true,
+    "active_jm_workers": 1,
+    "other_owners_unchanged": true,
+    "media_verified_r2": 72,
+    "metadata_unchanged": true,
+    "seconds": 126.909,
+    "operator_session_revoked": true
+  },
+  "activation": {
+    "activated": true,
+    "release": "jm-c808937e070449ca637ebc6d77745ee2fcf5bc3f",
+    "rollback": "jm-dea58783b4bd8abf0650956da18f628f286e6a38",
+    "legacy_roots": 41,
+    "protected_metadata": 3330,
+    "health": {
+      "component": "native-owner-portal",
+      "ok": true
+    },
+    "namespace_write_only": true
+  },
+  "public_r2": {
+    "release": "c808937e070449ca637ebc6d77745ee2fcf5bc3f",
+    "scope": "Real public HTTPS; two new operator-issued synthetic sessions, not human Google E2E",
+    "owners": {
+      "A": {
+        "admitted": true,
+        "private_network": true,
+        "dynamic_user": true,
+        "video_audio_upload": true,
+        "r2_sha_receipts": 2,
+        "draft_saved": true,
+        "cross_project_rejected_http": 403,
+        "csrf_rejected": true,
+        "filesystem_cross_read_rejected": true,
+        "close": {
+          "seconds": 1.817,
+          "http": [
+            202,
+            202,
+            202,
+            200
+          ],
+          "confirmed": true
+        },
+        "sources_evicted": true,
+        "cold_reopen_sha": 2,
+        "final_close": {
+          "seconds": 1.822,
+          "http": [
+            202,
+            202,
+            202,
+            200
+          ],
+          "confirmed": true
+        },
+        "session_revoked": true
+      },
+      "B": {
+        "admitted": true,
+        "private_network": true,
+        "dynamic_user": true,
+        "video_audio_upload": true,
+        "r2_sha_receipts": 2,
+        "draft_saved": true,
+        "cross_project_rejected_http": 403,
+        "csrf_rejected": true,
+        "filesystem_cross_read_rejected": true,
+        "close": {
+          "seconds": 1.792,
+          "http": [
+            202,
+            202,
+            202,
+            200
+          ],
+          "confirmed": true
+        },
+        "sources_evicted": true,
+        "cold_reopen_sha": 2,
+        "final_close": {
+          "seconds": 1.814,
+          "http": [
+            202,
+            202,
+            202,
+            200
+          ],
+          "confirmed": true
+        },
+        "session_revoked": true
+      }
+    },
+    "pass": true,
+    "two_simultaneous_owners": true,
+    "timings": [
+      {
+        "owner": "B",
+        "operation": "ensure",
+        "http": 202,
+        "seconds": 0.163
+      },
+      {
+        "owner": "A",
+        "operation": "ensure",
+        "http": 202,
+        "seconds": 0.19
+      },
+      {
+        "owner": "B",
+        "operation": "ensure",
+        "http": 202,
+        "seconds": 0.068
+      },
+      {
+        "owner": "A",
+        "operation": "ensure",
+        "http": 202,
+        "seconds": 0.062
+      },
+      {
+        "owner": "B",
+        "operation": "ensure",
+        "http": 202,
+        "seconds": 0.084
+      },
+      {
+        "owner": "A",
+        "operation": "ensure",
+        "http": 202,
+        "seconds": 0.065
+      },
+      {
+        "owner": "B",
+        "operation": "ensure",
+        "http": 202,
+        "seconds": 0.067
+      },
+      {
+        "owner": "A",
+        "operation": "ensure",
+        "http": 202,
+        "seconds": 0.067
+      },
+      {
+        "owner": "A",
+        "operation": "ensure",
+        "http": 202,
+        "seconds": 0.058
+      },
+      {
+        "owner": "B",
+        "operation": "ensure",
+        "http": 202,
+        "seconds": 0.073
+      },
+      {
+        "owner": "A",
+        "operation": "ensure",
+        "http": 202,
+        "seconds": 0.08
+      },
+      {
+        "owner": "B",
+        "operation": "ensure",
+        "http": 202,
+        "seconds": 0.065
+      },
+      {
+        "owner": "B",
+        "operation": "ensure",
+        "http": 200,
+        "seconds": 0.072
+      },
+      {
+        "owner": "A",
+        "operation": "ensure",
+        "http": 200,
+        "seconds": 0.094
+      },
+      {
+        "owner": "B",
+        "operation": "rpc",
+        "http": 201,
+        "seconds": 0.101
+      },
+      {
+        "owner": "A",
+        "operation": "rpc",
+        "http": 201,
+        "seconds": 0.108
+      },
+      {
+        "owner": "B",
+        "operation": "rpc",
+        "http": 200,
+        "seconds": 0.155
+      },
+      {
+        "owner": "A",
+        "operation": "rpc",
+        "http": 200,
+        "seconds": 0.171
+      },
+      {
+        "owner": "B",
+        "operation": "rpc",
+        "http": 200,
+        "seconds": 1.076
+      },
+      {
+        "owner": "B",
+        "operation": "rpc",
+        "http": 201,
+        "seconds": 0.11
+      },
+      {
+        "owner": "B",
+        "operation": "rpc",
+        "http": 200,
+        "seconds": 0.12
+      },
+      {
+        "owner": "A",
+        "operation": "rpc",
+        "http": 200,
+        "seconds": 1.361
+      },
+      {
+        "owner": "A",
+        "operation": "rpc",
+        "http": 201,
+        "seconds": 0.083
+      },
+      {
+        "owner": "A",
+        "operation": "rpc",
+        "http": 200,
+        "seconds": 0.142
+      },
+      {
+        "owner": "A",
+        "operation": "rpc",
+        "http": 200,
+        "seconds": 0.872
+      },
+      {
+        "owner": "B",
+        "operation": "rpc",
+        "http": 200,
+        "seconds": 1.318
+      },
+      {
+        "owner": "A",
+        "operation": "rpc",
+        "http": 200,
+        "seconds": 0.143
+      },
+      {
+        "owner": "A",
+        "operation": "rpc",
+        "http": 200,
+        "seconds": 0.104
+      },
+      {
+        "owner": "B",
+        "operation": "rpc",
+        "http": 200,
+        "seconds": 0.146
+      },
+      {
+        "owner": "A",
+        "operation": "rpc",
+        "http": 200,
+        "seconds": 0.099
+      },
+      {
+        "owner": "B",
+        "operation": "rpc",
+        "http": 200,
+        "seconds": 0.099
+      },
+      {
+        "owner": "B",
+        "operation": "rpc",
+        "http": 200,
+        "seconds": 0.099
+      },
+      {
+        "owner": "A",
+        "operation": "rpc",
+        "http": 403,
+        "seconds": 0.058
+      },
+      {
+        "owner": "A",
+        "operation": "rpc",
+        "http": 403,
+        "seconds": 0.059
+      },
+      {
+        "owner": "B",
+        "operation": "rpc",
+        "http": 403,
+        "seconds": 0.057
+      },
+      {
+        "owner": "B",
+        "operation": "rpc",
+        "http": 403,
+        "seconds": 0.051
+      },
+      {
+        "owner": "A",
+        "operation": "close",
+        "http": 202,
+        "seconds": 0.103
+      },
+      {
+        "owner": "A",
+        "operation": "close",
+        "http": 202,
+        "seconds": 0.073
+      },
+      {
+        "owner": "A",
+        "operation": "close",
+        "http": 202,
+        "seconds": 0.059
+      },
+      {
+        "owner": "A",
+        "operation": "close",
+        "http": 200,
+        "seconds": 0.08
+      },
+      {
+        "owner": "B",
+        "operation": "close",
+        "http": 202,
+        "seconds": 0.088
+      },
+      {
+        "owner": "B",
+        "operation": "close",
+        "http": 202,
+        "seconds": 0.071
+      },
+      {
+        "owner": "B",
+        "operation": "close",
+        "http": 202,
+        "seconds": 0.072
+      },
+      {
+        "owner": "B",
+        "operation": "close",
+        "http": 200,
+        "seconds": 0.06
+      },
+      {
+        "owner": "A",
+        "operation": "ensure",
+        "http": 202,
+        "seconds": 0.058
+      },
+      {
+        "owner": "A",
+        "operation": "ensure",
+        "http": 202,
+        "seconds": 0.059
+      },
+      {
+        "owner": "A",
+        "operation": "ensure",
+        "http": 202,
+        "seconds": 0.055
+      },
+      {
+        "owner": "A",
+        "operation": "ensure",
+        "http": 202,
+        "seconds": 0.058
+      },
+      {
+        "owner": "A",
+        "operation": "ensure",
+        "http": 202,
+        "seconds": 0.079
+      },
+      {
+        "owner": "A",
+        "operation": "ensure",
+        "http": 202,
+        "seconds": 0.063
+      },
+      {
+        "owner": "A",
+        "operation": "ensure",
+        "http": 202,
+        "seconds": 0.073
+      },
+      {
+        "owner": "A",
+        "operation": "ensure",
+        "http": 200,
+        "seconds": 0.087
+      },
+      {
+        "owner": "A",
+        "operation": "rpc",
+        "http": 200,
+        "seconds": 0.112
+      },
+      {
+        "owner": "B",
+        "operation": "ensure",
+        "http": 202,
+        "seconds": 0.058
+      },
+      {
+        "owner": "B",
+        "operation": "ensure",
+        "http": 202,
+        "seconds": 0.064
+      },
+      {
+        "owner": "B",
+        "operation": "ensure",
+        "http": 202,
+        "seconds": 0.057
+      },
+      {
+        "owner": "B",
+        "operation": "ensure",
+        "http": 202,
+        "seconds": 0.052
+      },
+      {
+        "owner": "B",
+        "operation": "ensure",
+        "http": 202,
+        "seconds": 0.053
+      },
+      {
+        "owner": "B",
+        "operation": "ensure",
+        "http": 202,
+        "seconds": 0.058
+      },
+      {
+        "owner": "B",
+        "operation": "ensure",
+        "http": 200,
+        "seconds": 0.075
+      },
+      {
+        "owner": "B",
+        "operation": "rpc",
+        "http": 200,
+        "seconds": 0.109
+      },
+      {
+        "owner": "A",
+        "operation": "close",
+        "http": 202,
+        "seconds": 0.103
+      },
+      {
+        "owner": "A",
+        "operation": "close",
+        "http": 202,
+        "seconds": 0.076
+      },
+      {
+        "owner": "A",
+        "operation": "close",
+        "http": 202,
+        "seconds": 0.072
+      },
+      {
+        "owner": "A",
+        "operation": "close",
+        "http": 200,
+        "seconds": 0.069
+      },
+      {
+        "owner": "B",
+        "operation": "close",
+        "http": 202,
+        "seconds": 0.107
+      },
+      {
+        "owner": "B",
+        "operation": "close",
+        "http": 202,
+        "seconds": 0.062
+      },
+      {
+        "owner": "B",
+        "operation": "close",
+        "http": 202,
+        "seconds": 0.072
+      },
+      {
+        "owner": "B",
+        "operation": "close",
+        "http": 200,
+        "seconds": 0.072
+      }
+    ]
+  },
+  "rollback": {
+    "r2_only_before_rollback": true,
+    "namespace_r2_only_reopen_sha": true,
+    "rollback_close_verified": true,
+    "candidate_restored": true,
+    "pass": true,
+    "temporary_session_revoked": true
+  },
+  "benchmark_cleanup": {
+    "generation": 9,
+    "broker_confirmed_close": true,
+    "cgroup_empty": true,
+    "close_http": [
+      200
+    ],
+    "close_seconds": 0.139,
+    "temporary_sessions_revoked": 5,
+    "active_jm_workers": 0,
+    "managed_local_media_remaining": 0,
+    "all_15_timings_unchanged": true,
+    "10_unmodified_segments_identical": true,
+    "prior_qa_project_metadata_unchanged": true
+  }
+}

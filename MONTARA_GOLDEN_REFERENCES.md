@@ -206,3 +206,9 @@ El catálogo conserva hechos y límites; **“mejor referencia encontrada” no 
 - **Corrección conservada:** 19b7c98 elimina el falso mismatch AST entre Python3.11/3.12 sin modificar el proof protegido ni el renderer. Conserva los arreglos del reproductor/editor y R2. No equivale a una nueva batería E2E general de Linux ni a nuevos ensayos humanos de navegador durante E.
 - **Límite explícito:** el MP4 definitivo Stage se conserva/recupera en Mac/Companion; ese hash no figura en el catálogo R2 del workspace. **No es un PASS de archivado R2 de Stage nativo**, ni de recuperación en otro equipo/perfil. C4 Save shot/Swap, notarización, Windows y calidad de Whisper quedan fuera de esta certificación.
 - **Recuperación y motivo de conservación:** [procedimiento y resultados](docs/lab/JM_STAGE_PUSH_GOLDEN_20261203.md); conservar bundles/proofs/backups compatibles R2 y los outputs locales. Es la combinación funcional real de JM aceptada por el propietario, con fuentes/pines efectivos y archivos finales comprobados; no restaurar un baseline pre-R2 ni sobrescribir proyectos posteriores.
+
+## G15 — LAB-JM R2 Owner y Save Shot por HTTPS (08/12/2026)
+- Repositorio Montara-Projects/Montara,rama fix/jm-release-candidate-20261208,commit runtime c808937e070449ca637ebc6d77745ee2fcf5bc3f;API83e7088/renderer5e8e4f3/Mixerf15ff91. Sin PR ni merge aMAIN.
+- PASS público:2Owners nuevos concurrentes,vídeo+audio,R2coldSHA,aislamiento403/CSRF403,DynamicUser/PrivateNetwork,cierre202→200 yevicción verificada. Rollbackdea5878 probado con medios sóloR2.
+- Brave frío:5Save/5Swap,10aislamientos;imagenSave3,620s frente6,337s,Swap2,557s.15tomas/tiempos preservados,0workers QA al terminar.
+- Evidencia:docs/lab/JM_RELEASE_CERTIFICATION_20261208.md y evidence/20261208. Conserva referencia operativa del namespace y cierre seguro;no sustituyeG14 ni acredita un nuevo Stage/Push E2E humano completo. PrecisiónCFR30 en candidato separado,no incluida.
