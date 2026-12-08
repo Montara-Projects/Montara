@@ -16,7 +16,7 @@ from pathlib import Path
 from flask import jsonify, request, send_file
 from mixer_adapter.session import (listen_range, original_windows, read, received_originals, register_original, save, session_listen,
                                    session_waveform, song_windows, validate_songs, window_song, original_key,
-                                   local_plan, window_key, local_mix_signature, listen_percent)
+                                   local_plan, window_key, local_mix_signature, listen_percent, deployed_mixer_revision)
 from resumable_upload import preview_original
 
 ROOT = Path(__file__).resolve().parent
@@ -484,9 +484,7 @@ def register_full_session(app, data_root, fixtures):
 
     def mixer_commit():
         """The mixer the server renders with; the companion mixes locally only with the same one."""
-        import subprocess as sp
-        out = sp.run(['git', '-C', str(ROOT / 'mixer'), 'rev-parse', 'HEAD'], capture_output=True, text=True)
-        return out.stdout.strip() if out.returncode == 0 else ''
+        return deployed_mixer_revision(ROOT)
 
     @app.get('/montara/session/<job_id>/local-plan')
     def session_local_plan(job_id):
@@ -519,6 +517,9 @@ def register_full_session(app, data_root, fixtures):
                 raise ValueError('Save these song boundaries before exporting.')
             song['name'] = saved_song['name']
             local_mix = mix_settings(body.get('mix') or {}, {t['file'] for t in data.get('tracks') or []})
+            revision = mixer_commit()
+            if not revision or body.get('mixer') != revision:
+                return error('Local Mixer revision does not match this release.', 409)
             uploads = (Path(data_root).resolve() / 'Uploads').resolve()
             upload_id = str(body.get('upload_id') or '')
             if not re.fullmatch('[a-f0-9]{32}', upload_id):

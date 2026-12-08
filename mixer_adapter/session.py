@@ -178,12 +178,51 @@ def local_mix_signature(data, settings):
     return hashlib.sha256(json.dumps(values, sort_keys=True).encode()).hexdigest()
 
 
+def deployed_mixer_revision(root=None):
+    """Use the server-owned build manifest in an immutable release.
+
+    The native broker already validates the pinned bundle before launching
+    the worker. This file lives beside the trusted application code, never
+    in an Owner's writable project. A malformed manifest fails closed.
+    A development checkout can still identify its actual Mixer submodule.
+    """
+    root = Path(root) if root is not None else Path(__file__).resolve().parents[1]
+    manifest = root / 'montara-jm-bundle.json'
+    mixer = root / 'mixer'
+    if not mixer.is_dir():
+        return ''
+    if manifest.exists() or manifest.is_symlink():
+        try:
+            if manifest.is_symlink() or not manifest.is_file() or manifest.stat().st_size > 8192:
+                return ''
+            data = json.loads(manifest.read_text(encoding='utf-8'))
+            if not isinstance(data, dict) or type(data.get('schema')) is not int or data['schema'] != 1:
+                return ''
+            if not all(isinstance(data.get(k), str) and re.fullmatch('[a-f0-9]{40}', data[k])
+                       for k in ('editor_commit', 'engine_commit', 'mixer_commit')):
+                return ''
+            return data['mixer_commit']
+        except (OSError, ValueError, UnicodeError):
+            return ''
+    try:
+        # Do not accidentally report the parent editor checkout's HEAD.
+        top = subprocess.run(['git', '-C', str(mixer), 'rev-parse', '--show-toplevel'],
+                             capture_output=True, text=True, timeout=5)
+        if top.returncode or Path(top.stdout.strip()).resolve() != mixer.resolve():
+            return ''
+        rev = subprocess.run(['git', '-C', str(mixer), 'rev-parse', 'HEAD'],
+                             capture_output=True, text=True, timeout=5)
+        value = rev.stdout.strip()
+        return value if rev.returncode == 0 and re.fullmatch('[a-f0-9]{40}', value) else ''
+    except (OSError, subprocess.TimeoutExpired, ValueError):
+        return ''
+
+
 def local_results(work, data=None):
     """Songs mixed on the person's computer, by window: {window key: {path, window}}."""
     result = {}
     if data is not None:
-        version = subprocess.run(['git', '-C', str(Path(__file__).resolve().parents[1] / 'mixer'), 'rev-parse', 'HEAD'],
-                                 capture_output=True, text=True).stdout.strip()
+        version = deployed_mixer_revision()
     for path in (Path(work) / 'local_results').glob('*.json'):
         try:
             item = json.loads(path.read_text())
