@@ -66,7 +66,13 @@ async function scenario(mode) {
         return mode === "failed" ? response({ status: "failed", error: "test FFmpeg failure" })
           : response({ status: "ready", progress: 1 });
       }
-      if (endpoint === "/proxies/" + proxyKey + "/file") return response({});
+      if (endpoint === "/proxies/" + proxyKey + "/file") {
+        assert.equal(options.headers.Range, "bytes=0-4194303");
+        return {...response({},206), headers:new Headers({
+          "Content-Range":`bytes 0-${proxyData.length-1}/${proxyData.length}`,
+          "Content-Type":"video/mp4","Content-Length":String(proxyData.length),
+        })};
+      }
       throw Error("Unexpected Companion route: " + endpoint);
     },
     XMLHttpRequest: class {
@@ -80,6 +86,9 @@ async function scenario(mode) {
       return {videos:[{path:"/lab/camera.small.mp4",duration:1}]};
     },
     renderFiles: () => {}, remember: () => {},
+    MAX_CAMERA_AUDIO_PROXY_FILE: 256 * 1024 * 1024,
+    MAX_CAMERA_AUDIO_PROXY_TOTAL: 384 * 1024 * 1024,
+    cameraAudioProxyBytes: 0, releaseCameraAudioPreview: () => {},
     $: () => ({ checked: false }), videos: () => [], LONG_AUDIO_BYTES: 150000000,
   });
   vm.runInContext(companionJS, ctx, { filename: "web/companion.js", timeout: 1000 });
