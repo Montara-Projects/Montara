@@ -1,0 +1,376 @@
+{
+  "deployment": {
+    "activated": true,
+    "montara": "c54f506a2bf4e00280c193fa3c63b8448149cf3f",
+    "engine": "ab348e8f77f397e03cea2006343bdacb3347601c",
+    "metadata_identical": 4107,
+    "namespace_unchanged": true,
+    "protected_services_unchanged": true,
+    "health": true,
+    "rollback_release": "09aded12250cd247d7916a2115749d4c5989165e",
+    "workers_at_end": false
+  },
+  "public": {
+    "release": "c54f506a2bf4e00280c193fa3c63b8448149cf3f",
+    "scope": "Public HTTPS real worker local-plan, local Companion result, render reuse and cold R2 recovery, synthetic Owner",
+    "owners": {
+      "A": {
+        "actual_worker_plan": true,
+        "tracks": 3,
+        "preview_bytes": 463392,
+        "original_ranges_uploaded": 0,
+        "mp3_uploaded_bytes": 362578,
+        "local_result_http": 200,
+        "local_reused": true,
+        "server_dsp_song_folder_absent": true,
+        "mp3_sha256": "d536e941b377271e6410b850038868a902ac17b282f3502edfff1aabbb1d90f4",
+        "first_close": {
+          "seconds": 2.912,
+          "http": [
+            202,
+            202,
+            202,
+            202,
+            202,
+            200
+          ],
+          "confirmed": true
+        },
+        "cold_recovery_sha256_identical": true,
+        "final_close": {
+          "seconds": 1.813,
+          "http": [
+            202,
+            202,
+            202,
+            200
+          ],
+          "confirmed": true
+        },
+        "session_revoked": true
+      }
+    },
+    "pass": true,
+    "timings": [
+      {
+        "owner": "A",
+        "operation": "ensure",
+        "http": 202,
+        "seconds": 0.073
+      },
+      {
+        "owner": "A",
+        "operation": "ensure",
+        "http": 202,
+        "seconds": 0.051
+      },
+      {
+        "owner": "A",
+        "operation": "ensure",
+        "http": 202,
+        "seconds": 0.051
+      },
+      {
+        "owner": "A",
+        "operation": "ensure",
+        "http": 202,
+        "seconds": 0.052
+      },
+      {
+        "owner": "A",
+        "operation": "ensure",
+        "http": 202,
+        "seconds": 0.044
+      },
+      {
+        "owner": "A",
+        "operation": "ensure",
+        "http": 200,
+        "seconds": 0.076
+      },
+      {
+        "owner": "A",
+        "operation": "rpc",
+        "http": 201,
+        "seconds": 0.098
+      },
+      {
+        "owner": "A",
+        "operation": "rpc",
+        "http": 200,
+        "seconds": 0.106
+      },
+      {
+        "owner": "A",
+        "operation": "rpc",
+        "http": 200,
+        "seconds": 0.766
+      },
+      {
+        "owner": "A",
+        "operation": "rpc",
+        "http": 201,
+        "seconds": 0.076
+      },
+      {
+        "owner": "A",
+        "operation": "rpc",
+        "http": 200,
+        "seconds": 0.078
+      },
+      {
+        "owner": "A",
+        "operation": "rpc",
+        "http": 200,
+        "seconds": 0.7
+      },
+      {
+        "owner": "A",
+        "operation": "rpc",
+        "http": 201,
+        "seconds": 0.072
+      },
+      {
+        "owner": "A",
+        "operation": "rpc",
+        "http": 200,
+        "seconds": 0.086
+      },
+      {
+        "owner": "A",
+        "operation": "rpc",
+        "http": 200,
+        "seconds": 0.867
+      },
+      {
+        "owner": "A",
+        "operation": "rpc",
+        "http": 202,
+        "seconds": 0.091
+      },
+      {
+        "owner": "A",
+        "operation": "rpc",
+        "http": 200,
+        "seconds": 0.059
+      },
+      {
+        "owner": "A",
+        "operation": "rpc",
+        "http": 200,
+        "seconds": 0.056
+      },
+      {
+        "owner": "A",
+        "operation": "rpc",
+        "http": 200,
+        "seconds": 0.082
+      },
+      {
+        "owner": "A",
+        "operation": "rpc",
+        "http": 200,
+        "seconds": 0.089
+      },
+      {
+        "owner": "A",
+        "operation": "rpc",
+        "http": 200,
+        "seconds": 0.076
+      },
+      {
+        "owner": "A",
+        "operation": "rpc",
+        "http": 200,
+        "seconds": 0.096
+      },
+      {
+        "owner": "A",
+        "operation": "rpc",
+        "http": 200,
+        "seconds": 0.086
+      },
+      {
+        "owner": "A",
+        "operation": "rpc",
+        "http": 200,
+        "seconds": 0.096
+      },
+      {
+        "owner": "A",
+        "operation": "rpc",
+        "http": 201,
+        "seconds": 0.083
+      },
+      {
+        "owner": "A",
+        "operation": "rpc",
+        "http": 200,
+        "seconds": 0.115
+      },
+      {
+        "owner": "A",
+        "operation": "rpc",
+        "http": 200,
+        "seconds": 0.944
+      },
+      {
+        "owner": "A",
+        "operation": "rpc",
+        "http": 200,
+        "seconds": 0.25
+      },
+      {
+        "owner": "A",
+        "operation": "rpc",
+        "http": 200,
+        "seconds": 0.248
+      },
+      {
+        "owner": "A",
+        "operation": "rpc",
+        "http": 200,
+        "seconds": 0.066
+      },
+      {
+        "owner": "A",
+        "operation": "rpc",
+        "http": 202,
+        "seconds": 0.09
+      },
+      {
+        "owner": "A",
+        "operation": "rpc",
+        "http": 200,
+        "seconds": 0.05
+      },
+      {
+        "owner": "A",
+        "operation": "rpc",
+        "http": 200,
+        "seconds": 0.066
+      },
+      {
+        "owner": "A",
+        "operation": "rpc",
+        "http": 200,
+        "seconds": 0.066
+      },
+      {
+        "owner": "A",
+        "operation": "rpc",
+        "http": 200,
+        "seconds": 0.243
+      },
+      {
+        "owner": "A",
+        "operation": "close",
+        "http": 202,
+        "seconds": 0.08
+      },
+      {
+        "owner": "A",
+        "operation": "close",
+        "http": 202,
+        "seconds": 0.055
+      },
+      {
+        "owner": "A",
+        "operation": "close",
+        "http": 202,
+        "seconds": 0.07
+      },
+      {
+        "owner": "A",
+        "operation": "close",
+        "http": 202,
+        "seconds": 0.07
+      },
+      {
+        "owner": "A",
+        "operation": "close",
+        "http": 202,
+        "seconds": 0.072
+      },
+      {
+        "owner": "A",
+        "operation": "close",
+        "http": 200,
+        "seconds": 0.063
+      },
+      {
+        "owner": "A",
+        "operation": "ensure",
+        "http": 202,
+        "seconds": 0.075
+      },
+      {
+        "owner": "A",
+        "operation": "ensure",
+        "http": 202,
+        "seconds": 0.046
+      },
+      {
+        "owner": "A",
+        "operation": "ensure",
+        "http": 202,
+        "seconds": 0.056
+      },
+      {
+        "owner": "A",
+        "operation": "ensure",
+        "http": 202,
+        "seconds": 0.039
+      },
+      {
+        "owner": "A",
+        "operation": "ensure",
+        "http": 202,
+        "seconds": 0.058
+      },
+      {
+        "owner": "A",
+        "operation": "ensure",
+        "http": 200,
+        "seconds": 0.102
+      },
+      {
+        "owner": "A",
+        "operation": "rpc",
+        "http": 200,
+        "seconds": 0.816
+      },
+      {
+        "owner": "A",
+        "operation": "close",
+        "http": 202,
+        "seconds": 0.093
+      },
+      {
+        "owner": "A",
+        "operation": "close",
+        "http": 202,
+        "seconds": 0.081
+      },
+      {
+        "owner": "A",
+        "operation": "close",
+        "http": 202,
+        "seconds": 0.078
+      },
+      {
+        "owner": "A",
+        "operation": "close",
+        "http": 200,
+        "seconds": 0.059
+      }
+    ]
+  },
+  "ledger": [
+    [
+      "stopped",
+      81
+    ]
+  ],
+  "workers_active": 0
+}
