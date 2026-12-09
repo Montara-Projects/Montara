@@ -8,7 +8,7 @@ def test_jm_loads_only_bound_release_modules(tmp_path,monkeypatch):
     modules={'track_types':'track_types.py','mixer_adapter.session':'mixer_adapter/session.py',
              'mixer_adapter.single_song':'mixer_adapter/single_song.py','full_session':'full_session.py','recovery':'recovery.py'}
     for rel in modules.values():
-        p=tmp_path/rel;p.parent.mkdir(parents=True,exist_ok=True);p.write_text('# fixture')
+        p=tmp_path/rel;p.parent.mkdir(parents=True,exist_ok=True);p.write_text('# fixture');p.chmod(0o644)
     # Simulate immutable, operator-owned files, without modifying system ownership.
     import os
     original=Path.stat
