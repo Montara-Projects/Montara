@@ -29,8 +29,8 @@ def read(work):
 
 
 def validate_songs(songs, duration):
-    if not isinstance(songs, list) or not 1 <= len(songs) <= 500:
-        raise ValueError('Choose between 1 and 500 songs.')
+    if not isinstance(songs, list) or not 1 <= len(songs) <= 30:
+        raise ValueError('Choose between 1 and 30 songs.')
     result, previous = [], 0.0
     for index, item in enumerate(songs, 1):
         if not isinstance(item, dict):
@@ -83,6 +83,62 @@ def register_original(work, window, path):
     (Path(work) / 'originals').mkdir(exist_ok=True)
     save(Path(work) / 'originals' / f"{original_key(window['file'], window['window'])}.json",
          dict(file=window['file'], window=window['window'], start=window['start'], path=str(path)))
+
+
+def release_finished_song_pcm(work, data, song):
+    """Reclaim only disposable server-side decoded WAV ranges *after* a master
+    was successfully written. The originals are still on the user's computer.
+
+    Converting hundreds of 70%-Opus segments to WAV without reclaiming them
+    consumes many GiB and eventually prevents a 24-song export. Never touch
+    other users, untrusted paths, unfinished songs, or their compressed uploads.
+    A later remix can ask Companion to send the range again.
+    """
+    work=Path(work).resolve()
+    uploads_root=(work.parent.parent/'Uploads').resolve()
+    if not uploads_root.is_dir():
+        return 0
+    released=0
+    for window in song_windows(data,song,received_originals(work)):
+        key=original_key(window['file'],window['window'])
+        record=work/'originals'/f'{key}.json'
+        if not record.is_file() or record.is_symlink():
+            continue
+        try:
+            row=json.loads(record.read_text())
+            path=Path(row['path']).resolve(strict=True)
+            relative=path.relative_to(uploads_root)
+            if (len(relative.parts)!=2 or not re.fullmatch('[a-f0-9]{32}',relative.parts[0])
+                    or path.suffix.lower()!='.wav' or row['file']!=window['file']
+                    or row['window']!=window['window']):
+                continue
+            upload_record=uploads_root/relative.parts[0]/'upload.json'
+            upload=json.loads(upload_record.read_text())
+            if not upload.get('complete') or upload.get('restored')!=relative.parts[1]:
+                continue
+            # The upload must not be referenced by another session/window.
+            # Read only the trusted server-generated metadata, never input
+            # paths supplied by a browser.
+            shared=False
+            for other in work.parent.glob('*/originals/*.json'):
+                if other==record or other.is_symlink():
+                    continue
+                try:
+                    if Path(json.loads(other.read_text())['path']).resolve()==path:
+                        shared=True
+                        break
+                except (OSError,ValueError,KeyError,TypeError):
+                    continue
+            if shared:
+                continue
+            # Verified a master before calling this function. Only decoded PCM
+            # is deleted; retained Opus/upload metadata can be audited.
+            length=path.stat().st_size
+            path.unlink()
+            released+=length
+        except (OSError,KeyError,ValueError,TypeError):
+            continue
+    return released
 
 
 EMPTY_LEVEL_DBFS = -45.0   # a track counts as sounding only above this level
@@ -387,7 +443,7 @@ def session_listen(work):
                  subprocess.Popen(['ffmpeg', '-v', 'error', '-nostdin', '-i', track['path'], '-map', '0:a:0', '-ac', '1', '-ar', str(rate),
                                    '-f', 'f32le', '-'], stdout=subprocess.PIPE)) for track in data['tracks']]
     encoder = subprocess.Popen(['ffmpeg', '-v', 'error', '-nostdin', '-y', '-f', 'f32le', '-ar', str(rate), '-ac', '1', '-i', '-',
-                                '-af', f'aresample={LISTEN_RATE},dynaudnorm=f=500:g=31,alimiter=limit=0.9', '-c:a', 'libopus', '-b:a', '40k', '-compression_level', '5',
+                                '-af', f'aresample={LISTEN_RATE},dynaudnorm=f=500:g=31,alimiter=limit=0.9', '-c:a', 'libopus', '-b:a', '28k', '-compression_level', '5',
                                 '-application', 'audio', '-f', 'webm', str(pending)], stdin=subprocess.PIPE)
     processes = [encoder, *(process for _, process in decoders)]
 
@@ -454,6 +510,14 @@ def session_listen(work):
         (work / 'listen.progress').unlink(missing_ok=True)
 
 
+from functools import lru_cache
+import threading
+
+@lru_cache(maxsize=512)
+def _listen_lock(path):
+    return threading.Lock()
+
+
 def listen_range(work, start, end):
     """A quick, rough mix of every track for one range, for listening while reviewing cuts.
 
@@ -468,23 +532,28 @@ def listen_range(work, start, end):
     target = folder / f'{start:.2f}-{end:.2f}.ogg'
     if target.is_file():
         return target
-    inputs, labels = [], []
-    for track in data['tracks']:
-        source_start, overlap = track_window(track, dict(start=start, end=end))
-        if overlap <= 0:
-            continue
-        delay = round(max(0, float(track['offset']) - start) * 1000)
-        inputs += ['-ss', f'{source_start:.3f}', '-t', f'{overlap:.3f}', '-i', track['path']]
-        labels.append(f'[{len(labels)}:a]aformat=channel_layouts=mono,adelay={delay}:all=1[a{len(labels)}]')
-    if not inputs:
-        raise ValueError('No audio in this range.')
-    mixed = ''.join(f'[a{i}]' for i in range(len(labels)))
-    graph = ';'.join(labels) + f';{mixed}amix=inputs={len(labels)}:normalize=0,dynaudnorm=f=250:g=15,alimiter=limit=0.9[out]'
-    pending = target.with_suffix('.part.ogg')
-    subprocess.run(['ffmpeg', '-v', 'error', '-nostdin', '-y', *inputs, '-filter_complex', graph, '-map', '[out]', '-t', f'{end - start:.3f}',
-                    '-c:a', 'libopus', '-b:a', '96k', '-f', 'ogg', str(pending)], check=True, capture_output=True, timeout=900)
-    pending.replace(target)
-    return target
+    with _listen_lock(str(target)):
+        if target.is_file():return target
+        inputs, labels = [], []
+        for track in data['tracks']:
+            source_start, overlap = track_window(track, dict(start=start, end=end))
+            if overlap <= 0:
+                continue
+            delay = round(max(0, float(track['offset']) - start) * 1000)
+            inputs += ['-ss', f'{source_start:.3f}', '-t', f'{overlap:.3f}', '-i', track['path']]
+            labels.append(f'[{len(labels)}:a]aformat=channel_layouts=mono,adelay={delay}:all=1[a{len(labels)}]')
+        if not inputs:
+            raise ValueError('No audio in this range.')
+        mixed = ''.join(f'[a{i}]' for i in range(len(labels)))
+        graph = ';'.join(labels) + f';{mixed}amix=inputs={len(labels)}:normalize=0,dynaudnorm=f=250:g=15,alimiter=limit=0.9[out]'
+        pending=target.with_name(f'{target.stem}.{os.getpid()}-{threading.get_ident()}.part.ogg')
+        try:
+            subprocess.run(['ffmpeg', '-v', 'error', '-nostdin', '-y', *inputs, '-filter_complex', graph, '-map', '[out]', '-t', f'{end-start:.3f}',
+                            '-c:a','libopus','-b:a','67k','-f','ogg',str(pending)],check=True,capture_output=True,timeout=900)
+            pending.replace(target)
+            return target
+        finally:
+            pending.unlink(missing_ok=True)
 
 
 def silence_candidates(stems, timelines, duration, frame_seconds):
@@ -516,6 +585,122 @@ def silence_candidates(stems, timelines, duration, frame_seconds):
             cuts.append(middle)
     cuts.append(duration)
     return [dict(start=a, end=b, name=f'Song {i:02d}') for i, (a, b) in enumerate(zip(cuts, cuts[1:]), 1)]
+
+
+def instrument_transition_candidates(proposals, stems, timelines, duration, frame_seconds,
+                                     *, limit_seconds=600, target_seconds=480,
+                                     renumber=True):
+    """Propose *reviewable* extra cuts when a live set has no eight-second rests.
+
+    The instrument RMS caches already exist from detection. Compare each
+    instrument's average level on either side of a candidate, not just absolute
+    silence: one song may segue straight into another while the room stays loud.
+    A 10-minute maximum is for *proposals only*, never a claimed musical fact.
+    The person must listen and approve or adjust all suggested boundaries.
+    """
+    import numpy as np
+
+    if not proposals or not 0.2 <= frame_seconds <= 5 or not 60 <= duration <= 24 * 3600:
+        return proposals, []
+    if max((part['end'] - part['start'] for part in proposals), default=0) <= limit_seconds:
+        return proposals, []
+
+    count = max(1, int(math.ceil(duration / frame_seconds)))
+    normalized = []
+    for stem in stems:
+        if stem.role in {'vocal', 'room'}:
+            continue
+        raw = timelines.get(stem.path.name)
+        if raw is None:
+            continue
+        raw = np.asarray(raw, dtype=np.float64).ravel()
+        if not raw.size or not np.isfinite(raw).any():
+            continue
+        values = np.nan_to_num(raw[:count], nan=0.0, posinf=0.0, neginf=0.0)
+        values = np.clip(values, 0, None)
+        if float(np.percentile(values, 90)) < 0.002:
+            continue  # a dead microphone must not vote for a song transition
+        decibels = np.log10(np.maximum(values, 1e-6))
+        baseline = float(np.percentile(decibels, 80))
+        levels = np.clip((decibels - baseline + 1.8) / 1.8, 0, 1)
+        total = np.zeros(count, dtype=np.float32)
+        # A track whose recording stops halfway must not falsely vote "silence"
+        # for the rest of the concert.
+        total[:len(levels)] = np.convolve(levels, [.25, .5, .25], mode='same')
+        normalized.append((total, len(levels)))
+    # Fewer than two independent active instruments: avoid inventing precision.
+    if len(normalized) < 2:
+        return proposals, []
+
+    width = max(5, int(round(20 / frame_seconds)))
+    frame_scores = np.zeros(count, dtype=np.float32)
+    votes = np.zeros(count, dtype=np.int16)
+    for levels, n in normalized:
+        if n <= 2 * width:
+            continue
+        integral = np.concatenate(([0.], np.cumsum(levels[:n], dtype=np.float64)))
+        t = np.arange(width, n - width)
+        left = (integral[t] - integral[t - width]) / width
+        right = (integral[t + width] - integral[t]) / width
+        novelty = np.abs(left - right)
+        # A quiet transition is better than a sudden change of instrument
+        # during the same loud chorus; short pauses still count.
+        score = 1.8 * novelty + .25 * (1 - levels[t])
+        frame_scores[t] += score.astype('float32')
+        votes[t] += 1
+    enough = votes >= 2
+    frame_scores[enough] /= votes[enough]
+    frame_scores[~enough] = 0
+
+    refined, evidence = [], []
+    for original in proposals:
+        start, end = float(original['start']), float(original['end'])
+        length = end - start
+        if length <= limit_seconds:
+            refined.append(dict(original))
+            continue
+        parts_for_name = int(math.ceil(length / target_seconds))
+        # A typical track can run eight minutes, ten is suspicious. Propose
+        # enough intervals to stay within ten minutes even without full silence.
+        pieces = int(math.ceil(length / target_seconds))
+        previous = start
+        for step in range(1, pieces):
+            goal = start + length * step / pieces
+            future = pieces - step
+            lower = max(previous + 150, goal - 150, end - future * limit_seconds)
+            upper = min(goal + 150, end - future * 150, previous + limit_seconds)
+            if lower >= upper:
+                cut = max(previous + 150, min(goal, end - future * 150))
+                strength = 0.0
+            else:
+                lo = max(0, int(math.ceil(lower / frame_seconds)))
+                hi = min(count - 1, int(math.floor(upper / frame_seconds)))
+                if hi < lo:
+                    cut, strength = goal, 0.0
+                else:
+                    candidates = np.arange(lo, hi + 1)
+                    # Prefer strong ensemble changes over arbitrary equal
+                    # intervals while gently penalizing deviations from goal.
+                    rankings = frame_scores[candidates] - .001 * np.abs(candidates * frame_seconds - goal)
+                    index = int(candidates[int(np.argmax(rankings))])
+                    strength = float(frame_scores[index])
+                    cut = float(index * frame_seconds)
+            cut = round(min(end - future * 150, max(previous + 150, cut)), 2)
+            split_name = (f"{original['name']} · {step}" if not renumber else original['name'])
+            refined.append(dict(original, start=previous, end=cut, name=split_name))
+            evidence.append(dict(time=cut, score=round(strength, 3),
+                                 confidence='transition' if strength >= .30 else 'tentative',
+                                 original_start=start, original_end=end))
+            previous = cut
+        final_name = (f"{original['name']} · {parts_for_name}" if not renumber else original['name'])
+        refined.append(dict(original, start=previous, end=end, name=final_name))
+
+    # The detect UI uses positional IDs; explicitly requested re-analysis
+    # keeps names given by a human and adds part numbers only for split songs.
+    if renumber:
+        for index, song in enumerate(refined, 1):
+            song['name'] = f'Song {index:02d}'
+    return refined, evidence
 
 
 def busiest_window(work, start, end, seconds):
@@ -680,6 +865,20 @@ def render_song(work, song_id, *, audition=False):
                        eq=mine.get('eq'), pans=mine.get('pans', settings.get('pans', {})),
                        base_gains=mine.get('base_gains', settings.get('base_gains', {})))
     if audition:
+        # The full master/output keeps its native export quality. This cached
+        # listening MP3 only is compacted to half the previous 320k bitrate,
+        # reducing private gateway transfers without re-running the DSP.
+        compact=output_dir/'preview-mix.compact.mp3'
+        try:
+            subprocess.run(['ffmpeg','-v','error','-nostdin','-y',
+                            '-i',str(out),'-map','0:a:0','-c:a','libmp3lame',
+                            '-b:a','160k',str(compact)],check=True,
+                           capture_output=True,timeout=600)
+            if not compact.is_file() or compact.stat().st_size<1000:
+                raise ValueError('Invalid compact audition MP3')
+            compact.replace(out)
+        finally:
+            compact.unlink(missing_ok=True)
         signature = render_signature(data, song)
         # The user may have moved another fader while this long DSP render was
         # in progress. Never advertise stale audio as the current saved mix.
@@ -766,7 +965,7 @@ def execute(work, action):
             save(work / 'session.json', data)
             return
         with (work / 'extras.log').open('ab') as log:
-            extras = subprocess.Popen([sys.executable, '-m', 'mixer_adapter.session', str(work), 'extras'], cwd=Path(__file__).resolve().parents[1],
+            extras = subprocess.Popen([sys.executable, '-P', '-m', 'mixer_adapter.session', str(work), 'extras'], cwd=Path(__file__).resolve().parents[1],
                                       stdout=log, stderr=log, start_new_session=True)
         timelines = pipeline.ensure_detection_cache(stems)
         # Tracks with no sound in the whole session (a channel left open for another band):
@@ -786,9 +985,18 @@ def execute(work, action):
                 proposals = fallback
                 pipeline.DETECTION_STRATEGY = dict(id='collective-rest-candidates', needs_review=True,
                                                   label='Instrument rests — review these suggested song boundaries')
-        # No confident boundaries is reviewable, not an invented successful detection.
+        # Also inspect *changes between instruments* where songs segue without
+        # eight seconds of full-band silence. These are tentative subdivisions,
+        # never confirmed track boundaries or changed original audio.
         if not proposals:
             proposals = [dict(start=0, end=data['duration'], name='Review this session')]
+        proposals, transitions = instrument_transition_candidates(
+            proposals, stems, timelines, data['duration'], pipeline.DETECTION_FRAME_SECONDS)
+        if transitions:
+            pipeline.DETECTION_STRATEGY = dict(
+                id='instrument-transition-candidates', needs_review=True, candidate_only=True,
+                label='Instrument changes and short rests — listen and confirm the proposed splits',
+                proposed_transitions=transitions)
         proposals.sort(key=lambda s: s['start'])
         for current, following in zip(proposals, proposals[1:]):
             current['end'] = min(current['end'], following['start'])
@@ -836,18 +1044,20 @@ def execute(work, action):
         data['status'] = 'review'
     elif action == 'prepare':
         song = next((s for s in data['songs'] if s['id'] == data.get('preview_song')), None) or next(s for s in data['songs'] if s['selected'])
-        folder = prepare_tracks(work, song, preview=True)
+        folder = prepare_tracks(work, song, preview=True, preview_at=data.get('preview_at'))
         data['preview_tracks'] = [str(p) for p in sorted(folder.glob('*.wav'))]
         data['status'] = 'ready'
     elif action == 'render':
         # Songs are independent: several are mixed at once, each in its own process
         # (the mixer keeps state in module globals), so an 8-core server is not idle.
         data['results'] = []
+        data.pop('render_errors',None)
         selected = [s for s in data['songs'] if s['selected']]
         results = work / 'results'
-        shutil.rmtree(results, ignore_errors=True)
-        results.mkdir()
+        results.mkdir(exist_ok=True)
         shutil.rmtree(work / 'render_progress', ignore_errors=True)
+        data['results'] += [entry for song in selected if
+                            (entry := completed_render(work,data,song))]
         # Songs already mixed on the person's computer (companion) are taken as they are.
         local = local_results(work, data)
         for song in selected:
@@ -858,7 +1068,12 @@ def execute(work, action):
         local_ids = {r['id'] for r in data['results']}
         save(work / 'session.json', data)
         pending, running, finished = [s for s in selected if s['id'] not in local_ids], {}, len(local_ids)
-        slots = max(1, min(len(pending), parallel_songs()))
+        # Multiple 15-stem renders hit a strict 8-GiB worker limit. Use one
+        # process at a time for larger sessions and publish each result.
+        slots = max(1,min(len(pending),parallel_songs(),
+                         1 if len(used_tracks(data))>=12 else 4))
+        failures = {}
+        missing_originals = []
         root = Path(__file__).resolve().parents[1]
         # With previews, a song starts as soon as its original ranges have arrived from the
         # person's computer: mixing song 1 overlaps with uploading song 2.
@@ -870,23 +1085,40 @@ def execute(work, action):
                 while pending or running:
                     while len(running) < slots and (song := next((s for s in pending if ready(s)), None)):
                         pending.remove(song)
-                        running[song['id']] = (song, subprocess.Popen([sys.executable, '-m', 'mixer_adapter.session', str(work), 'render-song', str(song['id'])],
+                        running[song['id']] = (song, subprocess.Popen([sys.executable, '-P', '-m', 'mixer_adapter.session', str(work), 'render-song', str(song['id'])],
                                                                       cwd=root, stdout=log, stderr=log))
                     count = len(received_originals(work))
                     if count != last_count:
                         last_arrival, last_count = time.time(), count
                     if pending and not running and time.time() - last_arrival > ORIGINALS_WAIT_SECONDS:
-                        raise RuntimeError('The original audio stopped arriving from your computer. Keep Montara and the companion open, then export again: songs already mixed are kept.')
+                        # A disconnected Companion is recoverable, NOT a two-song
+                        # export limit. Publish completed songs as a partial
+                        # result and allow a new export to resume missing ranges.
+                        missing_originals=[song['id'] for song in pending]
+                        print('ORIGINALS_PAUSED',missing_originals,flush=True)
+                        break
                     for song_id, (song, process) in list(running.items()):
                         code = process.poll()
                         if code is None:
                             continue
                         del running[song_id]
-                        if code != 0:
-                            raise RuntimeError(f"{song['name']} could not be mixed. Your originals are unchanged; retry the export.")
-                        data['results'].append(json.loads((results / f'{song_id}.json').read_text()))
-                        finished += 1
-                        if song is not selected[0]:  # keep the first song's PCM for the browser; release the rest
+                        done=completed_render(work,data,song) if code==0 else None
+                        if done is None:
+                            failures[str(song_id)]=dict(name=song['name'],exit_code=code)
+                            data['render_errors']=failures
+                            print('SONG_RENDER_FAILED',song_id,'code',code,flush=True)
+                        else:
+                            data['results'].append(done)
+                            data['results'].sort(key=lambda item:item['id'])
+                            finished += 1
+                            # Recover disk progressively during long concerts.
+                            # This only removes server-side temporary decoded
+                            # copies after their finished master is recorded.
+                            freed=release_finished_song_pcm(work,data,song)
+                            if freed:
+                                print('SONG_TEMP_PCM_RELEASED',song_id,freed,flush=True)
+                        save(work/'session.json',data)
+                        if song is not selected[0]:
                             shutil.rmtree(work / 'songs' / str(song_id), ignore_errors=True)
                     names = ', '.join(song['name'] for song, _ in running.values())
                     waiting = '' if running or not pending else ' · waiting for the original audio of the next song'
@@ -896,12 +1128,24 @@ def execute(work, action):
             finally:
                 for _, process in running.values():
                     process.kill()
-        data['results'].sort(key=lambda r: r['id'])
-        data['status'] = 'done'
+        data['results'].sort(key=lambda item:item['id'])
+        if failures or missing_originals:
+            data['status']='partial' if data['results'] else 'ready'
+            messages=[]
+            if failures:
+                messages.append(f'{len(failures)} songs failed to mix')
+            if missing_originals:
+                data['missing_originals']=missing_originals
+                messages.append(f'{len(missing_originals)} songs are waiting for original audio from Companion')
+            data['error']='; '.join(messages)+'. Completed MP3s are saved; retry export to resume missing ranges.'
+        else:
+            data.pop('missing_originals',None)
+            data['status']='done'
     else:
         raise ValueError('Unknown session action.')
-    data['progress'] = dict(progress=100, current_stage=data['status'])
-    data.pop('error', None)
+    data['progress']=dict(progress=100,current_stage=data['status'])
+    if data['status'] not in ('partial','failed'):
+        data.pop('error',None)
     # Durations for docs/lab/RUNS.md (deploy/vm/run_history.py reads them).
     data.setdefault('timings', {})[action] = round(time.time() - float(data.get('started_at') or time.time()), 1)
     save(work / 'session.json', data)

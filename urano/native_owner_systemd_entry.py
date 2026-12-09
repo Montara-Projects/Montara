@@ -221,6 +221,37 @@ def install_reviewed_main_song_transition_source(
             raise NativeSystemdOwnerError("Failed to load reviewed MAIN song boundary module")
 
 
+def install_effective_session_modules(unit: str, jm: Path) -> None:
+    """JM uses reviewed session modules consolidated inside its immutable bind.
+
+    All other instances retain their previous verified overlays. The trusted
+    source-access overlay remains loaded first, unchanged.
+    """
+    if H4Instance.from_unit(unit).name != "jmlab":
+        install_reviewed_main_song_transition_source()
+        return
+    jm = jm.resolve(strict=True)
+    modules = (("track_types", "track_types.py"),
+               ("mixer_adapter.session", "mixer_adapter/session.py"),
+               ("mixer_adapter.single_song", "mixer_adapter/single_song.py"),
+               ("full_session", "full_session.py"), ("recovery", "recovery.py"))
+    for name, rel in modules:
+        path = jm / rel
+        if (name in sys.modules or path.is_symlink() or not path.is_file()
+                or path.stat().st_uid != 0 or path.stat().st_mode & 0o022):
+            raise NativeSystemdOwnerError("Untrusted consolidated JM session module")
+    os.environ["MONTARA_VERIFIED_JM_ROOT"] = str(jm)
+    # Child processes use -P; include the verified source-access overlay
+    # (installed immediately before this call) and the bound release.
+    source_overlay = str(Path(__file__).resolve().parent.parent / "mix-source-verified")
+    os.environ["PYTHONPATH"] = os.pathsep.join(
+        [source_overlay, str(jm), os.environ.get("PYTHONPATH", "")])
+    for name, rel in modules:
+        imported = importlib.import_module(name)
+        if Path(imported.__file__).resolve(strict=True) != (jm / rel).resolve(strict=True):
+            raise NativeSystemdOwnerError("Unexpected JM session module origin")
+
+
 def main(argv: list[str] | None = None):
     # This entrypoint is a replacement script selected solely by the operator
     # in the existing root broker's fixed systemd launch, not a public flag.
@@ -260,7 +291,7 @@ def main(argv: list[str] | None = None):
     prepare_native_owner_runtime(
         engine_root=bundle, jm_root=jm, proxy_limit_mib=quota)
     install_reviewed_main_mix_source_access()
-    install_reviewed_main_song_transition_source()
+    install_effective_session_modules(args[1], jm)
 
     # The actual image already supplies the reviewed private Unix transport
     # modules and pins their code behind the root broker. Use those unchanged.
