@@ -1,0 +1,13 @@
+{
+  "local_http": 200,
+  "wrong_adapter_http": 409,
+  "tracks": 3,
+  "duration": 9.0,
+  "mp3_bytes": 362578,
+  "mp3_sha256": "26e7aafeeb15b2d3debc9ef218d7fc0269e386dff2d50cab1eff6c19d0d0cc60",
+  "originals_unchanged": true,
+  "adapter": "3ddf34a335f963fd73698004f6d7a99a0e7da9b3b87b47eac5c0eaa9887ebd75",
+  "mixer": "f15ff91c1b80fc5f157099dcd9451d958d553ae6",
+  "mix_seconds": "6.1",
+  "scope": "installed Companion loopback HTTP, synthetic originals; not public browser E2E"
+}

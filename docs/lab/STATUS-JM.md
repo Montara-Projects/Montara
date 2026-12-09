@@ -38,3 +38,6 @@ e466629 / APIab348e8 / renderer2b02cab / Companion0.6.16 / Mixerf15ff91. 12/12 v
 
 ## 08/12 — P0 Mixer local
 Falso mismatch f15ff91 por bundle sin Git; además adaptadores locales antiguos. 09aded1 candidato manifiesto/adapter SHA/perfil JM separado/guard contra transferencia masiva por incompatibilidad; firma MP3 local y reuse reparados. 49 PASS Mac,118 Node PASS; mix sintético3 pistas exacto audio decodificado, no DSP servidor al reutilizar. Perfil Mac preparado e inactivo. Runtime2d26e90, worker real activo en último check; sin despliegue, gate cierre y prueba HTTPS pendiente. Ver JM_LOCAL_MIXER_COMPATIBILITY_20261208.md.
+
+## 09/12 — Mixer local activo
+09aded1/ab348e8 activo sólo JM, 4105 metadatos preservados, 77 stopped/0workers, 26GiB. VM arrancada tras apagado del08/12 18:40 CET. Perfil JM Companion0.6.16 activo, default conservado; f15ff91 + adapter3ddf34a coinciden servidor/Companion. Prueba HTTP local real 3 originales,9s MP3 en6,1s,362578 bytes, decode y SHA originales PASS, adapter incorrecto409. Pendiente HTTPS integrado y aceptación humana 15 pistas, R2 de sesión real no certificado tras reinicio. Rollback2d26e90 y backup Companion disponibles. No MAIN/FER/Core.
