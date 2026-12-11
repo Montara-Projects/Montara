@@ -1742,7 +1742,11 @@ addEventListener('pagehide',()=>{
 });
 document.addEventListener('DOMContentLoaded',()=>{
   try {if(sessionStorage.getItem('montara-open-session') && !sessionStorage.getItem('montara-open-edit')){
-    clearTimeout(introTimer);state.platform='youtube';$('#sessionResume').click();
+    clearTimeout(introTimer);state.platform='youtube';
+    // The private bridge defers recovery probes until Footage is visible.
+    // Enter that existing phase before resuming; otherwise hiding the intro
+    // and waiting for its deferred probe leaves both sides waiting forever.
+    show('footage');$('#sessionResume').click();
   }} catch {}
 });
 
