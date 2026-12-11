@@ -1,0 +1,54 @@
+{
+  "release": "a49b2f1",
+  "engine": "ab348e8",
+  "scope": "real Brave concert user report + browser request counts and worker journal; no timings in capture",
+  "songs": 13,
+  "tracks": 14,
+  "duration_sec": 3224.044,
+  "capture": {
+    "session_status_get": 355,
+    "track_get": 28,
+    "fx_get": 16,
+    "save_mix_post": 14,
+    "originals_post": 12,
+    "local_plan": 0,
+    "local_result": 0
+  },
+  "apply_all": {
+    "http200": 13,
+    "first_utc": "2026-12-11T09:15:47Z",
+    "last_utc": "2026-12-11T09:17:32Z",
+    "span_sec": 105,
+    "serial_await": true
+  },
+  "resources_snapshot": {
+    "host_vcpu": 8,
+    "worker_cpu_quota": 6,
+    "worker_memory_max_gib": 6,
+    "worker_memory_current_bytes": 1858236416,
+    "host_ram_available_gib": 29,
+    "host_idle_cpu_pct_range": [
+      86,
+      94
+    ],
+    "disk_free_gib": 22
+  },
+  "render": {
+    "pan_controls": 10,
+    "confirm_prequeues_originals": true,
+    "local_pan_excluded": true,
+    "first_registration_after_render_sec": 49,
+    "successive_range_registration_interval_sec": [
+      34,
+      52
+    ],
+    "companion_segment_typical_sec": [
+      4,
+      7
+    ],
+    "originals_transferred": true
+  },
+  "r2_broad_hydration_archive": "code confirmed, timing causality pending",
+  "certification": "NO GO performance and zero-original real path",
+  "runtime_changed": false
+}
