@@ -1,0 +1,41 @@
+{
+  "release": "a49b2f1dce21429e9743f6e7907070017ad0b7af",
+  "engine_active": "ab348e8",
+  "engine_vfr_candidate": "eb9411f",
+  "deployment": {
+    "pass": true,
+    "metadata_verified": 4149,
+    "orphan_checkpoint_and_release": true,
+    "namespace_unchanged": true,
+    "protected_services_unchanged": true,
+    "rollback_portal": "65d4b0d",
+    "rollback_broker": "007d641"
+  },
+  "public_qa": {
+    "pass": true,
+    "scope": "HTTPS synthetic Owner and installed Mac Companion HTTP API, not normal browser UI",
+    "tracks": 3,
+    "preview_bytes": 463392,
+    "original_ranges_uploaded": 0,
+    "base_gains_exact": true,
+    "companion_version": "0.6.16",
+    "adapter": "8a6162f7a1a9282917992632f7fe3cac6642cf3d3bbb6e8d47fad6de6822a337",
+    "mp3_bytes": 362578,
+    "duration_sec": 9,
+    "local_dsp_sec": 6.6,
+    "local_result_http": 200,
+    "server_dsp_song_folder_absent": true,
+    "local_reused": true,
+    "sha256": "5f86893f6a43fbed2174cef79da4d7a452d59e31d34f23ea02b9b80971560742",
+    "cold_recovery_identical": true,
+    "first_close_sec": 4.184,
+    "final_close_sec": 2.403,
+    "session_revoked": true
+  },
+  "final": {
+    "active_leases": 0,
+    "active_workers": 0,
+    "portal": "active",
+    "broker": "active"
+  }
+}
