@@ -241,6 +241,26 @@ class PrivateR2S3Storage:
             target=referenced.resolve(strict=False)
             try:target_relative=target.relative_to(self._root)
             except ValueError:raise R2StorageConfigurationError('foreign Mixer source')
+            # Full Session's Mixer reads a bounded, server-generated preview,
+            # not an Uploads original. Accept only the exact current preview
+            # attested by that same Owner's Session manifest, never a free link.
+            parts=target_relative.parts
+            if (not session_alias and len(parts)==6 and parts[0]=='Sessions' and
+                    re.fullmatch('[a-f0-9]{12}',parts[1]) and parts[2]=='preview' and
+                    re.fullmatch('[1-9][0-9]*',parts[3]) and parts[4]=='tracks' and
+                    target.name==referenced.name and target.suffix.lower() in
+                    ('.wav','.mp3','.flac','.ogg','.opus','.wv','.m4a','.aif','.aiff')):
+                self._media_path(str(target_relative))
+                manifest=self._media_path(str(Path(*parts[:2])/'session.json'))
+                if not manifest.is_file() or not 0<manifest.stat().st_size<=8*1024**2:
+                    raise R2StorageConfigurationError('unsafe Session preview manifest')
+                state=json.loads(manifest.read_text())
+                if (state.get('id')!=parts[1] or type(state.get('preview_song')) is not int or
+                        str(state['preview_song'])!=parts[3] or
+                        not isinstance(state.get('preview_tracks'),list) or
+                        str(target) not in state['preview_tracks']):
+                    raise R2StorageConfigurationError('unregistered Session preview')
+                return target
             if (len(target_relative.parts)!=3 or target_relative.parts[0]!='Uploads' or
                     not re.fullmatch('[a-f0-9]{32}',target_relative.parts[1]) or
                     (not session_alias and target.name!=referenced.name)):
