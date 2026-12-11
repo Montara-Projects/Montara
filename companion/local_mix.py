@@ -51,7 +51,7 @@ def main(plan_path: str, output: str, progress_path: str | None = None) -> None:
         mixer = SingleSongMix(folder, work / "mix", track_types=track_types.validate(plan.get("track_types")))
         mixer.pipeline.PROGRESS_HOOK = progress.callback
         produced = mixer.render(only(plan.get("faders")) or {}, Path(output), only(plan.get("mutes")) or {}, only(plan.get("effects")),
-                                eq=only(plan.get("eq")))
+                                eq=only(plan.get("eq")), base_gains=only(plan.get("base_gains")))
         if Path(produced).resolve() != Path(output).resolve():
             shutil.move(str(produced), output)
         progress.finish()

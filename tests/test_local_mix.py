@@ -3,6 +3,7 @@ import json, os, shutil, subprocess, sys, time
 from pathlib import Path
 
 import numpy as np
+import pytest
 import soundfile as sf
 from flask import Flask
 
@@ -144,20 +145,24 @@ def test_local_plan_and_result_endpoints_and_render_skips_local_songs(tmp_path, 
 
 
 
-def test_companion_reports_real_track_progress_over_http(tmp_path, monkeypatch):
+@pytest.mark.parametrize('reviewed', [False, True], ids=['automatic','reviewed-baseline'])
+def test_companion_reports_real_track_progress_over_http(tmp_path, monkeypatch, reviewed):
     import concurrent.futures
     import threading
     import urllib.request
     import urllib.error
     sys.path.insert(0, str(ROOT / 'companion'))
     import companion
-    _, _, data, song = session(tmp_path)
+    _, work, data, song = session(tmp_path)
+    saved_mix = {'faders': {'Keys.wav': -3.0}, 'base_gains': {'Kick.wav': -11.0, 'Keys.wav': 5.0, 'Sax.wav': -7.0}, 'effects': {name: {'reverb': 0, 'delay': 0} for name in ('Kick.wav','Keys.wav','Sax.wav')}} if reviewed else {}
     plan = {**local_plan(data, song), 'mixer': 'b' * 40}
+    if reviewed: plan['base_gains'] = saved_mix['base_gains']
     layout = install_layout(tmp_path / 'companion')
     (layout / 'venv').symlink_to(Path(sys.prefix))
     (layout / 'MIXER_COMMIT').write_text(plan['mixer'])
     monkeypatch.setattr(companion, 'MIXER_HOME', layout)
     monkeypatch.setattr(companion, 'CACHE', tmp_path / 'cache')
+    plan['adapter'] = companion.local_mixer()['adapter']
     monkeypatch.setattr(companion, 'find_original', lambda original: Path(next(t['path'] for t in data['tracks'] if t['file'] == original['name'])))
     companion.mix_jobs.clear()
     server = companion.ThreadingHTTPServer(('127.0.0.1', 0), companion.Handler)
@@ -168,7 +173,7 @@ def test_companion_reports_real_track_progress_over_http(tmp_path, monkeypatch):
             return json.load(response)
     ident = 'c' * 32
     def render():
-        body = json.dumps(dict(plan=plan, mix={}, progress_id=ident)).encode()
+        body = json.dumps(dict(plan=plan, mix=saved_mix, progress_id=ident)).encode()
         request = urllib.request.Request(url + '/mix-song', data=body, headers={'Content-Type': 'application/json', 'Origin': 'http://127.0.0.1:8090'})
         with urllib.request.urlopen(request, timeout=120) as response:
             return response.read()
@@ -184,7 +189,22 @@ def test_companion_reports_real_track_progress_over_http(tmp_path, monkeypatch):
                 except urllib.error.HTTPError as error:
                     assert error.code == 404  # request may still be locating the tracks
                 time.sleep(.05)
-            assert len(result.result(timeout=1)) > 1000
+            local_mp3 = result.result(timeout=1)
+            assert len(local_mp3) > 1000
+        if reviewed:
+            local_path = tmp_path / 'reviewed-local.mp3'; local_path.write_bytes(local_mp3)
+            server_data = read(work); server_data.pop('previews'); server_data['settings']['per_song']['1'] = saved_mix
+            save(work / 'session.json', server_data); (work / 'results').mkdir(exist_ok=True)
+            render_song(work, 1)
+            server_path = Path(json.loads((work / 'results' / '1.json').read_text())['path'])
+            def decode(path):
+                return subprocess.run(['ffmpeg','-v','error','-i',str(path),'-f','f32le','-ac','2','-ar','22050','-'],capture_output=True,check=True).stdout
+            local_pcm, server_pcm = decode(local_path), decode(server_path)
+            local, remote = np.frombuffer(local_pcm,np.float32), np.frombuffer(server_pcm,np.float32)
+            assert len(local) == len(remote)
+            diff = np.sqrt(np.mean((local-remote)**2)) / max(1e-9,np.sqrt(np.mean(remote**2)))
+            print('reviewed baseline relative PCM difference',float(diff),'samples',len(local))
+            assert diff < .01
         assert any(0 < s['progress'] < 1 and len(s['tracks']) == 3 for s in snapshots)
         final = get('/mix-progress/' + ident)
         assert final['status'] == 'ready' and final['progress'] == 1

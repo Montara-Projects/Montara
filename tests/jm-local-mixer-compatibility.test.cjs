@@ -33,3 +33,31 @@ test('unsupported saved pan retains server route',async()=>{
   const result=await ctx.mixSongsLocally([{id:1,start:0,end:1}],{1:{pans:{voice:0.5}}});
   assert.equal(result.length,1);assert.equal(state.mixed,0);
 });
+
+test('reviewed base gains are sent to a compatible local mixer and registered',async()=>{
+  const {ctx,state}=context('new','new');
+  const settings={base_gains:{voice:-7}};
+  ctx.api=async()=>({mixer:'mixer',adapter:'new',base_gains:settings.base_gains,tracks:[],window:[0,1]});
+  ctx.montaraCompanion.mixSong=async(plan,mix)=>{assert.equal(plan.base_gains.voice,-7);assert.equal(mix.base_gains.voice,-7);state.mixed++;return {blob:{},seconds:1};};
+  const result=await ctx.mixSongsLocally([{id:1,start:0,end:1}],{1:settings});
+  assert.equal(result.length,0);assert.equal(state.mixed,1);assert.equal(state.uploads,1);
+});
+test('old server plan cannot silently discard saved base gains or transfer originals',async()=>{
+  const {ctx,state}=context('new','new');
+  await assert.rejects(ctx.mixSongsLocally([{id:1,start:0,end:1}],{1:{base_gains:{voice:-7}}}),/Original transfers were not started/);
+  assert.equal(state.mixed,0);assert.equal(state.uploads,0);
+});
+
+test('reviewed local DSP failure must not fall back to original transfer',async()=>{
+  const {ctx,state}=context('new','new');
+  ctx.api=async()=>({mixer:'mixer',adapter:'new',base_gains:{voice:-7},tracks:[],window:[0,1]});
+  ctx.montaraCompanion.mixSong=async()=>{throw new Error('DSP error');};
+  await assert.rejects(ctx.mixSongsLocally([{id:1,start:0,end:1}],{1:{base_gains:{voice:-7}}}),/Original transfers were not started/);
+  assert.equal(state.uploads,0);
+});
+test('reviewed local result failure must not fall back to original transfer',async()=>{
+  const {ctx}=context('new','new');
+  ctx.api=async()=>({mixer:'mixer',adapter:'new',base_gains:{voice:-7},tracks:[],window:[0,1]});
+  ctx.sessionRequest=async()=>{throw new Error('receipt rejected');};
+  await assert.rejects(ctx.mixSongsLocally([{id:1,start:0,end:1}],{1:{base_gains:{voice:-7}}}),/Original transfers were not started/);
+});

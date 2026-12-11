@@ -1089,14 +1089,14 @@ async function mixSongsLocally(songs, perSong) {
   const mixer = montaraCompanion.localMixer();
   if (!mixer) return songs;
   const left = [], uploads = [];
-  let warned = false, compatibilityError = false;
+  let warned = false, compatibilityError = false, reviewedLocalError = null;
   for (const song of songs) {
     if (fullSession.cancelRequested) break;
     const mix = perSong[song.id] || {};
-    // Local Companion does not yet attest the saved per-song baseline/pan
-    // protocol. Never silently discard one of these controls in an export.
-    if (mix.reference || Object.keys(mix.base_gains||{}).length ||
-        Object.keys(mix.pans||{}).length) { left.push(song); continue; }   // mastering references are mixed on the server
+    // References and manual pan still require the server. The existing helper
+    // forwards the server-owned baseline in the plan, even on Companion 0.6.16.
+    if (mix.reference || Object.keys(mix.pans||{}).length) { left.push(song); continue; }
+    const hasBaseGains = Object.keys(mix.base_gains||{}).length > 0;
     $('#sessionStatus').textContent = fullSession.forVideo ? 'Mixing and mastering your song…' : 'Mixing songs…';
     fullSession.localProgress[song.id] = {status: 'working', progress: 0, tracks: []};
     paintSessionRender(fullSession.data);
@@ -1105,7 +1105,11 @@ async function mixSongsLocally(songs, perSong) {
       const query = new URLSearchParams({ song: song.id, start: song.start, end: song.end, name: song.name || '' });
       const plan = await api(`/montara/session/${fullSession.id}/local-plan?${query}`);
       checkSessionCancel();
-      if (plan.mixer !== mixer || (plan.adapter && plan.adapter !== montaraCompanion.localMixerAdapter())) {
+      const baseline = plan.base_gains || {};
+      const baselineMatches = Object.keys(baseline).length === Object.keys(mix.base_gains||{}).length &&
+        Object.entries(baseline).every(([file, gain]) => mix.base_gains?.[file] === gain);
+      if (plan.mixer !== mixer || (hasBaseGains && !plan.adapter) || !baselineMatches ||
+          (plan.adapter && plan.adapter !== montaraCompanion.localMixerAdapter())) {
         console.info('Companion Mixer or adapter differs; original transfers not started.');
         compatibilityError = true;
         delete fullSession.localProgress[song.id]; break;
@@ -1131,17 +1135,19 @@ async function mixSongsLocally(songs, perSong) {
         fullSession.localResults.push(song);
         drawSessionResults({results: fullSession.localResults}, {[song.id]: blob});
         paintSessionRender(fullSession.data);
-      })().catch(error => { if(!fullSession.cancelRequested){console.warn('local result upload failed', error); left.push(song);} }));
+      })().catch(error => { if(!fullSession.cancelRequested){console.warn('local result upload failed', error); if(hasBaseGains) reviewedLocalError=error; else left.push(song);} }));
     } catch (error) {
       if(fullSession.cancelRequested)break;
       console.warn('local mix failed', song.name, error);
       if (!warned) toast('Retrying the mix…');
-      warned = true; left.push(song);
+      warned = true;
+      if(hasBaseGains) reviewedLocalError=error; else left.push(song);
       delete fullSession.localProgress[song.id];
     }
   }
   await Promise.all(uploads);
   if (compatibilityError) throw new Error('Local Mixer needs a compatible runtime. Original transfers were not started. Update the local Mixer and retry.');
+  if(reviewedLocalError) throw new Error('Local reviewed mix failed. Original transfers were not started. Retry the local mix. '+(reviewedLocalError.message||''));
   return songs.filter(song => left.includes(song));
 }
 

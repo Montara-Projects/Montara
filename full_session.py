@@ -579,7 +579,8 @@ def register_full_session(app, data_root, fixtures):
                 adapter = mixer_adapter_revision(ROOT)
                 if not revision or not adapter:
                     return error('Local Mixer identity unavailable.', 409)
-                return jsonify({**plan, 'mixer': revision, 'adapter': adapter})
+                return jsonify({**plan, 'mixer': revision, 'adapter': adapter,
+                                'base_gains': effective_local_mix(data, song).get('base_gains') or {}})
             return jsonify({**plan, 'mixer': revision})
         except ValueError as exc:
             return error(exc)
@@ -625,7 +626,7 @@ def register_full_session(app, data_root, fixtures):
                 if not current or render_signature(latest,current)!=render_signature(data,saved_song):
                     return error('Song or saved mix changed while mixing locally.', 409)
                 expected = effective_local_mix(latest,current)
-                if expected.get('reference') or expected.get('pans') or expected.get('base_gains'):
+                if expected.get('reference') or expected.get('pans') or (expected.get('base_gains') and not adapter):
                     return error('These saved controls require the server Mixer.', 409)
                 signature = local_mix_signature(latest,local_mix)
                 if signature != local_mix_signature(latest,expected):
