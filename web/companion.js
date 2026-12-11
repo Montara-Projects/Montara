@@ -69,16 +69,50 @@ const montaraCompanion = (() => {
       if (offset > size || chunks.length > 2048) return null;
     }
   }
-  async function loopbackPermissionState() {
-    if (typeof navigator === 'undefined') return 'granted'; // non-browser tests
-    if (!navigator.permissions?.query) return 'prompt';
+  async function loopbackPermissionStatus() {
+    if (typeof navigator === 'undefined') return {state:'granted'}; // non-browser tests
+    if (!navigator.permissions?.query) return null;
     for (const name of ['loopback-network','local-network-access']) {
       try {
         const status = await navigator.permissions.query({name});
-        if (status?.state) return status.state;
+        if (status?.state) return status;
       } catch { /* Older browsers: explicit user click may still be allowed. */ }
     }
-    return 'prompt';
+    return null;
+  }
+  async function loopbackPermissionState() {
+    return (await loopbackPermissionStatus())?.state || 'prompt';
+  }
+  async function readHealth(userInitiated) {
+    const permission = await loopbackPermissionStatus();
+    const controller = new AbortController();
+    let timer = null;
+    const arm = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => controller.abort(), 2500);
+    };
+    const changed = () => {
+      if (permission.state === 'denied') controller.abort();
+      else if (permission.state === 'granted') arm();
+    };
+    // Brave holds fetch while the person answers its ordinary permission prompt.
+    // Start the network deadline after that decision, not during human input.
+    // Browsers without observable permission state retain the bounded fallback.
+    const awaitingPermission = userInitiated && permission?.state === 'prompt' &&
+      typeof permission.addEventListener === 'function';
+    if (awaitingPermission) {
+      permission.addEventListener('change', changed);
+      changed(); // Cover a decision made between query() and listener registration.
+    } else arm();
+    try {
+      const response = await call('/health', {cache:'no-store', signal:controller.signal});
+      if (timer === null) arm(); // A successful fetch also proves local access.
+      const data = await response.json();
+      return response.ok && data.app === 'montara-companion' && data.ffmpeg ? data : null;
+    } finally {
+      clearTimeout(timer);
+      if (awaitingPermission) permission.removeEventListener('change', changed);
+    }
   }
   async function fingerprint(file) {
     const edges = await new Blob([file.slice(0, EDGE), file.slice(Math.max(0, file.size - EDGE))]).arrayBuffer();
@@ -105,9 +139,7 @@ const montaraCompanion = (() => {
         }
       }
       try {
-        const response = await call('/health', {cache: 'no-store'}, 2500);
-        const data = await response.json();
-        info = response.ok && data.app === 'montara-companion' && data.ffmpeg ? data : null;
+        info = await readHealth(userInitiated);
         detection = info ? 'connected' : 'invalid_response';
       } catch { info = null; detection = (await loopbackPermissionState()) === 'denied' ? 'blocked' : 'unreachable'; }
       return info;
