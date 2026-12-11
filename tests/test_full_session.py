@@ -471,3 +471,30 @@ def test_pan_validation_and_canonical_session_mix_signature():
     assert a!=render_signature(dict(base,settings=dict(per_song={
         '1':dict(base['settings']['per_song']['1'],
                  effects={'vocal.wav':{'reverb':.7,'delay':0.}})})),song)
+
+def test_apply_all_validates_all_windows_and_persists_once(tmp_path,monkeypatch):
+    c=client(tmp_path)
+    work,_=_new_saved_mix_fixture(tmp_path)
+    uri='/montara/session/'+('d'*12)
+    doc=read(work)
+    doc['songs']=[dict(id=i+1,name=f'Song {i+1}',start=i*.5,end=(i+1)*.5,selected=True) for i in range(13)]
+    doc['results']=[dict(id=i+1,name=f'Song {i+1}') for i in range(13)]
+    save(work/'session.json',doc)
+    calls=[]
+    real_save=full_session.save
+    def counted(path,value):
+        calls.append(path)
+        return real_save(path,value)
+    monkeypatch.setattr(full_session,'save',counted)
+    windows=[dict(song=s['id'],window=[s['start'],s['end']]) for s in doc['songs']]
+    settings=dict(faders={'voice.wav':-7.},pans={'voice.wav':.5},base_gains={'kick.wav':-3.})
+    before=(work/'session.json').read_bytes()
+    bad=windows[:-1]+[dict(song=13,window=[0,1])]
+    assert c.post(uri+'/save-mix',json=dict(windows=bad,mix=settings)).status_code==409
+    assert c.post(uri+'/save-mix',json=dict(windows=windows+[windows[0]],mix=settings)).status_code==400
+    assert (work/'session.json').read_bytes()==before and not calls
+    result=c.post(uri+'/save-mix',json=dict(windows=windows,mix=settings))
+    assert result.status_code==200 and len(calls)==1
+    assert len(result.json['saved_song_mixes'])==13 and result.json['results']==[]
+    assert all(m['pans']==settings['pans'] for m in result.json['saved_song_mixes'].values())
+    assert c.post(uri+'/save-mix',json=dict(windows=windows,mix=settings)).status_code==200 and len(calls)==1

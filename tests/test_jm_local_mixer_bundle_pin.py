@@ -82,11 +82,11 @@ def test_reviewed_baseline_receipt_requires_pinned_adapter_and_exact_settings(tm
     monkeypatch.setattr(engine,"__file__",str(root/"mixer_adapter"/"session.py"))
     data_root,work,data,song=session(tmp_path)
     c=make_client(tmp_path)
-    settings={"base_gains":{"Kick.wav":-11.0,"Keys.wav":5.0,"Sax.wav":-7.0},"faders":{"Keys.wav":-3.0}}
+    settings={"base_gains":{"Kick.wav":-11.0,"Keys.wav":5.0,"Sax.wav":-7.0},"faders":{"Keys.wav":-3.0},"pans":{"Keys.wav":-.6,"Sax.wav":.7}}
     saved=c.post('/montara/session/abcdefabcdef/save-mix',json={"song":1,"window":[2,11],"mix":settings})
     assert saved.status_code==200
     plan=c.get('/montara/session/abcdefabcdef/local-plan?song=1&start=2&end=11').json
-    assert plan['base_gains']==settings['base_gains']
+    assert plan['base_gains']==settings['base_gains'] and plan['pans']==settings['pans']
     upload=data_root/"Uploads"/("d"*32);upload.mkdir(parents=True)
     master=upload/"Song.mp3"
     subprocess.run(['ffmpeg','-v','error','-f','lavfi','-i','sine=d=9',str(master)],check=True)
@@ -95,6 +95,7 @@ def test_reviewed_baseline_receipt_requires_pinned_adapter_and_exact_settings(tm
     endpoint='/montara/session/abcdefabcdef/local-result'
     assert c.post(endpoint,json={**body,"adapter":"0"*64}).status_code==409
     assert c.post(endpoint,json={**body,"mix":{**settings,"base_gains":{"Kick.wav":0.0}}}).status_code==409
+    assert c.post(endpoint,json={**body,"mix":{**settings,"pans":{"Keys.wav":0.0}}}).status_code==409
     assert master.is_file()
     result=c.post(endpoint,json=body)
     assert result.status_code==200,result.json

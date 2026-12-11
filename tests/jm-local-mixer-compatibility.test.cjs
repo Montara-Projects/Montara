@@ -28,9 +28,18 @@ test('matching adapter retains local result path',async()=>{
   const result=await ctx.mixSongsLocally([{id:1,start:0,end:1,name:'Song'}],{});
   assert.equal(result.length,0);assert.equal(state.mixed,1);assert.equal(state.uploads,1);
 });
-test('unsupported saved pan retains server route',async()=>{
+test('reviewed pans require matching plan and adapter, never implicit server transfer',async()=>{
   const {ctx,state}=context('new','new');
-  const result=await ctx.mixSongsLocally([{id:1,start:0,end:1}],{1:{pans:{voice:0.5}}});
+  const settings={pans:{voice:0.5}};
+  await assert.rejects(ctx.mixSongsLocally([{id:1,start:0,end:1}],{1:settings}),/Original transfers were not started/);
+  assert.equal(state.mixed,0);
+  ctx.api=async()=>({mixer:'mixer',adapter:'new',pans:settings.pans,tracks:[],window:[0,1]});
+  const result=await ctx.mixSongsLocally([{id:1,start:0,end:1}],{1:settings});
+  assert.equal(result.length,0);assert.equal(state.mixed,1);assert.equal(state.uploads,1);
+});
+test('reference retains the explicitly unsupported server route',async()=>{
+  const {ctx,state}=context('new','new');
+  const result=await ctx.mixSongsLocally([{id:1,start:0,end:1}],{1:{reference:'reference.wav'}});
   assert.equal(result.length,1);assert.equal(state.mixed,0);
 });
 

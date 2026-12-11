@@ -181,6 +181,7 @@ class NativeOwnerWorkspaceGate:
                 try:
                     selected=self.current_project()
                     if selected:needed.append(selected)
+                    metadata_save=False
                     from urllib.parse import parse_qs
                     query=parse_qs(environ.get('QUERY_STRING',''))
                     needed.extend(v for values in query.values()for v in values if v.startswith(str(self.root)+'/'))
@@ -194,7 +195,12 @@ class NativeOwnerWorkspaceGate:
                                     for item in value.values():refs(item)
                                 elif isinstance(value,list):
                                     for item in value:refs(item)
-                            refs(json.loads(raw))
+                            document=json.loads(raw)
+                            refs(document)
+                            metadata_save=(environ.get('REQUEST_METHOD')=='POST' and
+                                re.fullmatch(r'/montara/session/[a-f0-9]{12}/save-mix',environ.get('PATH_INFO','')) and
+                                isinstance(document,dict) and isinstance(document.get('mix'),dict) and
+                                not document['mix'].get('reference'))
                     path=environ.get('PATH_INFO','')
                     for mode,area in (('mix','Mixer'),('master','Mastering'),('session','Sessions')):
                         match=re.match('/montara/'+mode+'/([a-f0-9]{12})(?:/|$)',path)
@@ -203,7 +209,10 @@ class NativeOwnerWorkspaceGate:
                     if audio_project:needed.append(self.root/'AudioProjects'/(audio_project[1]+'.json'))
                     if path=='/montara/music' or path.startswith('/montara/music/'):
                         needed.append(self.root/'library')
-                    self.private_media.hydrate_workspace(needed)
+                    # Keep the workspace lock and the normal handler's
+                    # exact song/window/track validation. No recovery of
+                    # unrelated previews is necessary to save controls.
+                    if not metadata_save:self.private_media.hydrate_workspace(needed)
                 except Exception:
                     yield from Response('Private cloud media could not be recovered. Retry; no local fallback.',status=503)(environ,start_response)
                     return

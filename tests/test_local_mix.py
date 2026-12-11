@@ -154,9 +154,9 @@ def test_companion_reports_real_track_progress_over_http(tmp_path, monkeypatch, 
     sys.path.insert(0, str(ROOT / 'companion'))
     import companion
     _, work, data, song = session(tmp_path)
-    saved_mix = {'faders': {'Keys.wav': -3.0}, 'base_gains': {'Kick.wav': -11.0, 'Keys.wav': 5.0, 'Sax.wav': -7.0}, 'effects': {name: {'reverb': 0, 'delay': 0} for name in ('Kick.wav','Keys.wav','Sax.wav')}} if reviewed else {}
+    saved_mix = {'faders': {'Keys.wav': -3.0}, 'base_gains': {'Kick.wav': -11.0, 'Keys.wav': 5.0, 'Sax.wav': -7.0}, 'effects': {name: {'reverb': 0, 'delay': 0} for name in ('Kick.wav','Keys.wav','Sax.wav')}, 'pans': {'Keys.wav': -.6, 'Sax.wav': .7}} if reviewed else {}
     plan = {**local_plan(data, song), 'mixer': 'b' * 40}
-    if reviewed: plan['base_gains'] = saved_mix['base_gains']
+    if reviewed: plan.update(base_gains=saved_mix['base_gains'], pans=saved_mix['pans'])
     layout = install_layout(tmp_path / 'companion')
     (layout / 'venv').symlink_to(Path(sys.prefix))
     (layout / 'MIXER_COMMIT').write_text(plan['mixer'])

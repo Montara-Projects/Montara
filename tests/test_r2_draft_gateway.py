@@ -64,3 +64,14 @@ def test_missing_new_output_without_receipt_still_fails_closed(tmp_path):
     client,headers,calls=gateway(tmp_path,{'project':{},'result':{'path':output}},reject_archive=True)
     assert post_draft(client,headers).status_code==503
     assert ('archive',[output])in calls
+
+
+def test_save_mix_metadata_response_never_rearchives_existing_previews(tmp_path):
+    preview='/var/lib/private/owner-a/Sessions/cccccccccccc/preview/1/tracks/source.wav'
+    doc={'id':'c'*12,'preview_tracks':[preview],'saved_song_mixes':{'1':{'faders':{'source.wav':-3}}}}
+    client,headers,calls=gateway(tmp_path,doc,reject_archive=True)
+    reply=client.post('/urano/v1/native/rpc/montara/session/cccccccccccc/save-mix',
+                      base_url='https://montara.test',headers=headers,
+                      json={'song':1,'window':[0,2],'mix':{'faders':{'source.wav':-3}}})
+    assert reply.status_code==200 and reply.json==doc
+    assert calls==[]

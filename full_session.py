@@ -228,12 +228,25 @@ def register_full_session(app, data_root, fixtures):
                     if data['status'] in BUSY:
                         return error('Finish the current session operation first.', 409)
                     body = request.get_json(silent=True) or {}
-                    song_id = body.get('song')
-                    if isinstance(song_id, bool) or not isinstance(song_id, int):
-                        raise ValueError('Choose a reviewed song.')
-                    song = next((s for s in data.get('songs', []) if s['id'] == song_id), None)
-                    if song is None or body.get('window') != [song['start'], song['end']]:
-                        return error('These song boundaries changed. Review the current selection.', 409)
+                    # One bounded atomic save for every reviewed window. Validate
+                    # the entire set before mutating anything; single-song clients
+                    # retain their original request and response contract.
+                    windows = body.get('windows') if 'windows' in body else [
+                        {'song': body.get('song'), 'window': body.get('window')}]
+                    if not isinstance(windows, list) or not 1 <= len(windows) <= 30:
+                        raise ValueError('Choose reviewed songs.')
+                    known = {song['id']: song for song in data.get('songs', [])}
+                    ids = set()
+                    for entry in windows:
+                        if not isinstance(entry, dict) or set(entry) != {'song', 'window'}:
+                            raise ValueError('Choose a reviewed song.')
+                        song_id = entry['song']
+                        if type(song_id) is not int or song_id in ids:
+                            raise ValueError('Choose distinct reviewed songs.')
+                        song = known.get(song_id)
+                        if song is None or entry['window'] != [song['start'], song['end']]:
+                            return error('These song boundaries changed. Review the current selection.', 409)
+                        ids.add(song_id)
                     if not isinstance(body.get('mix'), dict):
                         raise ValueError('Save a valid song mix.')
                     values = mix_settings(body['mix'], {t['file'] for t in data['tracks']})
@@ -244,14 +257,15 @@ def register_full_session(app, data_root, fixtures):
                             raise ValueError('Invalid reference for this owner.')
                         values['reference'] = str(ref)
                     settings = data.setdefault('settings', {})
-                    previous = settings.setdefault('per_song', {}).get(str(song_id))
-                    if previous != values:
-                        settings['per_song'][str(song_id)] = values
-                        # Never offer an old finished MP3 after a fader,
-                        # effect, pan or EQ changed. Preserve its bytes until
-                        # the replacement is successfully rendered.
+                    per_song = settings.setdefault('per_song', {})
+                    changed = {song_id for song_id in ids
+                               if per_song.get(str(song_id)) != values}
+                    if changed:
+                        for song_id in sorted(changed):
+                            per_song[str(song_id)] = values
+                        # Invalidate only changed results, preserve all media.
                         data['results'] = [r for r in data.get('results', [])
-                                           if r['id'] != song_id]
+                                           if r['id'] not in changed]
                         save(work / 'session.json', data)
                     return jsonify(public(data))
                 if data['status'] in BUSY:
@@ -580,7 +594,8 @@ def register_full_session(app, data_root, fixtures):
                 if not revision or not adapter:
                     return error('Local Mixer identity unavailable.', 409)
                 return jsonify({**plan, 'mixer': revision, 'adapter': adapter,
-                                'base_gains': effective_local_mix(data, song).get('base_gains') or {}})
+                                'base_gains': effective_local_mix(data, song).get('base_gains') or {},
+                                'pans': effective_local_mix(data, song).get('pans') or {}})
             return jsonify({**plan, 'mixer': revision})
         except ValueError as exc:
             return error(exc)
@@ -626,7 +641,7 @@ def register_full_session(app, data_root, fixtures):
                 if not current or render_signature(latest,current)!=render_signature(data,saved_song):
                     return error('Song or saved mix changed while mixing locally.', 409)
                 expected = effective_local_mix(latest,current)
-                if expected.get('reference') or expected.get('pans') or (expected.get('base_gains') and not adapter):
+                if expected.get('reference') or ((expected.get('base_gains') or expected.get('pans')) and not adapter):
                     return error('These saved controls require the server Mixer.', 409)
                 signature = local_mix_signature(latest,local_mix)
                 if signature != local_mix_signature(latest,expected):

@@ -267,3 +267,28 @@ def test_warm_hydration_reuses_only_unchanged_metadata_references(tmp_path,monke
  # Namespace is part of the key, so references cannot leak to another Owner.
  assert module._cached_metadata_references(metadata,str(tmp_path/'foreign')+'/',module._metadata_stamp(metadata))==()
  assert module._cached_metadata_references.cache_info().maxsize==128
+
+
+def test_session_save_controls_does_not_hydrate_cold_media(tmp_path):
+ from flask import Flask
+ from full_session import register_full_session
+ from urano.native_owner_workspace_gate import NativeOwnerWorkspaceGate
+ root=tmp_path/'owner';s=setup(root);folder=root/'Sessions'/('c'*12);folder.mkdir(parents=True)
+ source=root/'Uploads'/('a'*32)/'source.wav';source.parent.mkdir(parents=True);source.write_bytes(b'cold audio')
+ ref=root/'Uploads'/('b'*32)/'ref.wav';ref.parent.mkdir(parents=True);ref.write_bytes(b'reference audio')
+ record=folder/'session.json'
+ record.write_text(json.dumps({'id':'c'*12,'status':'ready','duration':2,'songs':[{'id':1,'start':0,'end':2,'name':'S'}],'tracks':[{'file':'source.wav','path':str(source)}]}))
+ s.checkpoint_workspace(idle=lambda:True)
+ assert not source.exists() and not ref.exists()
+ app=Flask(__name__);register_full_session(app,root,root)
+ app.wsgi_app=NativeOwnerWorkspaceGate(app.wsgi_app,data_root=root,private_media=s)
+ c=app.test_client()
+ url='/montara/session/'+('c'*12)+'/save-mix'
+ body={'song':1,'window':[0,2],'mix':{'pans':{'source.wav':.4}}}
+ reply=c.post(url,json=body)
+ assert reply.status_code==200 and reply.json['saved_song_mixes']['1']['pans']=={'source.wav':.4}
+ assert not source.exists() and not ref.exists()
+ assert c.post(url,json={**body,'window':[0,1]}).status_code==409
+ # Explicit reference still follows normal recovery/validation.
+ reply=c.post(url,json={**body,'mix':{**body['mix'],'reference':str(ref)}})
+ assert reply.status_code==200 and source.exists() and ref.exists()

@@ -799,8 +799,9 @@ async function openSongMixer(i,previewAt=null) {
   const cached = fullSession.mixCache[song.id];
   try {
     if (previewAt===null && cached && cached.key === songKey(song)) {
-      Object.assign(mix, { job: cached.job, plan: cached.plan, buffers: cached.buffers, fxBuffers: cached.fxBuffers, offset: 0 });
+      Object.assign(mix, { job: cached.job, plan: JSON.parse(JSON.stringify(cached.plan)), buffers: cached.buffers, fxBuffers: cached.fxBuffers, offset: 0 });
       show('mix'); stopMix();
+      applySavedMix(fullSession.mixes[song.id]);
       renderStrips();
       $$('#strips input, #strips button').forEach((el, index) => { el.disabled = false; });
       $$('#strips .strip').forEach((strip, index) => { if (mix.plan.tracks[index].active === false) strip.querySelectorAll('input,button').forEach(el => { el.disabled = true; }); });
@@ -816,10 +817,11 @@ async function openSongMixer(i,previewAt=null) {
       finally { stop(); }
       fullSession.data.songs = prepared.songs.map((s, j) => ({ ...s, confirmed: songList()[j]?.confirmed }));
       await openMixer(prepared.preview_tracks);
+      const automaticPlan=JSON.parse(JSON.stringify(mix.plan));
       applySavedMix(fullSession.mixes[song.id]);
       renderStrips();
       $$('#strips .strip').forEach((strip, index) => { if (mix.plan.tracks[index].active === false) strip.querySelectorAll('input,button').forEach(el => { el.disabled = true; }); });
-      fullSession.mixCache[song.id] = { key: songKey(song), job: mix.job, plan: mix.plan, buffers: mix.buffers, fxBuffers: mix.fxBuffers };
+      fullSession.mixCache[song.id] = { key: songKey(song), job: mix.job, plan: automaticPlan, buffers: mix.buffers, fxBuffers: mix.fxBuffers };
     }
     $('#useMix').textContent = fullSession.forVideo ? 'Use this mix for the video' : 'Save mix for this song';
     $('#mixAll').hidden = fullSession.forVideo; $('#mixAll').disabled = false;
@@ -962,20 +964,21 @@ $('#mixAll').addEventListener('click',async()=>{
   if(fullSession.busy)return;
   stopMix();
   const changes=mixChanges(),songs=songList();
-  const button=$('#mixAll');button.disabled=true;
+  const button=$('#mixAll'),label=button.textContent;button.disabled=true;$('#useMix').disabled=true;$('#mixBack').disabled=true;nextMixSection.disabled=true;button.textContent='Saving all '+songs.length+' songs…';
   try{
     const current=await api('/montara/mix/'+mix.job);
     if(current?.reference)changes.reference=current.reference;
+    const saved=await sessionRequest('/montara/session/'+fullSession.id+'/save-mix',
+      {windows:songs.map(song=>({song:song.id,window:[song.start,song.end]})),mix:changes});
     for(const song of songs){
-      const saved=await sessionRequest('/montara/session/'+fullSession.id+'/save-mix',
-        {song:song.id,window:[song.start,song.end],mix:changes});
       fullSession.mixes[song.id]=saved.saved_song_mixes[String(song.id)];
       if(changes.reference)fullSession.mixes[song.id].reference=changes.reference;
     }
+    fullSession.data.results=saved.results||[];
     show('sessionReview');drawSessionSongs();
     toast('Mix settings saved for all '+songs.length+' songs.');
   }catch(error){toast('Could not save every song: '+error.message,true);}
-  finally{button.disabled=false;}
+  finally{button.disabled=false;$('#useMix').disabled=false;$('#mixBack').disabled=false;nextMixSection.disabled=false;button.textContent=label;}
 });
 
 async function saveSongMix(){
@@ -984,7 +987,7 @@ async function saveSongMix(){
   if(!song)return toast('Song selection changed. Reopen its Mixer.',true);
   stopMix();
   const changes=mixChanges(),job=mix.job;
-  const button=$('#useMix');button.disabled=true;
+  const button=$('#useMix'),label=button.textContent;button.disabled=true;$('#mixAll').disabled=true;$('#mixBack').disabled=true;nextMixSection.disabled=true;button.textContent='Saving mix…';
   try{
     const reference=await api('/montara/mix/'+job);
     if(reference?.reference)changes.reference=reference.reference;
@@ -1008,7 +1011,7 @@ async function saveSongMix(){
     toast('Mix saved. Reopen the Mixer anytime; Play prepares the exact saved mix.');
   }catch(error){
     toast('Mix was not saved: '+error.message,true);
-  }finally{button.disabled=false;}
+  }finally{button.disabled=false;$('#mixAll').disabled=false;$('#mixBack').disabled=false;nextMixSection.disabled=false;button.textContent=label;}
 }
 
 async function renderFullSession(forVideo = false) {
@@ -1093,10 +1096,10 @@ async function mixSongsLocally(songs, perSong) {
   for (const song of songs) {
     if (fullSession.cancelRequested) break;
     const mix = perSong[song.id] || {};
-    // References and manual pan still require the server. The existing helper
-    // forwards the server-owned baseline in the plan, even on Companion 0.6.16.
-    if (mix.reference || Object.keys(mix.pans||{}).length) { left.push(song); continue; }
-    const hasBaseGains = Object.keys(mix.base_gains||{}).length > 0;
+    // References still require the server. Pans and baseline are taken
+    // from the pinned, server-owned plan passed through the installed helper.
+    if (mix.reference) { left.push(song); continue; }
+    const reviewed = Object.keys(mix.base_gains||{}).length > 0 || Object.keys(mix.pans||{}).length > 0;
     $('#sessionStatus').textContent = fullSession.forVideo ? 'Mixing and mastering your song…' : 'Mixing songs…';
     fullSession.localProgress[song.id] = {status: 'working', progress: 0, tracks: []};
     paintSessionRender(fullSession.data);
@@ -1108,7 +1111,10 @@ async function mixSongsLocally(songs, perSong) {
       const baseline = plan.base_gains || {};
       const baselineMatches = Object.keys(baseline).length === Object.keys(mix.base_gains||{}).length &&
         Object.entries(baseline).every(([file, gain]) => mix.base_gains?.[file] === gain);
-      if (plan.mixer !== mixer || (hasBaseGains && !plan.adapter) || !baselineMatches ||
+      const pans=plan.pans||{}, expectedPans=mix.pans||{};
+      const pansMatch=Object.keys(pans).length===Object.keys(expectedPans).length &&
+        Object.entries(pans).every(([file,value])=>expectedPans[file]===value);
+      if (plan.mixer !== mixer || (reviewed && !plan.adapter) || !baselineMatches || !pansMatch ||
           (plan.adapter && plan.adapter !== montaraCompanion.localMixerAdapter())) {
         console.info('Companion Mixer or adapter differs; original transfers not started.');
         compatibilityError = true;
@@ -1135,13 +1141,13 @@ async function mixSongsLocally(songs, perSong) {
         fullSession.localResults.push(song);
         drawSessionResults({results: fullSession.localResults}, {[song.id]: blob});
         paintSessionRender(fullSession.data);
-      })().catch(error => { if(!fullSession.cancelRequested){console.warn('local result upload failed', error); if(hasBaseGains) reviewedLocalError=error; else left.push(song);} }));
+      })().catch(error => { if(!fullSession.cancelRequested){console.warn('local result upload failed', error); if(reviewed) reviewedLocalError=error; else left.push(song);} }));
     } catch (error) {
       if(fullSession.cancelRequested)break;
       console.warn('local mix failed', song.name, error);
       if (!warned) toast('Retrying the mix…');
       warned = true;
-      if(hasBaseGains) reviewedLocalError=error; else left.push(song);
+      if(reviewed) reviewedLocalError=error; else left.push(song);
       delete fullSession.localProgress[song.id];
     }
   }
@@ -1154,8 +1160,16 @@ async function mixSongsLocally(songs, perSong) {
 // ---------- original ranges, sent in the background ----------
 // Tracks sent as light previews: the export uses the originals, but only the song ranges.
 // A confirmed song starts sending at once, while the person keeps editing the others.
-const uploader = { queue: [], seen: new Set(), running: false, done: 0, total: 0, bytes: 0, started: 0, byWindow: {}, failures: new Map() };
+const uploader = { queue: [], seen: new Set(), running: false, done: 0, total: 0, bytes: 0, started: 0, byWindow: {}, byTrack: new Map(), failures: new Map() };
 const windowKey = song => `${Number(song.start).toFixed(3)}-${Number(song.end).toFixed(3)}`;
+const transferTrackKey=(window,file)=>fullSession.id+':'+window.map(v=>Number(v).toFixed(3)).join('-')+'@'+file;
+function setTransferTrack(w,phase,progress=0){
+  uploader.byTrack.set(transferTrackKey(w.window,w.file),{phase,progress,active:['preparing','sending','registering'].includes(phase)});
+}
+function transferTracksFor(song,files){
+  const tracks=files.map(file=>({file,...(uploader.byTrack.get(transferTrackKey([song.start,song.end],file))||{})}));
+  return tracks.some(t=>t.phase)?tracks:null;
+}
 
 // Queue the original ranges of one song window. Ranges belong to their window, never to a song
 // number, so a split or a removed song never invalidates what is already queued or sent.
@@ -1234,8 +1248,8 @@ function queueSongOriginalsFromInventory(song,originals){
     const key = `${w.file}@${w.window.join('-')}`;
     if (uploader.seen.has(key)) continue;
     uploader.seen.add(key); tally.total++;
-    if (w.received) { tally.done++; continue; }
-    uploader.queue.push(w); uploader.total++;
+    if (w.received) { tally.done++; setTransferTrack(w,"ready",1); continue; }
+    setTransferTrack(w,"queued"); uploader.queue.push(w); uploader.total++;
   }
   paintUploadState();
   runUploader();
@@ -1283,6 +1297,7 @@ async function runUploader() {
   try {
     while (uploader.queue.length) {
       const w = uploader.queue.shift();
+      setTransferTrack(w,"preparing");
       paintUploadState(w);
       try {
         const fast = montaraCompanion.canFastSegments();
@@ -1292,8 +1307,14 @@ async function runUploader() {
         const ext = blob.type === 'audio/ogg' ? '.wav.hq.opus' : blob.type === 'audio/x-wavpack' ? '.wav.wv' : '.wav.flac';
         const name = `${w.file.replace(/\.wav$/i, '')}${ext}`;
         let uploadId = null;
-        await sendResumableUpload(new File([blob], name, { type: blob.type || 'audio/flac' }), () => {}, id => { uploadId = id; });
+        setTransferTrack(w,"sending"); paintUploadState(w);
+        await sendResumableUpload(new File([blob], name, { type: blob.type || 'audio/flac' }), (fraction,phase) => {
+          setTransferTrack(w,phase?'registering':'sending',Math.min(.99,Math.max(0,fraction)));
+          paintUploadState(w);
+        }, id => { uploadId = id; });
+        setTransferTrack(w,"registering",.99); paintUploadState(w);
         await registerSentOriginal(w,uploadId);
+        setTransferTrack(w,"ready",1);
         uploader.done++;
         uploader.failures.delete(`${w.file}@${w.window.join('-')}`);
         const tally = uploader.byWindow[w.window.map(Number).map(v => v.toFixed(3)).join('-')];
@@ -1307,10 +1328,12 @@ async function runUploader() {
         uploader.failures.set(key,tries);
         console.warn('original range failed', w.file, w.window, 'attempt',tries,error);
         if(tries<5&&!fullSession.cancelRequested){
+          setTransferTrack(w,'queued');
           uploader.queue.push(w);
           $('#sessionUpload').textContent='Retrying original audio · attempt '+(tries+1)+'/5';
           await new Promise(resolve=>setTimeout(resolve,Math.min(10000,1000*2**(tries-1))));
         }else{
+          setTransferTrack(w,'failed');
           failed.push(w);
           uploader.seen.delete(key);
           uploader.total--;
@@ -1333,6 +1356,7 @@ function paintUploadState(current = null) {
     'Original audio: '+uploader.done+' / '+uploader.total+
     ' song-track ranges transferred'+(uploader.running?' · sending…':'') : '';
   (fullSession.data?.songs || []).forEach((song, i) => paintConfirm(i));
+  if(fullSession.data?.status==='rendering')paintSessionRender(fullSession.data);
 }
 
 // The Confirm control of one song: Confirm → Confirming… → Confirmed · Sending n/m → Confirmed · Ready.
@@ -1347,14 +1371,16 @@ function paintConfirm(i) {
     : `Confirmed · sending ${tally.done}/${tally.total}`;
 }
 
-// Confirm: these cuts are final, start sending this song's original ranges now. Nothing is
-// saved on the server and nothing else stops (playback, other uploads): the window is enough.
+// Confirm fixes the window in the UI. Compact-preview originals are queued only
+// once export has established that this song needs the server Mixer.
 async function confirmSong(i) {
   const song = songList()[i];
   if (!song || song.confirming || song.confirmed) return;
   song.confirming = true; paintConfirm(i);
   try {
-    await queueSongOriginals(song);
+    // Decide the execution route at export, after the reviewed mix is known.
+    // A compatible local mix must never queue speculative originals.
+    if (!fullSession.data.uses_previews) await queueSongOriginals(song);
     song.confirmed = true;
   } catch (error) { toast(error.message, true); }
   finally { song.confirming = false; paintConfirm(i); }
@@ -1481,6 +1507,9 @@ function paintSessionRender(data) {
   }
   for (const song of songs) {
     const state = states[song.id] || {};
+    const transferred=transferTracksFor(song,data.track_files||[]);
+    const hasDSP=Boolean(state.tracks?.length);
+    const transferOnly=!hasDSP && transferred;
     const ready = completed.has(String(song.id));
     const fraction = ready ? 1 : Math.min(.99, Math.max(0,Number(state.progress) || 0));
     const main = host.querySelector(`[data-render-song="${song.id}"]`);
@@ -1490,14 +1519,17 @@ function paintSessionRender(data) {
     main.classList.toggle('processing',!ready && state.status === 'working');
     const status = main.querySelector('[data-preview-state]');
     const eta = state.elapsed && fraction > .25 && fraction < .9 ? ` · ≈${clock(state.elapsed * (1 - fraction) / fraction)}` : '';
-    status.textContent = ready ? '✓ Completed' : state.status === 'working' ? `${Math.round(fraction * 100)}%${eta}` : state.status === 'error' || state.status === 'failed' ? 'Retry needed' : 'Queued';
+    const received=transferred?.filter(t=>t.phase==='ready').length||0;
+    const requested=transferred?.filter(t=>t.phase).length||0;
+    status.textContent = ready ? '✓ Completed' : transferOnly ? (
+      transferred.some(t=>t.phase==='failed')?'Retry needed':received===requested?'Audio received · waiting for mix':`Preparing audio · ${received}/${requested}`) : state.status === 'working' ? `${Math.round(fraction * 100)}%${eta}` : state.status === 'error' || state.status === 'failed' ? 'Retry needed' : 'Queued';
     main.querySelector('[data-preview-download]').hidden = !ready;
     const time = main.querySelector('[data-preview-time]');
     time.hidden = !ready;
     const group = host.querySelector(`[data-track-song="${song.id}"]`);
     if (group) [...group.children].forEach((bar,i) => {
-      const track = state.tracks?.[i];
-      const value = ready ? 1 : Math.max(0,Math.min(.99,Number(track?.progress) || 0));
+      const track = hasDSP ? state.tracks[i] : transferred?.[i];
+      const value = ready || (!hasDSP && track?.phase==='ready') ? 1 : Math.max(0,Math.min(.99,Number(track?.progress) || 0));
       bar.style.setProperty('--preview-progress', `${Math.round(value*100)}%`);
       bar.classList.toggle('complete',ready || value >= 1);
       bar.classList.toggle('processing',!ready && Boolean(track?.active));
