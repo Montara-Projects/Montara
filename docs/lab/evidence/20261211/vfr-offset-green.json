@@ -1,0 +1,12 @@
+{
+  "engine_candidate": "eb9411f8fdf0ad3f501c964a9d2a7a70a1e46573",
+  "base": "ab348e8",
+  "mac_regression_pass": 34,
+  "linux_new_vfr_pass": 2,
+  "scope": "flat Stage VFR; nonzero PTS and offsets; no public deploy",
+  "jm_bundle": "a49b2f1dce21429e9743f6e7907070017ad0b7af",
+  "bundle_verified": true,
+  "profile_prepared": true,
+  "active_profile_changed": false,
+  "deployment": "blocked by one active lease/worker; authenticated Owner closure required"
+}
