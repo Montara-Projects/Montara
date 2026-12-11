@@ -1,0 +1,28 @@
+{
+  "candidate": "a49b2f1dce21429e9743f6e7907070017ad0b7af",
+  "adapter": "8a6162f7a1a9282917992632f7fe3cac6642cf3d3bbb6e8d47fad6de6822a337",
+  "scope": "isolated synthetic HTTP Companion and server DSP, not live public session",
+  "mac": {
+    "node_pass": 7,
+    "server_signature_pass": 5,
+    "http_dsp_pass": 1,
+    "pcm_relative_difference": 0
+  },
+  "linux": {
+    "new_signature_pass": 1,
+    "http_dsp_pass": 1,
+    "pcm_relative_difference": 0
+  },
+  "tracks": 3,
+  "duration_sec": 9,
+  "pcm_samples": 396900,
+  "sample_rate": 22050,
+  "channels": 2,
+  "deployment": {
+    "portal": "65d4b0d",
+    "broker": "007d641",
+    "active_worker_preserved": true,
+    "candidate_activated": false
+  },
+  "public_browser_acceptance": "pending"
+}
