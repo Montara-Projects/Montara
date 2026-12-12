@@ -1,0 +1,55 @@
+{
+  "scope": "real 13-song/14-track concert copy, HTTPS API + installed Companion; not Brave E2E",
+  "generation": 47,
+  "songs": 13,
+  "tracks": 14,
+  "duration_sec": 3224.0442708333335,
+  "batch_save_ms": 1004.8781299992697,
+  "all_13_controls_equal": true,
+  "local_mix_ms": 82839.03377700335,
+  "local_dsp_seconds": "82.0",
+  "local_bytes": 3302921,
+  "local_sha256": "9fb4fd70d86d745222a1b3873bcb0aa1571e4505435c0b93e22e533fad6622dd",
+  "expected_duration_sec": 82.5,
+  "render_done": true,
+  "result_bytes": 3302921,
+  "result_sha256": "9fb4fd70d86d745222a1b3873bcb0aa1571e4505435c0b93e22e533fad6622dd",
+  "original_range_posts": 0,
+  "original_bytes_transferred": 0,
+  "closed": true,
+  "release": "6f32cb3",
+  "warm_mixer_status": {
+    "n": 5,
+    "median_ms": 666.7227170037222,
+    "min_ms": 647.5820930063492,
+    "max_ms": 918.3537169956253,
+    "p95": null
+  },
+  "progress_summary": {
+    "snapshots": 258,
+    "tracks": 14,
+    "first_queued_sample_ms": 623.3130980035639,
+    "first_working_sample_ms": 931.9400660024257,
+    "statuses": [
+      "queued",
+      "ready",
+      "working"
+    ]
+  },
+  "audio_validation": {
+    "codec": "mp3",
+    "sample_rate": 44100,
+    "channels": 2,
+    "duration_sec": 82.5,
+    "decode_exit": 0,
+    "download_matches_native": true
+  },
+  "r2": {
+    "full_readback_sha_verified": true,
+    "managed_local_media_after_close": 0,
+    "original_session_unchanged": true,
+    "no_original_range_directory": true
+  },
+  "driver_incident": "First download lacked the mandatory bounded Range and was correctly rejected HTTP416; resumed the existing result with two valid ranges, without rerendering.",
+  "acceptance": "Technical real-concert HTTPS API PASS; Brave render/progress/download remain unverified."
+}

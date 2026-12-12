@@ -1,0 +1,56 @@
+{
+  "date": "2026-12-12",
+  "browser": "Brave habitual, public LAB-JM, existing Google session",
+  "release": "9fe8690140676934441062bffc53174c6803cbc3",
+  "scope": "13-song, 14-track, 3224.044-second real concert metadata copy; original preserved",
+  "apply_all": {
+    "save_requests": 1,
+    "windows": 13,
+    "save_http": 200,
+    "post_ms": 1682.8,
+    "preflight_get_ms": 4908,
+    "preflight_owner_ms": 4103.1,
+    "preflight_engine_ms": 2.1,
+    "feedback_ms": 3.2,
+    "end_to_end_lower_bound_ms": 6770.8,
+    "target_under_2sec": "FAIL"
+  },
+  "save_mix": {
+    "post_ms": 640.5,
+    "post_http": 200,
+    "owner_ms": 18.2,
+    "broker_ms": 11.9,
+    "engine_ms": 4.2,
+    "feedback_ms": 3.9,
+    "full_user_operation_includes_preflight": true
+  },
+  "cached_mixer": {
+    "exact_saved_controls": true,
+    "tracks": 14,
+    "measured_latency_ms": null,
+    "latency_certification": "PENDING"
+  },
+  "cold_track_observations": [
+    {
+      "header_ms": 21745.7,
+      "owner_ms": 16471.6,
+      "engine_ms": 570.3,
+      "compressed_bytes": 744082
+    },
+    {
+      "header_ms": 29873.8,
+      "owner_ms": 16341.2,
+      "engine_ms": 552.5,
+      "compressed_bytes": 730121
+    }
+  ],
+  "sample_size_notice": "One Apply All and one Save Mix; no p95 claimed. Track header latency is not complete transfer time.",
+  "companion_connected_real_brave": true,
+  "brave_local_render": "PENDING; native control failed and reset before launch",
+  "instrumentation_incidents": [
+    "Two console syntax errors in diagnostic expressions; neither changed application code or user data.",
+    "Focus changed while using native keyboard; actions stopped.",
+    "Native control failed with input_required / MRTR limit then reset; one call took 295 seconds."
+  ],
+  "followup": "6f32cb3 bypasses media hydration only for exact owner-scoped GET Mixer status, keeping track/FX/result recovery and authentication."
+}
