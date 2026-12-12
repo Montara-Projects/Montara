@@ -39,7 +39,8 @@ def public(data):
     # reference masters or leaking source directories to the browser.
     settings = data.get('settings') or {}
     result['saved_song_mixes'] = {
-        song: {k: v for k, v in config.items() if k in ('faders','mutes','effects','eq','pans','base_gains')}
+        song: {**{k: v for k, v in config.items() if k in ('faders','mutes','effects','eq','pans','base_gains')},
+               **({'has_reference': True} if config.get('reference') else {})}
         for song, config in (settings.get('per_song') or {}).items()
         if isinstance(config, dict)}
     if data.get('render_errors'):
@@ -79,7 +80,7 @@ def mix_settings(body, names):
     return settings
 
 
-def register_full_session(app, data_root, fixtures):
+def register_full_session(app, data_root, fixtures, *, mix_jobs=None):
     root = Path(data_root).resolve() / 'Sessions'
     allowed = (Path(data_root).resolve(), Path(fixtures).resolve())
 
@@ -251,6 +252,30 @@ def register_full_session(app, data_root, fixtures):
                         raise ValueError('Save a valid song mix.')
                     values = mix_settings(body['mix'], {t['file'] for t in data['tracks']})
                     reference = body['mix'].get('reference')
+                    if 'mixer_job' in body:
+                        # Read the current reference from the existing Owner's
+                        # job table in this save request, not a preceding browser
+                        # GET. Never infer "no reference" from a missing job.
+                        job_id = body['mixer_job']
+                        if not isinstance(job_id, str) or not re.fullmatch('[a-f0-9]{12}', job_id):
+                            raise ValueError('Reopen the song Mixer before saving.')
+                        job = mix_jobs.get(job_id) if mix_jobs is not None else None
+                        if not job:
+                            return error('Reopen the song Mixer before saving.', 409)
+                        expected = allowed[0] / 'Mixer' / job_id
+                        if not isinstance(job.get('work_dir'), (str, Path)):
+                            raise ValueError('Invalid Mixer for this owner.')
+                        work_dir = Path(job['work_dir'])
+                        if (job.get('id') != job_id or work_dir.is_symlink() or
+                                work_dir.resolve() != expected or not expected.is_relative_to(allowed[0])):
+                            raise ValueError('Invalid Mixer for this owner.')
+                        if (job.get('status') not in {'ready', 'done', 'failed'} or
+                                job.get('reference_import', {}).get('status') == 'importing'):
+                            return error('Wait for the current mix or reference to finish.', 409)
+                        current_reference = job.get('reference')
+                        if reference and reference != current_reference:
+                            return error('The reference changed. Reopen the song Mixer.', 409)
+                        reference = current_reference
                     if reference:
                         ref = Path(str(reference)).resolve()
                         if not any(ref.is_relative_to(a) for a in allowed) or not ref.is_file():

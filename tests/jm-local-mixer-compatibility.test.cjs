@@ -42,6 +42,11 @@ test('reference retains the explicitly unsupported server route',async()=>{
   const result=await ctx.mixSongsLocally([{id:1,start:0,end:1}],{1:{reference:'reference.wav'}});
   assert.equal(result.length,1);assert.equal(state.mixed,0);
 });
+test('private reference marker retains server route without exposing its path',async()=>{
+  const {ctx,state}=context('new','new');
+  const result=await ctx.mixSongsLocally([{id:1,start:0,end:1}],{1:{has_reference:true}});
+  assert.equal(result.length,1);assert.equal(state.mixed,0);assert.equal(state.uploads,0);
+});
 
 test('reviewed base gains are sent to a compatible local mixer and registered',async()=>{
   const {ctx,state}=context('new','new');

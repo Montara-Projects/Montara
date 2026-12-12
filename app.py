@@ -139,8 +139,9 @@ def create_montara_app(data_root: Path = DEFAULT_DATA, samples: bool = True):
     register_push_pack(app, data_root, FIXTURES)
     from recovery import register_recovery
     register_recovery(app, data_root)
+    mix_jobs: dict[str, dict] = {}
     from full_session import register_full_session
-    register_full_session(app, data_root, FIXTURES)
+    register_full_session(app, data_root, FIXTURES, mix_jobs=mix_jobs)
     from mastering import register_mastering
     register_mastering(app, data_root, FIXTURES)
     from resumable_upload import register_resumable_upload
@@ -386,7 +387,6 @@ def create_montara_app(data_root: Path = DEFAULT_DATA, samples: bool = True):
     register_audio_project_api(app,data_root,FIXTURES,remote=bool(os.environ.get("MONTARA_SESSION_TOKEN")))
 
     # ---- mixer: one song, separate tracks -> auto-mix -> faders -> master MP3 ----
-    mix_jobs: dict[str, dict] = {}
     mix_lock = threading.Lock()  # the mixer engine keeps module-level state: one job at a time
 
     def _mix_worker(job_id: str, action: str, payload: dict) -> None:

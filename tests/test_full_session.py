@@ -498,3 +498,70 @@ def test_apply_all_validates_all_windows_and_persists_once(tmp_path,monkeypatch)
     assert len(result.json['saved_song_mixes'])==13 and result.json['results']==[]
     assert all(m['pans']==settings['pans'] for m in result.json['saved_song_mixes'].values())
     assert c.post(uri+'/save-mix',json=dict(windows=windows,mix=settings)).status_code==200 and len(calls)==1
+
+
+def test_save_resolves_current_reference_in_the_same_owner_request(tmp_path):
+    work, _ = _new_saved_mix_fixture(tmp_path)
+    root = tmp_path / 'data'
+    job_id = 'a' * 12
+    mix_work = root / 'Mixer' / job_id
+    mix_work.mkdir(parents=True)
+    job = dict(id=job_id, work_dir=mix_work, status='ready')
+    app = Flask(__name__)
+    full_session.register_full_session(app, root, tmp_path/'fixtures', mix_jobs={job_id: job})
+    c = app.test_client()
+    body = dict(song=1, window=[0., 8.], mix=dict(faders={'voice.wav':-3.}), mixer_job=job_id)
+    uri = '/montara/session/'+('d'*12)+'/save-mix'
+    assert c.post(uri, json=body).status_code == 200
+    assert 'reference' not in read(work)['settings']['per_song']['1']
+    reference = mix_work/'reference.wav'
+    reference.write_bytes(b'owner reference')
+    job['reference'] = str(reference)
+    reply = c.post(uri, json=body)
+    assert reply.status_code == 200
+    assert 'reference' not in reply.json['saved_song_mixes']['1']
+    assert reply.json['saved_song_mixes']['1']['has_reference'] is True
+    assert read(work)['settings']['per_song']['1']['reference'] == str(reference)
+    # Read the live job, not the previous browser's cached empty reference.
+    before = (work/'session.json').read_bytes()
+    job['reference_import'] = dict(status='importing')
+    assert c.post(uri, json=body).status_code == 409
+    assert (work/'session.json').read_bytes() == before
+    job['reference_import'] = dict(status='ready')
+    reference.unlink()
+    assert c.post(uri, json=body).status_code == 400
+    assert (work/'session.json').read_bytes() == before
+
+
+@pytest.mark.parametrize('invalid', ['unknown', 'foreign', 'linked', 'malformed', 'conflict'])
+def test_save_rejects_untrusted_or_stale_mixer_without_mutating_songs(tmp_path, invalid):
+    work, _ = _new_saved_mix_fixture(tmp_path)
+    root = tmp_path/'data'
+    job_id = 'a'*12
+    mix_work = root/'Mixer'/job_id
+    mix_work.mkdir(parents=True)
+    reference = mix_work/'reference.wav'
+    reference.write_bytes(b'owner reference')
+    job = dict(id=job_id, work_dir=mix_work, status='ready', reference=str(reference))
+    jobs = {job_id:job}
+    body = dict(song=1, window=[0.,8.], mix=dict(faders={'voice.wav':-3.}), mixer_job=job_id)
+    if invalid == 'unknown':
+        jobs.clear()
+    elif invalid == 'foreign':
+        job['work_dir'] = tmp_path/'another-owner'/'Mixer'/job_id
+    elif invalid == 'linked':
+        other = tmp_path/'another-owner'
+        other.mkdir()
+        link = root/'Mixer'/('b'*12)
+        link.symlink_to(other, target_is_directory=True)
+        job['work_dir'] = link
+    elif invalid == 'malformed':
+        body['mixer_job'] = '../private'
+    else:
+        body['mix']['reference'] = str(root/'another-reference.wav')
+    app = Flask(__name__)
+    full_session.register_full_session(app, root, tmp_path/'fixtures', mix_jobs=jobs)
+    before = (work/'session.json').read_bytes()
+    reply = app.test_client().post('/montara/session/'+('d'*12)+'/save-mix', json=body)
+    assert reply.status_code in {400,409}
+    assert (work/'session.json').read_bytes() == before

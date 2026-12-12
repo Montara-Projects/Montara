@@ -966,13 +966,10 @@ $('#mixAll').addEventListener('click',async()=>{
   const changes=mixChanges(),songs=songList();
   const button=$('#mixAll'),label=button.textContent;button.disabled=true;$('#useMix').disabled=true;$('#mixBack').disabled=true;nextMixSection.disabled=true;button.textContent='Saving all '+songs.length+' songs…';
   try{
-    const current=await api('/montara/mix/'+mix.job);
-    if(current?.reference)changes.reference=current.reference;
     const saved=await sessionRequest('/montara/session/'+fullSession.id+'/save-mix',
-      {windows:songs.map(song=>({song:song.id,window:[song.start,song.end]})),mix:changes});
+      {windows:songs.map(song=>({song:song.id,window:[song.start,song.end]})),mix:changes,mixer_job:mix.job});
     for(const song of songs){
       fullSession.mixes[song.id]=saved.saved_song_mixes[String(song.id)];
-      if(changes.reference)fullSession.mixes[song.id].reference=changes.reference;
     }
     fullSession.data.results=saved.results||[];
     show('sessionReview');drawSessionSongs();
@@ -989,14 +986,11 @@ async function saveSongMix(){
   const changes=mixChanges(),job=mix.job;
   const button=$('#useMix'),label=button.textContent;button.disabled=true;$('#mixAll').disabled=true;$('#mixBack').disabled=true;nextMixSection.disabled=true;button.textContent='Saving mix…';
   try{
-    const reference=await api('/montara/mix/'+job);
-    if(reference?.reference)changes.reference=reference.reference;
     // Preserve the exact user settings on the server BEFORE leaving the
     // mixer. Neither Confirm nor Ready can silently revert to rough audio.
     const saved=await sessionRequest('/montara/session/'+fullSession.id+'/save-mix',
-      {song:song.id,window:[song.start,song.end],mix:changes});
+      {song:song.id,window:[song.start,song.end],mix:changes,mixer_job:job});
     fullSession.mixes[song.id]=saved.saved_song_mixes[String(song.id)];
-    if(changes.reference)fullSession.mixes[song.id].reference=changes.reference;
     fullSession.data.results=saved.results||[];
     if(fullSession.forVideo){
       show('sessionReview');drawSessionSongs();
@@ -1098,7 +1092,7 @@ async function mixSongsLocally(songs, perSong) {
     const mix = perSong[song.id] || {};
     // References still require the server. Pans and baseline are taken
     // from the pinned, server-owned plan passed through the installed helper.
-    if (mix.reference) { left.push(song); continue; }
+    if (mix.reference || mix.has_reference) { left.push(song); continue; }
     const reviewed = Object.keys(mix.base_gains||{}).length > 0 || Object.keys(mix.pans||{}).length > 0;
     $('#sessionStatus').textContent = fullSession.forVideo ? 'Mixing and mastering your song…' : 'Mixing songs…';
     fullSession.localProgress[song.id] = {status: 'working', progress: 0, tracks: []};
@@ -1662,12 +1656,12 @@ async function downloadSessionMasters(songs,oneSong=null){
   const selected=oneSong?[oneSong]:songs;
   if(!selected.length)return toast('There are no finished MP3s to download.',true);
   const session=fullSession.id;
+  sessionDownloads.busy=true;
   // Folder picker before fetch: never download 24 songs before user decides
   // where to save them. This destination is independent of project creation.
   let destination;
   try{destination=await chooseSessionDownloadDestination(!oneSong,selected[0]);}
-  catch(error){if(error?.name!=='AbortError')toast(error.message,true);return;}
-  sessionDownloads.busy=true;
+  catch(error){sessionDownloads.busy=false;if(error?.name!=='AbortError')toast(error.message,true);return;}
   let saved=0;
   try{
     for(const song of selected){
