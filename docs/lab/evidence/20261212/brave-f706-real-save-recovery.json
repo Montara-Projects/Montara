@@ -1,0 +1,578 @@
+{
+  "release": "f706d1a",
+  "requests": [
+    {
+      "path": "/montara/activity",
+      "method": "POST",
+      "at": 138497.6000000015,
+      "error": "Error"
+    },
+    {
+      "path": "blob:result",
+      "method": "GET",
+      "at": 151577.5,
+      "status": 200,
+      "ms": 3.2999999970197678,
+      "timing": null,
+      "bytes": "3302921"
+    },
+    {
+      "path": "/montara/activity",
+      "method": "POST",
+      "at": 168497.29999999702,
+      "error": "Error"
+    },
+    {
+      "path": "/montara/session/:id/prepare",
+      "method": "POST",
+      "at": 174062.1000000015,
+      "mixer_job": false,
+      "status": 202,
+      "ms": 5110.5,
+      "timing": "owner;dur=4482.0, broker;dur=12.9, engine;dur=11.7",
+      "bytes": "37798"
+    },
+    {
+      "path": "/montara/session/:id",
+      "method": "GET",
+      "at": 180279.29999999702,
+      "status": 200,
+      "ms": 590.6000000014901,
+      "timing": "owner;dur=25.3, broker;dur=12.9, engine;dur=11.0, cfExtPri",
+      "bytes": null
+    },
+    {
+      "path": "/montara/session/:id",
+      "method": "GET",
+      "at": 182002.79999999702,
+      "status": 200,
+      "ms": 578,
+      "timing": "owner;dur=21.5, broker;dur=14.1, engine;dur=5.9, cfExtPri",
+      "bytes": null
+    },
+    {
+      "path": "/montara/session/:id",
+      "method": "GET",
+      "at": 183412.3999999985,
+      "status": 200,
+      "ms": 596.6000000014901,
+      "timing": "owner;dur=18.3, broker;dur=12.9, engine;dur=3.6, cfExtPri",
+      "bytes": null
+    },
+    {
+      "path": "/montara/session/:id",
+      "method": "GET",
+      "at": 184835.70000000298,
+      "status": 200,
+      "ms": 587.0999999940395,
+      "timing": "owner;dur=29.7, broker;dur=20.5, engine;dur=6.4, cfExtPri",
+      "bytes": null
+    },
+    {
+      "path": "/montara/session/:id",
+      "method": "GET",
+      "at": 186253.20000000298,
+      "status": 200,
+      "ms": 577.0999999940395,
+      "timing": "owner;dur=31.4, broker;dur=25.6, engine;dur=4.3, cfExtPri",
+      "bytes": null
+    },
+    {
+      "path": "/montara/mix",
+      "method": "POST",
+      "at": 186867.70000000298,
+      "mixer_job": false,
+      "status": 202,
+      "ms": 5032.89999999851,
+      "timing": "owner;dur=4486.6, broker;dur=14.4, engine;dur=16.1, cfExtPri",
+      "bytes": "104"
+    },
+    {
+      "path": "/montara/mix/:id",
+      "method": "GET",
+      "at": 191902,
+      "status": 200,
+      "ms": 580.6000000014901,
+      "timing": "owner;dur=18.9, broker;dur=14.7, engine;dur=2.4, cfExtPri",
+      "bytes": null
+    },
+    {
+      "path": "/montara/mix/:id",
+      "method": "GET",
+      "at": 193485.8999999985,
+      "status": 200,
+      "ms": 637.6000000014901,
+      "timing": "owner;dur=17.0, broker;dur=13.3, engine;dur=1.9, cfExtPri",
+      "bytes": null
+    },
+    {
+      "path": "/montara/mix/:id",
+      "method": "GET",
+      "at": 195125,
+      "status": 200,
+      "ms": 631.8999999985099,
+      "timing": "owner;dur=19.5, broker;dur=15.0, engine;dur=1.8, cfExtPri",
+      "bytes": null
+    },
+    {
+      "path": "/montara/mix/:id",
+      "method": "GET",
+      "at": 196758.8999999985,
+      "status": 200,
+      "ms": 568.2000000029802,
+      "timing": "owner;dur=18.3, broker;dur=14.0, engine;dur=2.5, cfExtPri",
+      "bytes": null
+    },
+    {
+      "path": "/montara/mix/:id/track/:file",
+      "method": "GET",
+      "at": 197414.6000000015,
+      "status": 200,
+      "ms": 29358,
+      "timing": "owner;dur=18655.3, broker;dur=16.5, engine;dur=700.1, cfExtPri",
+      "bytes": "763429"
+    },
+    {
+      "path": "/montara/mix/:id/track/:file",
+      "method": "GET",
+      "at": 197415.1000000015,
+      "status": 200,
+      "ms": 5992.10000000149,
+      "timing": "owner;dur=5303.9, broker;dur=16.5, engine;dur=796.9, cfExtPri",
+      "bytes": "858924"
+    },
+    {
+      "path": "/montara/mix/:id/track/:file",
+      "method": "GET",
+      "at": 197415.5,
+      "status": 200,
+      "ms": 43509.20000000298,
+      "timing": "owner;dur=18781.4, broker;dur=15.1, engine;dur=723.5, cfExtPri",
+      "bytes": "755717"
+    },
+    {
+      "path": "/montara/mix/:id/track/:file",
+      "method": "GET",
+      "at": 197415.6000000015,
+      "status": 200,
+      "ms": 34192.39999999851,
+      "timing": "owner;dur=18814.2, broker;dur=22.2, engine;dur=743.6, cfExtPri",
+      "bytes": "733214"
+    },
+    {
+      "path": "/montara/mix/:id/track/:file",
+      "method": "GET",
+      "at": 197416.1000000015,
+      "status": 200,
+      "ms": 57333.29999999702,
+      "timing": "owner;dur=18665.4, broker;dur=21.8, engine;dur=772.1, cfExtPri",
+      "bytes": "740300"
+    },
+    {
+      "path": "/montara/mix/:id/track/:file",
+      "method": "GET",
+      "at": 197416.29999999702,
+      "status": 200,
+      "ms": 66820,
+      "timing": "owner;dur=18801.8, broker;dur=13.9, engine;dur=722.2, cfExtPri",
+      "bytes": "762247"
+    },
+    {
+      "path": "/montara/mix/:id/track/:file",
+      "method": "GET",
+      "at": 197416.29999999702,
+      "status": 200,
+      "ms": 48021.80000000447,
+      "timing": "owner;dur=18657.4, broker;dur=22.8, engine;dur=763.7, cfExtPri",
+      "bytes": "715461"
+    },
+    {
+      "path": "/montara/mix/:id/track/:file",
+      "method": "GET",
+      "at": 197416.3999999985,
+      "status": 200,
+      "ms": 61948.10000000149,
+      "timing": "owner;dur=18536.6, broker;dur=13.6, engine;dur=655.2, cfExtPri",
+      "bytes": "725841"
+    },
+    {
+      "path": "/montara/mix/:id/track/:file",
+      "method": "GET",
+      "at": 197416.5,
+      "status": 200,
+      "ms": 15314.29999999702,
+      "timing": "owner;dur=14620.7, broker;dur=14.0, engine;dur=692.8, cfExtPri",
+      "bytes": "697514"
+    },
+    {
+      "path": "/montara/mix/:id/track/:file",
+      "method": "GET",
+      "at": 197416.8999999985,
+      "status": 200,
+      "ms": 10741.80000000447,
+      "timing": "owner;dur=10028.2, broker;dur=27.4, engine;dur=858.4, cfExtPri",
+      "bytes": "783136"
+    },
+    {
+      "path": "/montara/mix/:id/track/:file",
+      "method": "GET",
+      "at": 197417,
+      "status": 200,
+      "ms": 52830.10000000149,
+      "timing": "owner;dur=18645.8, broker;dur=22.0, engine;dur=798.1, cfExtPri",
+      "bytes": "735633"
+    },
+    {
+      "path": "/montara/mix/:id/track/:file",
+      "method": "GET",
+      "at": 197417.1000000015,
+      "status": 200,
+      "ms": 24743.39999999851,
+      "timing": "owner;dur=18646.5, broker;dur=15.1, engine;dur=657.0, cfExtPri",
+      "bytes": "737881"
+    },
+    {
+      "path": "/montara/mix/:id/track/:file",
+      "method": "GET",
+      "at": 197417.1000000015,
+      "status": 200,
+      "ms": 38654,
+      "timing": "owner;dur=18553.2, broker;dur=15.2, engine;dur=768.9, cfExtPri",
+      "bytes": "744082"
+    },
+    {
+      "path": "/montara/mix/:id/track/:file",
+      "method": "GET",
+      "at": 197417.29999999702,
+      "status": 200,
+      "ms": 20121.5,
+      "timing": "owner;dur=19408.8, broker;dur=14.7, engine;dur=799.1, cfExtPri",
+      "bytes": "730121"
+    },
+    {
+      "path": "/montara/session/:id/save-mix",
+      "method": "POST",
+      "at": 291561.8999999985,
+      "mixer_job": true,
+      "status": 200,
+      "ms": 664.8000000044703,
+      "timing": "owner;dur=18.5, broker;dur=12.6, engine;dur=4.1, cfExtPri",
+      "bytes": null
+    },
+    {
+      "path": "/montara/activity",
+      "method": "POST",
+      "at": 303497.6000000015,
+      "error": "Error"
+    },
+    {
+      "path": "/montara/session/:id/save-mix",
+      "method": "POST",
+      "at": 328476.200000003,
+      "mixer_job": true,
+      "status": 200,
+      "ms": 605.5999999940395,
+      "timing": "owner;dur=19.2, broker;dur=13.4, engine;dur=4.1",
+      "bytes": null
+    },
+    {
+      "path": "/montara/session/:id/save-mix",
+      "method": "POST",
+      "at": 343402.700000003,
+      "mixer_job": true,
+      "status": 200,
+      "ms": 885.8999999985099,
+      "timing": "owner;dur=19.4, broker;dur=13.2, engine;dur=4.2, cfExtPri",
+      "bytes": null
+    },
+    {
+      "path": "/montara/activity",
+      "method": "POST",
+      "at": 348496.6000000015,
+      "error": "Error"
+    },
+    {
+      "path": "/montara/session/:id/save-mix",
+      "method": "POST",
+      "at": 357848.8999999985,
+      "mixer_job": true,
+      "status": 200,
+      "ms": 702.3999999985099,
+      "timing": "owner;dur=35.3, broker;dur=25.9, engine;dur=5.4, cfExtPri",
+      "bytes": null
+    },
+    {
+      "path": "/montara/session/:id/save-mix",
+      "method": "POST",
+      "at": 371978.3999999985,
+      "mixer_job": true,
+      "status": 200,
+      "ms": 776.8000000044703,
+      "timing": "owner;dur=21.0, broker;dur=14.3, engine;dur=4.6, cfExtPri",
+      "bytes": null
+    },
+    {
+      "path": "/montara/activity",
+      "method": "POST",
+      "at": 378496.700000003,
+      "error": "Error"
+    },
+    {
+      "path": "/montara/session/:id/save-mix",
+      "method": "POST",
+      "at": 388293.299999997,
+      "windows": 13,
+      "mixer_job": true,
+      "status": 200,
+      "ms": 867.7000000029802,
+      "timing": "owner;dur=19.9, broker;dur=13.4, engine;dur=4.6, cfExtPri",
+      "bytes": null
+    },
+    {
+      "path": "/montara/activity",
+      "method": "POST",
+      "at": 408496.799999997,
+      "error": "Error"
+    }
+  ],
+  "clicks": [
+    {
+      "id": "Mixer",
+      "at": 174053,
+      "n": 3,
+      "paint_ms": 13.899999998509884,
+      "ready": false
+    },
+    {
+      "id": "useMix",
+      "at": 291559.200000003,
+      "n": 28,
+      "feedback_ms": 3.1999999955296516,
+      "paint_ms": 17.099999994039536,
+      "total_ms": 699.5999999940395,
+      "requests": 1
+    },
+    {
+      "id": "Mixer",
+      "at": 302580.3999999985,
+      "n": 29,
+      "paint_ms": 223.80000000447035,
+      "ready": true
+    },
+    {
+      "id": "useMix",
+      "at": 328475.700000003,
+      "n": 30,
+      "feedback_ms": 1.3999999985098839,
+      "paint_ms": 14.699999995529652,
+      "total_ms": 836.2999999970198,
+      "requests": 1
+    },
+    {
+      "id": "Mixer",
+      "at": 337163.3999999985,
+      "n": 31,
+      "paint_ms": 214,
+      "ready": true
+    },
+    {
+      "id": "useMix",
+      "at": 343401.6000000015,
+      "n": 31,
+      "feedback_ms": 1.5,
+      "paint_ms": 6.199999995529652,
+      "total_ms": 925.6999999955297,
+      "requests": 1
+    },
+    {
+      "id": "Mixer",
+      "at": 351670.5,
+      "n": 33,
+      "paint_ms": 194.20000000298023,
+      "ready": true
+    },
+    {
+      "id": "useMix",
+      "at": 357848.3999999985,
+      "n": 33,
+      "feedback_ms": 1,
+      "paint_ms": 9.700000002980232,
+      "total_ms": 741.1000000014901,
+      "requests": 1
+    },
+    {
+      "id": "Mixer",
+      "at": 365378.3999999985,
+      "n": 34,
+      "paint_ms": 256.30000000447035,
+      "ready": true
+    },
+    {
+      "id": "useMix",
+      "at": 371977.700000003,
+      "n": 34,
+      "feedback_ms": 1,
+      "paint_ms": 4.799999997019768,
+      "total_ms": 818.7999999970198,
+      "requests": 1
+    },
+    {
+      "id": "Mixer",
+      "at": 382087.700000003,
+      "n": 36,
+      "paint_ms": 211.39999999850988,
+      "ready": true
+    },
+    {
+      "id": "mixAll",
+      "at": 388292.299999997,
+      "n": 36,
+      "feedback_ms": 1.3000000044703484,
+      "paint_ms": 21.30000000447035,
+      "total_ms": 898,
+      "requests": 1
+    }
+  ],
+  "saves": [
+    {
+      "id": "useMix",
+      "at": 291559.200000003,
+      "n": 28,
+      "feedback_ms": 3.1999999955296516,
+      "paint_ms": 17.099999994039536,
+      "total_ms": 699.5999999940395,
+      "requests": 1
+    },
+    {
+      "id": "useMix",
+      "at": 328475.700000003,
+      "n": 30,
+      "feedback_ms": 1.3999999985098839,
+      "paint_ms": 14.699999995529652,
+      "total_ms": 836.2999999970198,
+      "requests": 1
+    },
+    {
+      "id": "useMix",
+      "at": 343401.6000000015,
+      "n": 31,
+      "feedback_ms": 1.5,
+      "paint_ms": 6.199999995529652,
+      "total_ms": 925.6999999955297,
+      "requests": 1
+    },
+    {
+      "id": "useMix",
+      "at": 357848.3999999985,
+      "n": 33,
+      "feedback_ms": 1,
+      "paint_ms": 9.700000002980232,
+      "total_ms": 741.1000000014901,
+      "requests": 1
+    },
+    {
+      "id": "useMix",
+      "at": 371977.700000003,
+      "n": 34,
+      "feedback_ms": 1,
+      "paint_ms": 4.799999997019768,
+      "total_ms": 818.7999999970198,
+      "requests": 1
+    },
+    {
+      "id": "mixAll",
+      "at": 388292.299999997,
+      "n": 36,
+      "feedback_ms": 1.3000000044703484,
+      "paint_ms": 21.30000000447035,
+      "total_ms": 898,
+      "requests": 1
+    }
+  ],
+  "cold": {
+    "bytes": 3302921,
+    "sha256": "f016ec23283322a12db18761301f35bed155bfdaa958ed7f5bcb46ffe7f1eb7b",
+    "duration": 82.5,
+    "readyState": 4,
+    "paused": true,
+    "http": [
+      {
+        "path": "/urano/v1/native/rpc/montara/session/:id/result/2",
+        "ms": 21769.30000000447,
+        "transfer": 3303221,
+        "decoded": 3302921
+      }
+    ]
+  },
+  "controls_match": true,
+  "results_preserved": true,
+  "songs": 13,
+  "summary": {
+    "save_ms": [
+      699.5999999940395,
+      836.2999999970198,
+      925.6999999955297,
+      741.1000000014901,
+      818.7999999970198
+    ],
+    "apply": [
+      {
+        "id": "mixAll",
+        "at": 388292.299999997,
+        "n": 36,
+        "feedback_ms": 1.3000000044703484,
+        "paint_ms": 21.30000000447035,
+        "total_ms": 898,
+        "requests": 1
+      }
+    ],
+    "cache_paint_ms": [
+      223.80000000447035,
+      214,
+      194.20000000298023,
+      256.30000000447035,
+      211.39999999850988
+    ],
+    "posts": [
+      {
+        "ms": 664.8000000044703,
+        "status": 200,
+        "timing": "owner;dur=18.5, broker;dur=12.6, engine;dur=4.1, cfExtPri",
+        "job": true
+      },
+      {
+        "ms": 605.5999999940395,
+        "status": 200,
+        "timing": "owner;dur=19.2, broker;dur=13.4, engine;dur=4.1",
+        "job": true
+      },
+      {
+        "ms": 885.8999999985099,
+        "status": 200,
+        "timing": "owner;dur=19.4, broker;dur=13.2, engine;dur=4.2, cfExtPri",
+        "job": true
+      },
+      {
+        "ms": 702.3999999985099,
+        "status": 200,
+        "timing": "owner;dur=35.3, broker;dur=25.9, engine;dur=5.4, cfExtPri",
+        "job": true
+      },
+      {
+        "ms": 776.8000000044703,
+        "status": 200,
+        "timing": "owner;dur=21.0, broker;dur=14.3, engine;dur=4.6, cfExtPri",
+        "job": true
+      },
+      {
+        "ms": 867.7000000029802,
+        "status": 200,
+        "timing": "owner;dur=19.9, broker;dur=13.4, engine;dur=4.6, cfExtPri",
+        "job": true,
+        "windows": 13
+      }
+    ],
+    "controls_match": true,
+    "results_preserved": true
+  }
+}

@@ -2,7 +2,7 @@
 
 ## Alcance y versiones
 
-Sólo LAB-JM. Se activó el bundle inmutable `9fe8690140676934441062bffc53174c6803cbc3`, seguido de las correcciones focalizadas `6f32cb36babea33ae0e208626021d005f3785dac` y **`8f28e2bc08d0957fc384d7d1e1c1681a097c56e1`, actualmente activo**. Portal y broker tienen el mismo WorkingDirectory y Health local 200. La entrada HTTPS anónima redirige a autenticación (302); Brave habitual abrió el editor con su sesión Google existente.
+Sólo LAB-JM. Se activó el bundle inmutable `9fe8690140676934441062bffc53174c6803cbc3`, seguido de las correcciones focalizadas `6f32cb36babea33ae0e208626021d005f3785dac` y `8f28e2bc08d0957fc384d7d1e1c1681a097c56e1` y **`f706d1a82c2b3cc818491a1d1056298ad24c1ac9`, actualmente activo**. Portal y broker tienen el mismo WorkingDirectory y Health local 200. La entrada HTTPS anónima redirige a autenticación (302); Brave habitual abrió el editor con su sesión Google existente.
 
 Se mantienen Engine API `ab348e8f77f397e03cea2006343bdacb3347601c`, renderer nativo `2b02cab44cd2619eaaac423b13dd6a1aee6b5809`, Mixer vendor `f15ff91c1b80fc5f157099dcd9451d958d553ae6` y Companion instalado 0.6.16. No se desplegó VFR `eb9411f`. El adaptador JM es `ad9169f73dca3b1835ae1527d202ddf0a821824f17a8f11341e9e44c84b17201`: únicamente este perfil recibió el helper que transmite el panorama del plan aprobado; el resto del mapa de perfiles queda idéntico. No hubo reinstalación.
 
@@ -60,4 +60,49 @@ Broker conserva MemoryMax 512 MiB, CPUQuota 200 % y TasksMax 128. Se observaron 
 
 Los backups privados contienen configuración anterior, SQLite y metadatos. Reversión inmediata preparada y compilada: cerrar por Owner y confirmar cero reservas/cgroups; ejecutar el procedimiento privado que verifica inventario y restaura sólo los tres archivos de configuración JM al bundle **6f32cb3**, daemon-reload y arranque coordinado broker/portal. El perfil Companion es el mismo. No restaurar una SQLite antigua ni borrar objetos R2. También se conservan los bundles 9fe/a49 y el respaldo del mapa de perfiles. No se ejecutó una reversión de runtime como prueba nueva.
 
-El control nativo de Brave perdió el foco mientras el propietario usaba otras ventanas. Tras reservar un tramo exclusivo, la herramienta falló por límite de rondas y se reinició; una llamada tardó 295 s. No se atribuye este fallo a Montara. Se suspendió el teclado para respetar el uso exclusivo de la pestaña Montara. **Render, progreso y descarga desde Brave, distribución de latencias y certificación general siguen pendientes**; una comprobación por API con fuentes reales se documentará separadamente.
+El control nativo de Brave perdió el foco y después falló por límite de rondas durante el primer tramo. No se atribuye a Montara. La continuación posterior utilizó únicamente la pestaña Montara del Brave habitual y completó la mezcla, progreso, descarga y recuperación descritos debajo. La aceptación técnica real sustituye aquel pendiente; no se presenta como una nueva aceptación humana ni como certificación global de rendimiento.
+
+
+## Continuación: aceptación real en Brave habitual — PASS funcional
+
+Evidencia: [Brave 8f, concierto real](evidence/20261212/brave-8f-real-concert.json) y [Brave f706, guardado y recuperación](evidence/20261212/brave-f706-real-save-recovery.json). Se conserva la sesión Google existente y el permiso normal de Companion; no se usó una sesión administrativa para esta prueba.
+
+- Se encontró nuevamente la VM detenida y se arrancó la instancia existente con la autorización vigente. Tras recuperar la salud, la generación 49 ejecutó `8f28e2b`; la generación 50 ejecutó `f706d1a`. Los demás servicios/configuraciones no se editaron. No se atribuye una causa al apagado sin evidencia adicional.
+- La copia real mantiene 13 canciones, 14 pistas y 3.224,044 s. En Brave se incrementó un fader +1 dB sólo en esa copia, se aplicó a las trece canciones y se guardó la canción de 82,5 s. Panorama, ganancias base, EQ y efectos se comprobaron en los controles recuperados. El manifiesto original permanece byte a byte idéntico, con sus trece mezclas y dos resultados.
+- Los botones reales Confirm y Export selected songs ejecutaron el plan local aprobado. Companion mezcló **14 originales locales**, con **63,6 s DSP / 64,329 s de POST nativo**. Quince instantáneas de progreso registran actividad y finalización de las catorce pistas. Cero POST de originales y cero POST segment; sólo el MP3 terminado se transfirió a JM/R2.
+- Estado visual «Mixing songs» a 10,2 ms, pero primer registro de preparación local a unos 12,24 s y catorce pistas activas a unos 17,96 s: **no se acredita el objetivo de 500 ms para actividad real**. Dos sondeos nativos iniciales devolvieron 404 antes de registrarse el trabajo; los siguientes y la mezcla terminaron correctamente.
+- Download MP3 se pulsó desde la interfaz real. Este Brave no expone `showSaveFilePicker`; se utilizó el selector nativo existente de Companion y su guardado. Dos clics concurrentes abrieron dos solicitudes de carpeta; ambas devolvieron la misma carpeta y se conservó un único MP3. No se modificó Companion. La exclusión mutua se adelanta ahora al propio selector.
+- MP3 descargado: **3.302.921 bytes, SHA-256 `f016ec23283322a12db18761301f35bed155bfdaa958ed7f5bcb46ffe7f1eb7b`**. ffprobe: estéreo 44.100 Hz, 82,500 s; decodificación completa FFmpeg exit 0. Este SHA difiere de la prueba API anterior porque el fader cambió realmente.
+- Tras cerrar generación 49 por Owner, ledger stopped y **cero medios audiovisuales gestionados locales**. Lectura completa de R2: mismo SHA/tamaño. El helper `get` limitado a objetos sintéticos rechazó correctamente la primera verificación por tamaño; se usó `processing_file`, que verifica el objeto completo y limpia su propio temporal, sin ampliar límites.
+- Reapertura en Brave bajo `f706d1a`: el resultado existente se recuperó por HTTPS, **3.302.921 bytes**, mismo SHA. Play cambió a Pause y el audio alcanzó readyState 4/duración 82,5 s; se pausó al terminar la comprobación. No hubo render nuevo. La recuperación fría del recurso tardó **21.769 ms**, demora pendiente de optimización.
+
+## Guardado sin GET redundante — f706d1a
+
+El GET de referencia previo a Save Mix consumía una segunda ida y vuelta. Ahora el POST incluye `mixer_job`: el handler usa la tabla existente del mismo worker, valida identificador/estado/directorio Owner, bloquea referencias en importación, rechaza referencias ajenas/caducadas y valida la ruta antes de persistir. No considera un job inexistente como «sin referencia». Se conserva el lock y guardado atómico de todos los límites. La respuesta sólo incluye `has_reference`, nunca la ruta privada; las canciones con referencia mantienen su ruta de procesamiento servidor. No se crea ningún servicio, caché de autorización, base de datos o cambio DSP.
+
+| Operación completa en Brave | 9fe inicial | 8f posterior | f706 actual |
+|---|---:|---:|---:|
+| Apply All, 13 canciones | ≥6.771 ms | 1.759 ms | **898 ms, 1 POST** |
+| Save Mix | No medido completo | 1.526 ms | **mediana 819 ms, n=5** |
+| Save Mix, rango completo | — | 1 muestra | **700–926 ms; 5/5 <1 s** |
+| Feedback Save / Apply | 3,9 / 3,2 ms | 3,3 / 3,0 ms | **1,0–3,2 ms** |
+| Mixer cacheado y listo | 152 / 85 ms | 58 ms | **194–256 ms; n=5** |
+| Consultas Mixer al reabrir caché | — | 0 | **0** (heartbeats de actividad separados) |
+| Peticiones de guardado por acción | 1 POST + 1 GET | 1 POST + 1 GET | **1 POST; sin GET previo** |
+
+Cinco POST Save: 665, 606, 886, 702 y 777 ms; Owner 18,5–35,3 ms / Engine 4,1–5,4 ms. Apply POST 868 ms; Owner 19,9 ms / Engine 4,6 ms. La confirmación UI se mide desde el clic hasta finalizar el guardado y regresar al listado, no sólo las cabeceras HTTP. Las trece mezclas coinciden con los controles, el resultado sigue indexado y los seis guardados dieron HTTP 200. No se publica p95 con cinco muestras.
+
+La apertura fría de catorce pistas aún alcanzó al menos **90,18 s hasta las últimas cabeceras**; no se confunde con la reapertura cacheada ni se acredita mejora en frío. Continúan las esperas de recuperación/archivado R2 en rutas de preescucha y preparación anterior al DSP. El broker registró unos 424 MiB actuales, presión de caché en su límite y cero OOM; el worker unos 272 MiB. Límites conservados: broker 512 MiB/200 %/128 tareas; worker 6 GiB/600 %, PrivateNetwork y DynamicUser. Aproximadamente 18 GiB libres después de backups/recuperación. No se amplió capacidad.
+
+### Pruebas, activación y rollback de f706
+
+- **Mac: 8 regresiones de guardado + 13 JS PASS**, además de 44 tests/4 subpruebas de gates y R2 PASS. **Linux: 8 nuevas regresiones PASS**. Las 44/4 Linux corresponden a `8f28e2b`, acreditadas en el bloque anterior; no se presentan como una nueva ejecución completa de f706.
+- Nuevas comprobaciones: referencia actual/cambio durante importación, ruta ajena, job desconocido/caducado, symlink, conflicto sin mutar mezclas, respuesta sin rutas privadas, marcador de referencia que impide mezcla local incompatible, un único POST y barrera de persistencia, selector pendiente que bloquea un segundo clic y admite reintento tras cancelación.
+- El primer intento de collection Python en los entornos QA no tenía NumPy; se añadieron NumPy/SoundFile únicamente a los venv QA temporales. Un test nuevo detectó que la respuesta pública oculta intencionadamente la referencia; se conservó esa protección y se añadió el marcador booleano. No se modificaron expectativas para exponer rutas.
+- Bundle basado en 8f verificado, **3.088 entradas**, sólo tres archivos de producto, tres tests y manifiesto. SHA del código base cotejado con Git antes de sustituir archivos. Primer intento de activación falló porque el manifiesto se había dejado 0400; rollback automático a 8f conservó datos. Se corrigieron únicamente los permisos del candidato y se verificó todo su inventario como usuario sin privilegios antes de reactivar.
+- La sonda de salud usa `/healthz`, Host aprobado y sin cabeceras Forwarded; el boundary rechaza correctamente una sonda con Host incorrecto o Forwarded. Activación final con backup consistente de SQLite y 3.865 JSON, cero reservas previas, portal/broker coordinados y salud 200.
+- Rollback inmediato privado a **8f28e2b**, preparado/compilado: cerrar por Owner y confirmar cero reservas/cgroups; verificar inventario del bundle; restaurar sólo los tres archivos JM de configuración respaldados; reiniciar coordinadamente broker/portal y comprobar `/healthz` con Host aprobado. No restaurar SQLite antiguas ni borrar R2. Se ha ejercitado la reversión automática durante el fallo de permisos, sin pérdida de datos.
+- La aceptación funcional de mezcla y descarga real queda acreditada; **la certificación global de rendimiento sigue incompleta** por la carga fría R2 y el inicio real de preparación >500 ms. Siguiente punto exacto: acotar hidratación/archivado a los medios de cada petición de preescucha y revisar el trabajo previo a local-plan, con gates/receipts intactos; no repetir esta mezcla, importaciones ni pruebas de paridad.
+
+
+Cierre final generación 50 confirmado tanto en la página HTTPS («Editor session closed safely. Saved projects preserved.») como en el ledger: stopped, MainPID 0, cgroup ausente y cero reservas activas. El checkpoint dejó cero archivos audiovisuales gestionados locales y cero `.r2-download-*`; catálogo final conserva el recibo de 3.302.921 bytes/SHA f016ec232833…. El manifiesto original sigue idéntico, sus trece mezclas/dos resultados están intactos y Resume latest vuelve al concierto original. La copia y su MP3 permanecen conservados para aceptación. Evidencia: [cierre final](evidence/20261212/brave-f706-close.json).

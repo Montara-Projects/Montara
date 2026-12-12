@@ -1,0 +1,2160 @@
+{
+  "release": "8f28e2b",
+  "requests": [
+    {
+      "path": "/montara/session/:id/prepare",
+      "method": "POST",
+      "at": 181685.5,
+      "status": 202,
+      "ms": 5829.60000000149,
+      "timing": "owner;dur=4393.4, broker;dur=12.3, engine;dur=16.8, cfExtPri",
+      "bytes": 37798,
+      "dsp": null
+    },
+    {
+      "path": "/montara/activity",
+      "method": "POST",
+      "at": 182629.70000000298,
+      "error": "Error"
+    },
+    {
+      "path": "/montara/session/:id",
+      "method": "GET",
+      "at": 188369.40000000596,
+      "status": 200,
+      "ms": 692,
+      "timing": "owner;dur=17.7, broker;dur=11.8, engine;dur=4.2, cfExtPri",
+      "bytes": null,
+      "dsp": null
+    },
+    {
+      "path": "/montara/session/:id",
+      "method": "GET",
+      "at": 189863.80000000447,
+      "status": 200,
+      "ms": 629.8999999985099,
+      "timing": "owner;dur=21.1, broker;dur=15.4, engine;dur=3.6, cfExtPri",
+      "bytes": null,
+      "dsp": null
+    },
+    {
+      "path": "/montara/session/:id",
+      "method": "GET",
+      "at": 191298.1000000015,
+      "status": 200,
+      "ms": 575.3999999985099,
+      "timing": "owner;dur=22.6, broker;dur=16.3, engine;dur=4.4, cfExtPri",
+      "bytes": null,
+      "dsp": null
+    },
+    {
+      "path": "/montara/session/:id",
+      "method": "GET",
+      "at": 192698,
+      "status": 200,
+      "ms": 555.4000000059605,
+      "timing": "owner;dur=17.7, broker;dur=12.4, engine;dur=3.5, cfExtPri",
+      "bytes": null,
+      "dsp": null
+    },
+    {
+      "path": "/montara/session/:id",
+      "method": "GET",
+      "at": 194082.20000000298,
+      "status": 200,
+      "ms": 607.2999999970198,
+      "timing": "owner;dur=17.8, broker;dur=12.9, engine;dur=3.4, cfExtPri",
+      "bytes": null,
+      "dsp": null
+    },
+    {
+      "path": "/montara/mix",
+      "method": "POST",
+      "at": 194698,
+      "status": 202,
+      "ms": 5215.20000000298,
+      "timing": "owner;dur=4603.8, broker;dur=13.5, engine;dur=17.6, cfExtPri",
+      "bytes": 104,
+      "dsp": null
+    },
+    {
+      "path": "/montara/mix/:id",
+      "method": "GET",
+      "at": 199914.20000000298,
+      "status": 200,
+      "ms": 612.7000000029802,
+      "timing": "owner;dur=23.2, broker;dur=18.5, engine;dur=3.2, cfExtPri",
+      "bytes": null,
+      "dsp": null
+    },
+    {
+      "path": "/montara/mix/:id",
+      "method": "GET",
+      "at": 201529,
+      "status": 200,
+      "ms": 547,
+      "timing": "owner;dur=20.3, broker;dur=14.7, engine;dur=3.7, cfExtPri",
+      "bytes": null,
+      "dsp": null
+    },
+    {
+      "path": "/montara/mix/:id",
+      "method": "GET",
+      "at": 203077.70000000298,
+      "status": 200,
+      "ms": 556.1000000014901,
+      "timing": "owner;dur=18.7, broker;dur=15.5, engine;dur=1.7, cfExtPri",
+      "bytes": null,
+      "dsp": null
+    },
+    {
+      "path": "/montara/mix/:id",
+      "method": "GET",
+      "at": 204635.30000000447,
+      "status": 200,
+      "ms": 587.1999999955297,
+      "timing": "owner;dur=21.3, broker;dur=15.3, engine;dur=3.5, cfExtPri",
+      "bytes": null,
+      "dsp": null
+    },
+    {
+      "path": "/montara/mix/:id/track/:file",
+      "method": "GET",
+      "at": 205593.80000000447,
+      "status": 200,
+      "ms": 6035.39999999851,
+      "timing": "owner;dur=5426.1, broker;dur=35.3, engine;dur=816.8, cfExtPri",
+      "bytes": 763429,
+      "dsp": null
+    },
+    {
+      "path": "/montara/mix/:id/track/:file",
+      "method": "GET",
+      "at": 205594.5,
+      "status": 200,
+      "ms": 33334.90000000596,
+      "timing": "owner;dur=18126.5, broker;dur=17.0, engine;dur=758.1, cfExtPri",
+      "bytes": 858924,
+      "dsp": null
+    },
+    {
+      "path": "/montara/mix/:id/track/:file",
+      "method": "GET",
+      "at": 205594.5,
+      "status": 200,
+      "ms": 60978.80000000447,
+      "timing": "owner;dur=18503.9, broker;dur=23.0, engine;dur=829.6, cfExtPri",
+      "bytes": 755717,
+      "dsp": null
+    },
+    {
+      "path": "/montara/mix/:id/track/:file",
+      "method": "GET",
+      "at": 205594.6000000015,
+      "status": 200,
+      "ms": 42466.39999999851,
+      "timing": "owner;dur=18376.8, broker;dur=22.1, engine;dur=700.1, cfExtPri",
+      "bytes": 733214,
+      "dsp": null
+    },
+    {
+      "path": "/montara/mix/:id/track/:file",
+      "method": "GET",
+      "at": 205594.70000000298,
+      "status": 200,
+      "ms": 28645.79999999702,
+      "timing": "owner;dur=18036.3, broker;dur=21.7, engine;dur=698.4, cfExtPri",
+      "bytes": 740300,
+      "dsp": null
+    },
+    {
+      "path": "/montara/mix/:id/track/:file",
+      "method": "GET",
+      "at": 205594.70000000298,
+      "status": 200,
+      "ms": 37951.79999999702,
+      "timing": "owner;dur=18346.5, broker;dur=31.7, engine;dur=863.5, cfExtPri",
+      "bytes": 762247,
+      "dsp": null
+    },
+    {
+      "path": "/montara/mix/:id/track/:file",
+      "method": "GET",
+      "at": 205594.90000000596,
+      "status": 200,
+      "ms": 15129,
+      "timing": "owner;dur=14496.0, broker;dur=20.1, engine;dur=797.1, cfExtPri",
+      "bytes": 715461,
+      "dsp": null
+    },
+    {
+      "path": "/montara/mix/:id/track/:file",
+      "method": "GET",
+      "at": 205594.90000000596,
+      "status": 200,
+      "ms": 51511.89999999851,
+      "timing": "owner;dur=18279.7, broker;dur=14.9, engine;dur=692.4, cfExtPri",
+      "bytes": 725841,
+      "dsp": null
+    },
+    {
+      "path": "/montara/mix/:id/track/:file",
+      "method": "GET",
+      "at": 205595,
+      "status": 200,
+      "ms": 10612.20000000298,
+      "timing": "owner;dur=10006.0, broker;dur=21.3, engine;dur=774.5, cfExtPri",
+      "bytes": 697514,
+      "dsp": null
+    },
+    {
+      "path": "/montara/mix/:id/track/:file",
+      "method": "GET",
+      "at": 205595.1000000015,
+      "status": 200,
+      "ms": 24143.89999999851,
+      "timing": "owner;dur=18068.5, broker;dur=13.6, engine;dur=676.4, cfExtPri",
+      "bytes": 783136,
+      "dsp": null
+    },
+    {
+      "path": "/montara/mix/:id/track/:file",
+      "method": "GET",
+      "at": 205595.20000000298,
+      "status": 200,
+      "ms": 46975.29999999702,
+      "timing": "owner;dur=18329.9, broker;dur=23.9, engine;dur=718.3, cfExtPri",
+      "bytes": 735633,
+      "dsp": null
+    },
+    {
+      "path": "/montara/mix/:id/track/:file",
+      "method": "GET",
+      "at": 205595.30000000447,
+      "status": 200,
+      "ms": 19607.5,
+      "timing": "owner;dur=18994.4, broker;dur=15.6, engine;dur=666.4, cfExtPri",
+      "bytes": 737881,
+      "dsp": null
+    },
+    {
+      "path": "/montara/mix/:id/track/:file",
+      "method": "GET",
+      "at": 205595.40000000596,
+      "status": 200,
+      "ms": 56171.79999999702,
+      "timing": "owner;dur=18168.9, broker;dur=20.4, engine;dur=769.7, cfExtPri",
+      "bytes": 744082,
+      "dsp": null
+    },
+    {
+      "path": "/montara/mix/:id/track/:file",
+      "method": "GET",
+      "at": 205596,
+      "status": 200,
+      "ms": 65391.30000000447,
+      "timing": "owner;dur=18374.0, broker;dur=12.1, engine;dur=699.3, cfExtPri",
+      "bytes": 730121,
+      "dsp": null
+    },
+    {
+      "path": "/montara/mix/:id",
+      "method": "GET",
+      "at": 352680.90000000596,
+      "status": 200,
+      "ms": 1158.7999999970198,
+      "timing": "owner;dur=17.5, broker;dur=12.5, engine;dur=2.7, cfExtPri",
+      "bytes": null,
+      "dsp": null
+    },
+    {
+      "path": "/montara/session/:id/save-mix",
+      "method": "POST",
+      "at": 353842.90000000596,
+      "windows": 13,
+      "status": 200,
+      "ms": 596.5,
+      "timing": "owner;dur=20.2, broker;dur=12.5, engine;dur=5.6, cfExtPri",
+      "bytes": null,
+      "dsp": null
+    },
+    {
+      "path": "/montara/activity",
+      "method": "POST",
+      "at": 362630.1000000015,
+      "error": "Error"
+    },
+    {
+      "path": "/montara/activity",
+      "method": "POST",
+      "at": 497631,
+      "error": "Error"
+    },
+    {
+      "path": "/montara/mix/:id",
+      "method": "GET",
+      "at": 512919.200000003,
+      "status": 200,
+      "ms": 771.7000000029802,
+      "timing": "owner;dur=18.5, broker;dur=13.5, engine;dur=2.8, cfExtPri",
+      "bytes": null,
+      "dsp": null
+    },
+    {
+      "path": "/montara/session/:id/save-mix",
+      "method": "POST",
+      "at": 513691.700000003,
+      "status": 200,
+      "ms": 752,
+      "timing": "owner;dur=20.5, broker;dur=13.3, engine;dur=5.0, cfExtPri",
+      "bytes": null,
+      "dsp": null
+    },
+    {
+      "path": "/montara/activity",
+      "method": "POST",
+      "at": 542630.700000003,
+      "error": "Error"
+    },
+    {
+      "path": "/montara/activity",
+      "method": "POST",
+      "at": 602630.700000003,
+      "error": "Error"
+    },
+    {
+      "path": "/montara/session/:id/songs",
+      "method": "POST",
+      "at": 608057.700000003,
+      "status": 200,
+      "ms": 12011,
+      "timing": "owner;dur=10359.7, broker;dur=14.8, engine;dur=7.0",
+      "bytes": null,
+      "dsp": null
+    },
+    {
+      "path": "local:/health",
+      "method": "GET",
+      "at": 620274.200000003,
+      "status": 200,
+      "ms": 9.600000001490116,
+      "timing": null,
+      "bytes": 584,
+      "dsp": null
+    },
+    {
+      "path": "/montara/session/:id/local-plan",
+      "method": "GET",
+      "at": 620285.200000003,
+      "status": 200,
+      "ms": 5517.29999999702,
+      "timing": "owner;dur=4883.1, broker;dur=14.0, engine;dur=17.0",
+      "bytes": null,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 626009.400000006,
+      "status": 404,
+      "ms": 15.099999994039536,
+      "timing": null,
+      "bytes": 24,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-song",
+      "method": "POST",
+      "at": 626010.900000006,
+      "status": 200,
+      "ms": 64328.59999999404,
+      "timing": null,
+      "bytes": 3302921,
+      "dsp": "63.6"
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 626525.1000000015,
+      "status": 404,
+      "ms": 7.700000002980232,
+      "timing": null,
+      "bytes": 24,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 627033.5,
+      "status": 200,
+      "ms": 6,
+      "timing": null,
+      "bytes": 1222,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 627547.6000000015,
+      "status": 200,
+      "ms": 11.399999998509884,
+      "timing": null,
+      "bytes": 1226,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 628060.3000000045,
+      "status": 200,
+      "ms": 8.299999997019768,
+      "timing": null,
+      "bytes": 1236,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 628570.3000000045,
+      "status": 200,
+      "ms": 9.799999997019768,
+      "timing": null,
+      "bytes": 1244,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 629081.6000000015,
+      "status": 200,
+      "ms": 6.200000002980232,
+      "timing": null,
+      "bytes": 1250,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 629589,
+      "status": 200,
+      "ms": 6.800000004470348,
+      "timing": null,
+      "bytes": 1259,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 630097.700000003,
+      "status": 200,
+      "ms": 9.299999997019768,
+      "timing": null,
+      "bytes": 1245,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 630609,
+      "status": 200,
+      "ms": 6.4000000059604645,
+      "timing": null,
+      "bytes": 1237,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 631116.8000000045,
+      "status": 200,
+      "ms": 6.299999997019768,
+      "timing": null,
+      "bytes": 1237,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 631624,
+      "status": 200,
+      "ms": 13.400000005960464,
+      "timing": null,
+      "bytes": 1237,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 632139.5,
+      "status": 200,
+      "ms": 7.700000002980232,
+      "timing": null,
+      "bytes": 1237,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 632650.1000000015,
+      "status": 200,
+      "ms": 9.100000001490116,
+      "timing": null,
+      "bytes": 1237,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 633161.5,
+      "status": 200,
+      "ms": 13,
+      "timing": null,
+      "bytes": 1237,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 633676.200000003,
+      "status": 200,
+      "ms": 5.700000002980232,
+      "timing": null,
+      "bytes": 1237,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 634185.5,
+      "status": 200,
+      "ms": 7.100000001490116,
+      "timing": null,
+      "bytes": 1237,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 634695.400000006,
+      "status": 200,
+      "ms": 6.5999999940395355,
+      "timing": null,
+      "bytes": 1237,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 635204.200000003,
+      "status": 200,
+      "ms": 9.299999997019768,
+      "timing": null,
+      "bytes": 1237,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 635714.8000000045,
+      "status": 200,
+      "ms": 5.699999995529652,
+      "timing": null,
+      "bytes": 1237,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 636223.200000003,
+      "status": 200,
+      "ms": 8,
+      "timing": null,
+      "bytes": 1237,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 636734.1000000015,
+      "status": 200,
+      "ms": 8.800000004470348,
+      "timing": null,
+      "bytes": 1237,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 637245.700000003,
+      "status": 200,
+      "ms": 11.600000001490116,
+      "timing": null,
+      "bytes": 1237,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 637760.3000000045,
+      "status": 200,
+      "ms": 11.299999997019768,
+      "timing": null,
+      "bytes": 1237,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 638273.8000000045,
+      "status": 200,
+      "ms": 5.799999997019768,
+      "timing": null,
+      "bytes": 1237,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 638782,
+      "status": 200,
+      "ms": 10.200000002980232,
+      "timing": null,
+      "bytes": 1237,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 639294.700000003,
+      "status": 200,
+      "ms": 9.5,
+      "timing": null,
+      "bytes": 1237,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 639806.5,
+      "status": 200,
+      "ms": 6.100000001490116,
+      "timing": null,
+      "bytes": 1237,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 640315.700000003,
+      "status": 200,
+      "ms": 7.100000001490116,
+      "timing": null,
+      "bytes": 1237,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 640825.8000000045,
+      "status": 200,
+      "ms": 7.699999995529652,
+      "timing": null,
+      "bytes": 1237,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 641335.200000003,
+      "status": 200,
+      "ms": 10.899999998509884,
+      "timing": null,
+      "bytes": 1237,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 641848.8000000045,
+      "status": 200,
+      "ms": 6.199999995529652,
+      "timing": null,
+      "bytes": 1237,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 642358.1000000015,
+      "status": 200,
+      "ms": 12.600000001490116,
+      "timing": null,
+      "bytes": 1237,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 642873.200000003,
+      "status": 200,
+      "ms": 9.299999997019768,
+      "timing": null,
+      "bytes": 1237,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 643386.200000003,
+      "status": 200,
+      "ms": 8.5,
+      "timing": null,
+      "bytes": 1237,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 643896.1000000015,
+      "status": 200,
+      "ms": 7.700000002980232,
+      "timing": null,
+      "bytes": 1237,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 644406.1000000015,
+      "status": 200,
+      "ms": 7.100000001490116,
+      "timing": null,
+      "bytes": 1237,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 644915.1000000015,
+      "status": 200,
+      "ms": 8,
+      "timing": null,
+      "bytes": 1237,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 645425,
+      "status": 200,
+      "ms": 9.200000002980232,
+      "timing": null,
+      "bytes": 1237,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 645936,
+      "status": 200,
+      "ms": 6.100000001490116,
+      "timing": null,
+      "bytes": 1237,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 646443.3000000045,
+      "status": 200,
+      "ms": 11.799999997019768,
+      "timing": null,
+      "bytes": 1237,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 646957.200000003,
+      "status": 200,
+      "ms": 8.899999998509884,
+      "timing": null,
+      "bytes": 1237,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 647468.400000006,
+      "status": 200,
+      "ms": 21.099999994039536,
+      "timing": null,
+      "bytes": 1237,
+      "dsp": null
+    },
+    {
+      "path": "/montara/activity",
+      "method": "POST",
+      "at": 647630.400000006,
+      "error": "Error"
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 647992.400000006,
+      "status": 200,
+      "ms": 49.899999998509884,
+      "timing": null,
+      "bytes": 1237,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 648544.3000000045,
+      "status": 200,
+      "ms": 6.699999995529652,
+      "timing": null,
+      "bytes": 1237,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 649052.900000006,
+      "status": 200,
+      "ms": 10,
+      "timing": null,
+      "bytes": 1237,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 649565,
+      "status": 200,
+      "ms": 8.800000004470348,
+      "timing": null,
+      "bytes": 1237,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 650076.400000006,
+      "status": 200,
+      "ms": 9.399999998509884,
+      "timing": null,
+      "bytes": 1237,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 650587.8000000045,
+      "status": 200,
+      "ms": 7.600000001490116,
+      "timing": null,
+      "bytes": 1237,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 651097.8000000045,
+      "status": 200,
+      "ms": 9.699999995529652,
+      "timing": null,
+      "bytes": 1237,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 651610.3000000045,
+      "status": 200,
+      "ms": 10,
+      "timing": null,
+      "bytes": 1237,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 652121.8000000045,
+      "status": 200,
+      "ms": 6,
+      "timing": null,
+      "bytes": 1237,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 652629.700000003,
+      "status": 200,
+      "ms": 8.5,
+      "timing": null,
+      "bytes": 1237,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 653141.700000003,
+      "status": 200,
+      "ms": 6.899999998509884,
+      "timing": null,
+      "bytes": 1237,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 653650.3000000045,
+      "status": 200,
+      "ms": 10.299999997019768,
+      "timing": null,
+      "bytes": 1237,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 654163.1000000015,
+      "status": 200,
+      "ms": 8.399999998509884,
+      "timing": null,
+      "bytes": 1237,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 654673.1000000015,
+      "status": 200,
+      "ms": 11.5,
+      "timing": null,
+      "bytes": 1237,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 655187.200000003,
+      "status": 200,
+      "ms": 10.700000002980232,
+      "timing": null,
+      "bytes": 1237,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 655701,
+      "status": 200,
+      "ms": 8.400000005960464,
+      "timing": null,
+      "bytes": 1237,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 656212.3000000045,
+      "status": 200,
+      "ms": 11.100000001490116,
+      "timing": null,
+      "bytes": 1237,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 656727,
+      "status": 200,
+      "ms": 8.700000002980232,
+      "timing": null,
+      "bytes": 1237,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 657237.200000003,
+      "status": 200,
+      "ms": 11.100000001490116,
+      "timing": null,
+      "bytes": 1237,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 657749.6000000015,
+      "status": 200,
+      "ms": 9.200000002980232,
+      "timing": null,
+      "bytes": 1237,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 658262,
+      "status": 200,
+      "ms": 8.600000001490116,
+      "timing": null,
+      "bytes": 1237,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 658772.900000006,
+      "status": 200,
+      "ms": 10.099999994039536,
+      "timing": null,
+      "bytes": 1237,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 659284.6000000015,
+      "status": 200,
+      "ms": 12.600000001490116,
+      "timing": null,
+      "bytes": 1237,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 659802.6000000015,
+      "status": 200,
+      "ms": 227.60000000149012,
+      "timing": null,
+      "bytes": 1237,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 660532.3000000045,
+      "status": 200,
+      "ms": 12.100000001490116,
+      "timing": null,
+      "bytes": 1237,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 661046.6000000015,
+      "status": 200,
+      "ms": 10.399999998509884,
+      "timing": null,
+      "bytes": 1237,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 661560.3000000045,
+      "status": 200,
+      "ms": 10.600000001490116,
+      "timing": null,
+      "bytes": 1237,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 662072.200000003,
+      "status": 200,
+      "ms": 12.600000001490116,
+      "timing": null,
+      "bytes": 1237,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 662586.5,
+      "status": 200,
+      "ms": 16.5,
+      "timing": null,
+      "bytes": 1439,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 663122.400000006,
+      "status": 200,
+      "ms": 10.5,
+      "timing": null,
+      "bytes": 1439,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 663634.400000006,
+      "status": 200,
+      "ms": 13.199999995529652,
+      "timing": null,
+      "bytes": 1439,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 664151.400000006,
+      "status": 200,
+      "ms": 15.399999998509884,
+      "timing": null,
+      "bytes": 1439,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 664669.3000000045,
+      "status": 200,
+      "ms": 11,
+      "timing": null,
+      "bytes": 1439,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 665182.200000003,
+      "status": 200,
+      "ms": 12.799999997019768,
+      "timing": null,
+      "bytes": 1439,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 665697.1000000015,
+      "status": 200,
+      "ms": 15,
+      "timing": null,
+      "bytes": 1439,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 666215.3000000045,
+      "status": 200,
+      "ms": 14.199999995529652,
+      "timing": null,
+      "bytes": 1439,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 666732.3000000045,
+      "status": 200,
+      "ms": 12.799999997019768,
+      "timing": null,
+      "bytes": 1439,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 667247.900000006,
+      "status": 200,
+      "ms": 13.399999998509884,
+      "timing": null,
+      "bytes": 1439,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 667763.1000000015,
+      "status": 200,
+      "ms": 11.399999998509884,
+      "timing": null,
+      "bytes": 1439,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 668277.400000006,
+      "status": 200,
+      "ms": 11.299999997019768,
+      "timing": null,
+      "bytes": 1439,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 668791.200000003,
+      "status": 200,
+      "ms": 13.899999998509884,
+      "timing": null,
+      "bytes": 1439,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 669307.3000000045,
+      "status": 200,
+      "ms": 11.899999998509884,
+      "timing": null,
+      "bytes": 1439,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 669822.1000000015,
+      "status": 200,
+      "ms": 10.700000002980232,
+      "timing": null,
+      "bytes": 1217,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 670335.700000003,
+      "status": 200,
+      "ms": 11.399999998509884,
+      "timing": null,
+      "bytes": 1217,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 670848.8000000045,
+      "status": 200,
+      "ms": 13.100000001490116,
+      "timing": null,
+      "bytes": 1217,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 671364,
+      "status": 200,
+      "ms": 417,
+      "timing": null,
+      "bytes": 1217,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 672284.1000000015,
+      "status": 200,
+      "ms": 11.899999998509884,
+      "timing": null,
+      "bytes": 1217,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 672800.5,
+      "status": 200,
+      "ms": 13.700000002980232,
+      "timing": null,
+      "bytes": 1217,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 673317.900000006,
+      "status": 200,
+      "ms": 12.199999995529652,
+      "timing": null,
+      "bytes": 1217,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 673832.700000003,
+      "status": 200,
+      "ms": 12.799999997019768,
+      "timing": null,
+      "bytes": 1217,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 674349.5,
+      "status": 200,
+      "ms": 20.900000005960464,
+      "timing": null,
+      "bytes": 1217,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 674872.3000000045,
+      "status": 200,
+      "ms": 14.799999997019768,
+      "timing": null,
+      "bytes": 1217,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 675397.3000000045,
+      "status": 200,
+      "ms": 11,
+      "timing": null,
+      "bytes": 1217,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 675910.5,
+      "status": 200,
+      "ms": 12.700000002980232,
+      "timing": null,
+      "bytes": 1217,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 676425.900000006,
+      "status": 200,
+      "ms": 11,
+      "timing": null,
+      "bytes": 1217,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 676939.200000003,
+      "status": 200,
+      "ms": 12.200000002980232,
+      "timing": null,
+      "bytes": 1217,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 677453.3000000045,
+      "status": 200,
+      "ms": 13.399999998509884,
+      "timing": null,
+      "bytes": 1217,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 677969,
+      "status": 200,
+      "ms": 12.400000005960464,
+      "timing": null,
+      "bytes": 1217,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 678483.5,
+      "status": 200,
+      "ms": 9.700000002980232,
+      "timing": null,
+      "bytes": 1217,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 678996.6000000015,
+      "status": 200,
+      "ms": 11.800000004470348,
+      "timing": null,
+      "bytes": 1217,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 679511.3000000045,
+      "status": 200,
+      "ms": 11.600000001490116,
+      "timing": null,
+      "bytes": 1217,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 680026,
+      "status": 200,
+      "ms": 29.5,
+      "timing": null,
+      "bytes": 1217,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 680559.700000003,
+      "status": 200,
+      "ms": 25.399999998509884,
+      "timing": null,
+      "bytes": 1217,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 681089.6000000015,
+      "status": 200,
+      "ms": 12.700000002980232,
+      "timing": null,
+      "bytes": 1217,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 681604.200000003,
+      "status": 200,
+      "ms": 11.399999998509884,
+      "timing": null,
+      "bytes": 1217,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 682118.3000000045,
+      "status": 200,
+      "ms": 10.699999995529652,
+      "timing": null,
+      "bytes": 1217,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 682632.6000000015,
+      "status": 200,
+      "ms": 11.5,
+      "timing": null,
+      "bytes": 1217,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 683148.8000000045,
+      "status": 200,
+      "ms": 13.5,
+      "timing": null,
+      "bytes": 1217,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 683665.200000003,
+      "status": 200,
+      "ms": 10.799999997019768,
+      "timing": null,
+      "bytes": 1231,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 684180.6000000015,
+      "status": 200,
+      "ms": 10.800000004470348,
+      "timing": null,
+      "bytes": 1231,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 684693.3000000045,
+      "status": 200,
+      "ms": 10.5,
+      "timing": null,
+      "bytes": 1231,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 685209,
+      "status": 200,
+      "ms": 83.80000000447035,
+      "timing": null,
+      "bytes": 1231,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 685795.8000000045,
+      "status": 200,
+      "ms": 10.199999995529652,
+      "timing": null,
+      "bytes": 1231,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 686308,
+      "status": 200,
+      "ms": 17.900000005960464,
+      "timing": null,
+      "bytes": 1231,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 686828.8000000045,
+      "status": 200,
+      "ms": 8.199999995529652,
+      "timing": null,
+      "bytes": 1231,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 687339.6000000015,
+      "status": 200,
+      "ms": 8.899999998509884,
+      "timing": null,
+      "bytes": 1231,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 687850.900000006,
+      "status": 200,
+      "ms": 11.199999995529652,
+      "timing": null,
+      "bytes": 1231,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 688364.400000006,
+      "status": 200,
+      "ms": 10.599999994039536,
+      "timing": null,
+      "bytes": 1231,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 688877.5,
+      "status": 200,
+      "ms": 10.200000002980232,
+      "timing": null,
+      "bytes": 1231,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 689389.400000006,
+      "status": 200,
+      "ms": 10,
+      "timing": null,
+      "bytes": 1231,
+      "dsp": null
+    },
+    {
+      "path": "local:/mix-progress/:id",
+      "method": "GET",
+      "at": 689902.6000000015,
+      "status": 200,
+      "ms": 10.200000002980232,
+      "timing": null,
+      "bytes": 1195,
+      "dsp": null
+    },
+    {
+      "path": "/montara/uploads",
+      "method": "GET",
+      "at": 690417.200000003,
+      "status": 200,
+      "ms": 5817.60000000149,
+      "timing": "owner;dur=5269.0, broker;dur=14.7, engine;dur=2.7",
+      "bytes": null,
+      "dsp": null
+    },
+    {
+      "path": "/montara/activity",
+      "method": "POST",
+      "at": 692630,
+      "error": "Error"
+    },
+    {
+      "path": "/montara/uploads",
+      "method": "POST",
+      "at": 696414.700000003,
+      "status": 201,
+      "ms": 7009,
+      "timing": "owner;dur=6383.9, broker;dur=16.4, engine;dur=1484.8",
+      "bytes": 107,
+      "dsp": null
+    },
+    {
+      "path": "/montara/uploads/:id",
+      "method": "PUT",
+      "at": 703604.8000000045,
+      "status": 200,
+      "ms": 10472.19999999553,
+      "timing": "owner;dur=4750.5, broker;dur=15.4, engine;dur=45.3",
+      "bytes": null,
+      "dsp": null
+    },
+    {
+      "path": "/montara/uploads/:id/finish",
+      "method": "POST",
+      "at": 714253.900000006,
+      "status": 200,
+      "ms": 7894.79999999702,
+      "timing": "owner;dur=7084.4, broker;dur=12.8, engine;dur=94.7",
+      "bytes": null,
+      "dsp": null
+    },
+    {
+      "path": "/montara/session/:id/local-result",
+      "method": "POST",
+      "at": 722151.200000003,
+      "status": 200,
+      "ms": 6364.5,
+      "timing": "owner;dur=5722.4, broker;dur=14.2, engine;dur=226.3",
+      "bytes": 34,
+      "dsp": null
+    },
+    {
+      "path": "/montara/activity",
+      "method": "POST",
+      "at": 722629.400000006,
+      "error": "Error"
+    },
+    {
+      "path": "/montara/session/:id/render",
+      "method": "POST",
+      "at": 728524.6000000015,
+      "status": 202,
+      "ms": 11668.89999999851,
+      "timing": "owner;dur=10955.4, broker;dur=13.6, engine;dur=8.3",
+      "bytes": 40009,
+      "dsp": null
+    },
+    {
+      "path": "/montara/session/:id",
+      "method": "GET",
+      "at": 741249.200000003,
+      "status": 200,
+      "ms": 682.7999999970198,
+      "timing": "owner;dur=23.3, broker;dur=15.4, engine;dur=4.6",
+      "bytes": null,
+      "dsp": null
+    },
+    {
+      "path": "/montara/activity",
+      "method": "POST",
+      "at": 752630,
+      "error": "Error"
+    },
+    {
+      "path": "local:/health",
+      "method": "GET",
+      "at": 776113.900000006,
+      "status": 200,
+      "ms": 7.899999998509884,
+      "timing": null,
+      "bytes": 584,
+      "dsp": null
+    },
+    {
+      "path": "local:/projects",
+      "method": "POST",
+      "at": 776122.400000006,
+      "status": 200,
+      "ms": 124452.09999999404,
+      "timing": null,
+      "bytes": 104,
+      "dsp": null
+    },
+    {
+      "path": "/montara/activity",
+      "method": "POST",
+      "at": 782629.700000003,
+      "error": "Error"
+    },
+    {
+      "path": "local:/health",
+      "method": "GET",
+      "at": 863379.200000003,
+      "status": 200,
+      "ms": 12.899999998509884,
+      "timing": null,
+      "bytes": 584,
+      "dsp": null
+    },
+    {
+      "path": "local:/projects",
+      "method": "POST",
+      "at": 863392.6000000015,
+      "status": 200,
+      "ms": 35920.60000000149,
+      "timing": null,
+      "bytes": 104,
+      "dsp": null
+    },
+    {
+      "path": "/montara/activity",
+      "method": "POST",
+      "at": 872630.5,
+      "error": "Error"
+    },
+    {
+      "path": "/montara/session/:id/result/2",
+      "method": "GET",
+      "at": 899314.5,
+      "status": 206,
+      "ms": 5600.10000000149,
+      "timing": "owner;dur=4916.9, broker;dur=17.9, engine;dur=250.7",
+      "bytes": 1048576,
+      "dsp": null
+    },
+    {
+      "path": "/montara/session/:id/result/2",
+      "method": "GET",
+      "at": 900575.200000003,
+      "status": 206,
+      "ms": 8584.79999999702,
+      "timing": "owner;dur=8028.0, broker;dur=20.7, engine;dur=229.0",
+      "bytes": 1048576,
+      "dsp": null
+    },
+    {
+      "path": "/montara/session/:id/result/2",
+      "method": "GET",
+      "at": 906393.900000006,
+      "status": 206,
+      "ms": 7417.5,
+      "timing": "owner;dur=6866.1, broker;dur=23.0, engine;dur=228.3",
+      "bytes": 1048576,
+      "dsp": null
+    },
+    {
+      "path": "/montara/session/:id/result/2",
+      "method": "GET",
+      "at": 909878.700000003,
+      "status": 206,
+      "ms": 8413.20000000298,
+      "timing": "owner;dur=7851.7, broker;dur=22.1, engine;dur=260.4",
+      "bytes": 1048576,
+      "dsp": null
+    },
+    {
+      "path": "/montara/session/:id/result/2",
+      "method": "GET",
+      "at": 914507.5,
+      "status": 206,
+      "ms": 8367.60000000149,
+      "timing": "owner;dur=7736.2, broker;dur=35.8, engine;dur=253.6",
+      "bytes": 1048576,
+      "dsp": null
+    },
+    {
+      "path": "/montara/session/:id/result/2",
+      "method": "GET",
+      "at": 919167.900000006,
+      "status": 206,
+      "ms": 8317.89999999851,
+      "timing": "owner;dur=7682.9, broker;dur=20.9, engine;dur=221.0, cfExtPri",
+      "bytes": 1048576,
+      "dsp": null
+    },
+    {
+      "path": "/montara/session/:id/result/2",
+      "method": "GET",
+      "at": 923576.700000003,
+      "status": 206,
+      "ms": 8335.10000000149,
+      "timing": "owner;dur=7769.5, broker;dur=21.2, engine;dur=251.2, cfExtPri",
+      "bytes": 157193,
+      "dsp": null
+    },
+    {
+      "path": "/montara/session/:id/result/2",
+      "method": "GET",
+      "at": 928131.8000000045,
+      "status": 206,
+      "ms": 8283.79999999702,
+      "timing": "owner;dur=7722.4, broker;dur=13.6, engine;dur=190.5, cfExtPri",
+      "bytes": 157193,
+      "dsp": null
+    },
+    {
+      "path": "local:/projects/:id/save",
+      "method": "POST",
+      "at": 932137.1000000015,
+      "status": 200,
+      "ms": 30,
+      "timing": null,
+      "bytes": 94,
+      "dsp": null
+    },
+    {
+      "path": "local:/projects/:id/save",
+      "method": "POST",
+      "at": 936653.900000006,
+      "status": 200,
+      "ms": 26.299999997019768,
+      "timing": null,
+      "bytes": 94,
+      "dsp": null
+    },
+    {
+      "path": "blob:result",
+      "method": "GET",
+      "at": 1248846.3000000045,
+      "status": 200,
+      "ms": 1.1999999955296516,
+      "timing": null,
+      "bytes": 3302921,
+      "dsp": null
+    }
+  ],
+  "clicks": [
+    {
+      "id": "Mixer",
+      "at": 181676.5
+    },
+    {
+      "id": "mixAll",
+      "at": 352680
+    },
+    {
+      "id": "Mixer",
+      "at": 488396.700000003
+    },
+    {
+      "id": "useMix",
+      "at": 512918
+    },
+    {
+      "id": "Confirm",
+      "at": 596896.8000000045
+    },
+    {
+      "id": "sessionMix",
+      "at": 608050.700000003
+    },
+    {
+      "id": "\u2193 MP3",
+      "at": 776112.5
+    },
+    {
+      "id": "\u2193 MP3",
+      "at": 863370
+    }
+  ],
+  "paint": [
+    {
+      "id": "Mixer",
+      "ms": 15.300000004470348,
+      "ready": false,
+      "requests": 1
+    },
+    {
+      "id": "mixAll",
+      "ms": 4.4000000059604645,
+      "ready": null,
+      "requests": 1
+    },
+    {
+      "id": "Mixer",
+      "ms": 57.600000001490116,
+      "ready": true,
+      "requests": 0
+    },
+    {
+      "id": "useMix",
+      "ms": 10.700000002980232,
+      "ready": null,
+      "requests": 1
+    },
+    {
+      "id": "Confirm",
+      "ms": 5.600000001490116,
+      "ready": null,
+      "requests": 0
+    },
+    {
+      "id": "sessionMix",
+      "ms": 13.200000002980232,
+      "ready": null,
+      "requests": 1
+    },
+    {
+      "id": "\u2193 MP3",
+      "ms": 0.7000000029802322,
+      "ready": null,
+      "requests": 0
+    },
+    {
+      "id": "\u2193 MP3",
+      "ms": 8.200000002980232,
+      "ready": null,
+      "requests": 0
+    }
+  ],
+  "changes": [
+    {
+      "id": "useMix",
+      "text": "Use this mix",
+      "at": 181688.90000000596
+    },
+    {
+      "id": "mixStatusText",
+      "text": "Song 02: preparing the busiest part of the song\u2026",
+      "at": 181689
+    },
+    {
+      "id": "useMix",
+      "text": "Make the master",
+      "at": 194700.40000000596
+    },
+    {
+      "id": "mixStatusText",
+      "text": "Mixing your tracks automatically\u2026",
+      "at": 194700.40000000596
+    },
+    {
+      "id": "mixStatusText",
+      "text": "Loading the tracks for the preview\u2026",
+      "at": 205604.90000000596
+    },
+    {
+      "id": "mixStatusText",
+      "text": "Previewing the first selected song. Your fader adjustments apply to every selected song.",
+      "at": 273310.40000000596
+    },
+    {
+      "id": "mixAll",
+      "text": "Apply this mix to all songs",
+      "at": 273371.1000000015
+    },
+    {
+      "id": "useMix",
+      "text": "Save mix for this song",
+      "at": 273371.1000000015
+    },
+    {
+      "id": "mixStatusText",
+      "text": "Song 02: 41 s from the busiest part. Saved adjustments apply to this entire song.",
+      "at": 273371.1000000015
+    },
+    {
+      "id": "mixAll",
+      "text": "Saving all 13 songs\u2026",
+      "at": 352683
+    },
+    {
+      "id": "mixAll",
+      "text": "Apply this mix to all songs",
+      "at": 488451.200000003
+    },
+    {
+      "id": "useMix",
+      "text": "Saving mix\u2026",
+      "at": 512921.30000000447
+    },
+    {
+      "id": "sessionStatus",
+      "text": "Mixing songs\u2026",
+      "at": 608060.900000006
+    }
+  ],
+  "progress": [
+    {
+      "at": 620287.6000000015,
+      "song": "2",
+      "status": "working",
+      "progress": 0,
+      "active": 0,
+      "tracks": 0
+    },
+    {
+      "at": 626013.900000006,
+      "song": "2",
+      "status": "working",
+      "progress": 0,
+      "active": 14,
+      "tracks": 14
+    },
+    {
+      "at": 627048.6000000015,
+      "song": "2",
+      "status": "working",
+      "progress": 0.0007142857142857143,
+      "active": 1,
+      "tracks": 14
+    },
+    {
+      "at": 627560.900000006,
+      "song": "2",
+      "status": "working",
+      "progress": 0.02214285714285714,
+      "active": 1,
+      "tracks": 14
+    },
+    {
+      "at": 628070.400000006,
+      "song": "2",
+      "status": "working",
+      "progress": 0.054285714285714284,
+      "active": 1,
+      "tracks": 14
+    },
+    {
+      "at": 628582.5,
+      "song": "2",
+      "status": "working",
+      "progress": 0.08642857142857142,
+      "active": 1,
+      "tracks": 14
+    },
+    {
+      "at": 629089.5,
+      "song": "2",
+      "status": "working",
+      "progress": 0.10785714285714286,
+      "active": 1,
+      "tracks": 14
+    },
+    {
+      "at": 629598.5,
+      "song": "2",
+      "status": "working",
+      "progress": 0.13999999999999999,
+      "active": 1,
+      "tracks": 14
+    },
+    {
+      "at": 630108.5,
+      "song": "2",
+      "status": "working",
+      "progress": 0.15,
+      "active": 0,
+      "tracks": 14
+    },
+    {
+      "at": 630617.900000006,
+      "song": "2",
+      "status": "working",
+      "progress": 0.16,
+      "active": 14,
+      "tracks": 14
+    },
+    {
+      "at": 662625.5,
+      "song": "2",
+      "status": "working",
+      "progress": 0.4576136363636364,
+      "active": 14,
+      "tracks": 14
+    },
+    {
+      "at": 666233.900000006,
+      "song": "2",
+      "status": "working",
+      "progress": 0.6652272727272728,
+      "active": 14,
+      "tracks": 14
+    },
+    {
+      "at": 669836.8000000045,
+      "song": "2",
+      "status": "working",
+      "progress": 0.9,
+      "active": 14,
+      "tracks": 14
+    },
+    {
+      "at": 683682.6000000015,
+      "song": "2",
+      "status": "working",
+      "progress": 0.96,
+      "active": 14,
+      "tracks": 14
+    },
+    {
+      "at": 689916.900000006,
+      "song": "2",
+      "status": "ready",
+      "progress": 1,
+      "active": 0,
+      "tracks": 14
+    }
+  ],
+  "applyAll": {
+    "post_ms": 596.5,
+    "total_ms": 1759.4000000059605,
+    "feedback_ms": 3,
+    "windows": 13,
+    "all_saved": true
+  },
+  "saveMix": {
+    "post_ms": 752,
+    "total_ms": 1525.7000000029802,
+    "feedback_ms": 3.3000000044703484
+  },
+  "cacheSame": true,
+  "result": {
+    "status": "done",
+    "saved": 1,
+    "native_ms": 64328.59999999404,
+    "dsp_seconds": "63.6",
+    "bytes": 3302921,
+    "progress_samples": 15,
+    "original_posts": 0,
+    "segment_posts": 0,
+    "blob_sha256": "f016ec23283322a12db18761301f35bed155bfdaa958ed7f5bcb46ffe7f1eb7b",
+    "first_status_ms": 10.200000002980232
+  }
+}
