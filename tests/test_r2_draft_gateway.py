@@ -94,3 +94,13 @@ def test_mixer_track_route_still_requires_hydration(tmp_path):
                      base_url='https://montara.test',headers=headers)
     assert reply.status_code==200
     assert any(action=='hydrate' for action,_ in calls)
+
+
+def test_finished_session_poll_never_rearchives_preview_inputs(tmp_path):
+    doc={'id':'c'*12,'status':'done','results':[{'id':2}],
+         'preview_tracks':['/var/lib/private/owner-a/Sessions/cccccccccccc/preview/source.wav']}
+    client,headers,calls=gateway(tmp_path,doc,reject_archive=True)
+    reply=client.get('/urano/v1/native/rpc/montara/session/'+('c'*12),
+                     base_url='https://montara.test',headers=headers)
+    assert reply.status_code==200 and reply.json==doc
+    assert calls==[]

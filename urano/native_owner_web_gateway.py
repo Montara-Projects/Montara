@@ -423,6 +423,8 @@ def native_owner_gateway_blueprint(
         save_mix_metadata=(upstream_method=='POST' and
             re.fullmatch(r'/montara/session/[a-f0-9]{12}/save-mix',upstream_path) and
             isinstance(value.get('mix'),dict) and not value['mix'].get('reference'))
+        session_status_metadata=(upstream_method=='GET' and
+            re.fullmatch(r'/montara/session/[a-f0-9]{12}',upstream_path))
         metadata_only=save_mix_metadata or project_delete or (upstream_method=='GET' and
             re.fullmatch(r'/montara/(?:session|mix)/[a-f0-9]{12}',upstream_path))
         try:
@@ -669,7 +671,11 @@ def native_owner_gateway_blueprint(
                 media_worker(token,csrf,workspace.workspace_id,int(generation),'retire-project',[retired])
             except Exception:
                 return jsonify(error='Project was retired locally; private cloud retirement could not be confirmed.'),503
-        if media_worker is not None and not project_delete and not save_mix_metadata and 200<=code<300 and kind in ('upload-finish','upload-direct','audio-import','json','session-json','product-write') and content_type.startswith('application/json'):
+        # public(Session) strips result paths and only exposes existing
+        # preview inputs. A terminal status poll creates no audiovisual
+        # output; rearchiving those inputs adds R2 work to every done poll.
+        # Actual uploads/outputs and broker closure retain their barriers.
+        if media_worker is not None and not project_delete and not save_mix_metadata and not session_status_metadata and 200<=code<300 and kind in ('upload-finish','upload-direct','audio-import','json','session-json','product-write') and content_type.startswith('application/json'):
             saved=[]
             def completed_media(value):
                 if isinstance(value,str) and value.startswith('/var/lib/') and re.search(r'\.(?:mp4|mov|webm|wav|mp3|flac|ogg|opus|wv|m4a|aif|aiff)$',value,re.I):saved.append(value)
