@@ -424,7 +424,7 @@ def native_owner_gateway_blueprint(
             re.fullmatch(r'/montara/session/[a-f0-9]{12}/save-mix',upstream_path) and
             isinstance(value.get('mix'),dict) and not value['mix'].get('reference'))
         metadata_only=save_mix_metadata or project_delete or (upstream_method=='GET' and
-            re.fullmatch(r'/montara/session/[a-f0-9]{12}',upstream_path))
+            re.fullmatch(r'/montara/(?:session|mix)/[a-f0-9]{12}',upstream_path))
         try:
             if media_worker is not None:
                 references=['@active']

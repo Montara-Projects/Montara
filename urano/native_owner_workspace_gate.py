@@ -171,8 +171,12 @@ class NativeOwnerWorkspaceGate:
         deleting=(environ.get('REQUEST_METHOD')=='POST' and (
             environ.get('PATH_INFO')=='/api/v1/wizard/projects/delete' or
             re.fullmatch(r'/montara/mix/projects/[a-f0-9]{32}/delete',environ.get('PATH_INFO',''))))
+        # Mixer status reads the already owner-scoped in-memory job/plan.
+        # Like Session status, it does not open an audio source. Hydrating
+        # every track here serializes polling and the Save Mix preflight.
+        # Track/FX/result handlers still require the normal media recovery.
         status_only=(environ.get('REQUEST_METHOD')=='GET' and
-            re.fullmatch(r'/montara/session/[a-f0-9]{12}',environ.get('PATH_INFO','')))
+            re.fullmatch(r'/montara/(?:session|mix)/[a-f0-9]{12}',environ.get('PATH_INFO','')))
         if self.private_media is None or deleting or status_only:
             return self._dispatch(environ,start_response)
         def serve():

@@ -75,3 +75,22 @@ def test_save_mix_metadata_response_never_rearchives_existing_previews(tmp_path)
                       json={'song':1,'window':[0,2],'mix':{'faders':{'source.wav':-3}}})
     assert reply.status_code==200 and reply.json==doc
     assert calls==[]
+
+
+def test_mixer_status_preflight_does_not_hydrate_tracks(tmp_path):
+    doc={'id':'c'*12,'status':'ready','reference':None,'plan':{'tracks':[]}}
+    client,headers,calls=gateway(tmp_path,doc,reject_archive=True)
+    url='/urano/v1/native/rpc/montara/mix/'+('c'*12)
+    reply=client.get(url,base_url='https://montara.test',headers=headers)
+    assert reply.status_code==200 and reply.json==doc
+    assert calls==[]
+    client.delete_cookie(SESSION_COOKIE,domain='montara.test')
+    assert client.get(url,base_url='https://montara.test',headers=headers).status_code==401
+
+
+def test_mixer_track_route_still_requires_hydration(tmp_path):
+    client,headers,calls=gateway(tmp_path,{'status':'ready'})
+    reply=client.get('/urano/v1/native/rpc/montara/mix/'+('c'*12)+'/track/source.wav',
+                     base_url='https://montara.test',headers=headers)
+    assert reply.status_code==200
+    assert any(action=='hydrate' for action,_ in calls)

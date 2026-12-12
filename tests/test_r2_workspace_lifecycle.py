@@ -292,3 +292,26 @@ def test_session_save_controls_does_not_hydrate_cold_media(tmp_path):
  # Explicit reference still follows normal recovery/validation.
  reply=c.post(url,json={**body,'mix':{**body['mix'],'reference':str(ref)}})
  assert reply.status_code==200 and source.exists() and ref.exists()
+
+
+def test_mixer_status_keeps_cold_audio_cold_but_track_recovers_it(tmp_path):
+ from flask import Flask, jsonify, send_file
+ from urano.native_owner_workspace_gate import NativeOwnerWorkspaceGate
+ root=tmp_path/'owner';s=setup(root)
+ source=root/'Uploads'/('a'*32)/'source.wav';source.parent.mkdir(parents=True);source.write_bytes(b'archived track')
+ work=root/'Mixer'/('c'*12);work.mkdir(parents=True)
+ (work/'mix.json').write_text(json.dumps({'source':str(source)}))
+ s.checkpoint_workspace(idle=lambda:True)
+ assert not source.exists()
+ app=Flask(__name__)
+ @app.get('/montara/mix/'+('c'*12))
+ def status():return jsonify(status='ready',reference=None,plan={'tracks':[]})
+ @app.get('/montara/mix/'+('c'*12)+'/track/source.wav')
+ def track():return send_file(source)
+ app.wsgi_app=NativeOwnerWorkspaceGate(app.wsgi_app,data_root=root,private_media=s)
+ client=app.test_client()
+ assert client.get('/montara/mix/'+('c'*12)).json['status']=='ready'
+ assert not source.exists()
+ reply=client.get('/montara/mix/'+('c'*12)+'/track/source.wav')
+ assert reply.status_code==200 and reply.data==b'archived track'
+ assert source.exists()
