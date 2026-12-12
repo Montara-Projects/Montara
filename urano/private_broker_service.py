@@ -159,19 +159,14 @@ class DemoBroker:
                 paths.append(media.referenced_media_path(relative))
             if action=='hydrate':
                 result=media.hydrate_workspace(paths)
-                # Restored bytes belong to this already-verified DynamicUser,
-                # not root. Do not expose the broker catalogue or credentials.
+                # hydrate_workspace already assigns each restored file and
+                # its parents to the verified private root's DynamicUser.
+                # Verify that identity here; do not scan/re-chown every warm
+                # catalogue entry for each track, poll or result request.
                 unit=self.ledger.target_for_trusted(self.ledger.unverified_for_owner(owner_id)[0])
                 runtime=Path('/run')/unit
                 uid,gid=runtime.stat().st_uid,runtime.stat().st_gid
                 if uid<=0 or uid!=media._root.stat().st_uid:raise ValueError('Owner filesystem identity mismatch')
-                for relative in media._catalogue()['files']:
-                    path=media._media_path(relative)
-                    if path.is_file():
-                        os.chown(path,uid,gid)
-                        for parent in path.parents:
-                            if parent==media._root:break
-                            os.chown(parent,uid,gid)
                 return dict(ok=True,**result)
             if action!='archive':raise ValueError('Invalid media operation')
             selected=[]

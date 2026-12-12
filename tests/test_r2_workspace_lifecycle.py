@@ -191,6 +191,39 @@ def test_root_hydration_restores_private_owner_permissions_before_app_boot(tmp_p
  assert (video.parent,owner.st_uid,owner.st_gid)in calls
 
 
+def test_broker_hydration_does_not_reown_unrelated_catalogue_entries(tmp_path,monkeypatch):
+ from types import SimpleNamespace
+ from urano.private_broker_service import DemoBroker
+ root=tmp_path/'owner';store=setup(root)
+ warm=root/'library'/'prior.mp3';warm.parent.mkdir();warm.write_bytes(b'keep prior result')
+ store.archive_workspace_media(warm)
+ cold=root/'Uploads'/('a'*32)/'source.wav';cold.parent.mkdir(parents=True);cold.write_bytes(b'restore this source')
+ store.archive_workspace_media(cold);cold.unlink()
+ # Model a real non-root DynamicUser in either Mac or root-run Linux QA.
+ # Only stat identity and chown syscalls are observed; the actual storage
+ # adapter still downloads/checksums the object and restores permissions.
+ original_stat=Path.stat;owner_stat=original_stat(root)
+ class OwnerStat:
+  st_uid=12345;st_gid=12345
+  def __getattr__(self,name):return getattr(owner_stat,name)
+ def stat(path,*args,**kwargs):
+  if path in (root,Path('/run/synthetic-worker')):return OwnerStat()
+  return original_stat(path,*args,**kwargs)
+ monkeypatch.setattr(Path,'stat',stat)
+ monkeypatch.setattr('os.geteuid',lambda:0)
+ calls=[];monkeypatch.setattr('os.chown',lambda p,u,g,**kw:calls.append((Path(p),u,g)))
+ closed=[];broker=DemoBroker.__new__(DemoBroker)
+ broker.editor_connect_owner=lambda *a:SimpleNamespace(close=lambda:closed.append(True))
+ broker.owner_media=lambda *a:store
+ broker.ledger=SimpleNamespace(target_for_trusted=lambda _: 'synthetic-worker',unverified_for_owner=lambda _:[object()])
+ result=broker.media_owner('owner',str(uuid.uuid4()),1,'hydrate',[str(cold)])
+ assert result==dict(ok=True,files=1,bytes=len(b'restore this source'))
+ assert cold.read_bytes()==b'restore this source' and warm.read_bytes()==b'keep prior result'
+ assert (cold,12345,12345)in calls and (cold.parent,12345,12345)in calls
+ assert all(path!=warm and not warm.is_relative_to(path) for path,_,_ in calls)
+ assert closed==[True]
+
+
 def test_missing_selected_primary_source_blocks_close_before_any_eviction(tmp_path):
  root=tmp_path/'owner';s=setup(root);project=root/'Projects/edit.zuckervid';project.mkdir(parents=True)
  missing=root/'WizardUploads/master.mp3'
