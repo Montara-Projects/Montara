@@ -151,7 +151,7 @@ def test_broker_archive_uses_verified_mixer_alias_target(tmp_path):
  source=root/'Uploads'/('a'*32)/'track.wav';source.parent.mkdir(parents=True);source.write_bytes(b'registered')
  (source.parent/'upload.json').write_text(json.dumps({'name':'track.wav','complete':True}))
  link=root/'Mixer'/('b'*12)/'tracks'/'track.wav';link.parent.mkdir(parents=True);link.symlink_to(source)
- broker=DemoBroker.__new__(DemoBroker);broker.editor_connect_owner=lambda *a:SimpleNamespace(close=lambda:None);broker.owner_media=lambda *a:s
+ broker=DemoBroker.__new__(DemoBroker);broker.editor_connect_owner=lambda *a:SimpleNamespace(close=lambda:None);broker.owner_media=lambda *a,**kw:s
  assert broker.media_owner('owner',str(uuid.uuid4()),1,'archive',[str(link)])=={'ok':True,'files':1}
  assert str(source.relative_to(root)) in s._catalogue()['files'] and str(link.relative_to(root)) not in s._catalogue()['files']
  (source.parent/'upload.json').write_text(json.dumps({'name':'track.wav','complete':False}))
@@ -229,7 +229,7 @@ def test_broker_hydration_does_not_reown_unrelated_catalogue_entries(tmp_path,mo
  calls=[];monkeypatch.setattr('os.chown',lambda p,u,g,**kw:calls.append((Path(p),u,g)))
  closed=[];broker=DemoBroker.__new__(DemoBroker)
  broker.editor_connect_owner=lambda *a:SimpleNamespace(close=lambda:closed.append(True))
- broker.owner_media=lambda *a:store
+ broker.owner_media=lambda *a,**kw:store
  broker.ledger=SimpleNamespace(target_for_trusted=lambda _: 'synthetic-worker',unverified_for_owner=lambda _:[object()])
  result=broker.media_owner('owner',str(uuid.uuid4()),1,'hydrate',[str(cold)])
  assert result==dict(ok=True,files=1,bytes=len(b'restore this source'))
@@ -484,7 +484,7 @@ def test_full_readback_verifies_without_creating_second_disk_copy(tmp_path,monke
  assert not list(root.glob('montara-r2-job-*'))
 
 
-def test_required_batch_uses_at_most_two_streams_and_joins_before_return(tmp_path,monkeypatch):
+def test_small_required_batch_uses_at_most_four_streams_and_joins_before_return(tmp_path,monkeypatch):
  import threading,time
  root=tmp_path/'owner';s=setup(root);folder=root/'Music';folder.mkdir()
  for i in range(5):(folder/(str(i)+'.wav')).write_bytes(bytes([i])*100)
@@ -498,5 +498,26 @@ def test_required_batch_uses_at_most_two_streams_and_joins_before_return(tmp_pat
    with lock:running-=1
  monkeypatch.setattr(s,'download_file',download)
  assert s.hydrate_workspace([folder])=={'files':5,'bytes':500}
- assert peak==2 and running==0
+ assert peak==4 and running==0
  assert sorted(p.read_bytes()[0] for p in folder.glob('*.wav'))==list(range(5))
+
+
+def test_deferred_binding_validates_full_catalogue_once_under_recovery_lock(tmp_path,monkeypatch):
+ root=tmp_path/'owner';s=setup(root);workspace=str(uuid.UUID(hex=s._workspace));calls=[];original=s._catalogue
+ def checked():
+  calls.append(s._workspace_depth)
+  return original()
+ monkeypatch.setattr(s,'_catalogue',checked)
+ s.bind_workspace(root,workspace,validate_catalogue=False)
+ assert calls==[]
+ assert s.hydrate_workspace([root/'Music'])=={'files':0,'bytes':0}
+ assert calls==[1]
+
+
+def test_deferred_binding_still_rejects_foreign_receipts_before_remote_io(tmp_path,monkeypatch):
+ root=tmp_path/'owner';s=setup(root);p=root/'Music/output.mp3';p.parent.mkdir();p.write_bytes(b'keep')
+ s.archive_workspace_media(p)
+ monkeypatch.setattr(s._client,'get_object',lambda **kw:(_ for _ in ()).throw(AssertionError('No remote read before validation')))
+ s.bind_workspace(root,str(uuid.uuid4()),validate_catalogue=False)
+ with pytest.raises(R2StorageConfigurationError,match='Owner mismatch'):s.hydrate_workspace([p])
+ assert p.read_bytes()==b'keep'

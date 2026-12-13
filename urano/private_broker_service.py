@@ -137,7 +137,7 @@ class DemoBroker:
         proof=self.editor_connect_owner(owner_id,project_id,generation)
         started=time.monotonic()
         try:
-            media=self.owner_media(owner_id,project_id)
+            media=self.owner_media(owner_id,project_id,validate_catalogue=action!='hydrate')
             if media is None:raise RuntimeError('Private cloud storage not configured')
             if action=='retire-project':
                 if len(references)!=1:raise ValueError('One retired project required')
@@ -219,7 +219,7 @@ class DemoBroker:
             raise RuntimeError('Private cloud media unavailable') from None
         finally:proof.close()
 
-    def owner_media(self,owner_id,project_id):
+    def owner_media(self,owner_id,project_id,*,validate_catalogue=True):
         factory=getattr(self,'private_media_factory',None)
         if factory is None:return None
         from urano.worker_state_policy import require_writable_owner_state
@@ -227,7 +227,11 @@ class DemoBroker:
         # No root or object key may be supplied by the browser. Owner and
         # workspace were independently verified by existing admission.
         if not root.exists():return None
-        return factory().bind_workspace(root,project_id)
+        storage=factory()
+        if validate_catalogue:return storage.bind_workspace(root,project_id)
+        # hydrate_workspace validates the entire catalogue under its existing
+        # lock before any R2 read. Do not perform the same full scan twice.
+        return storage.bind_workspace(root,project_id,validate_catalogue=False)
 
     @guarded_owner_start
     @serialized_owner_operation

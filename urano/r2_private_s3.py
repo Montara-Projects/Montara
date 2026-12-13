@@ -183,7 +183,7 @@ class PrivateR2S3Storage:
             state['complete']=True;save(state)
             return identity
 
-    def bind_workspace(self, root, workspace_id):
+    def bind_workspace(self, root, workspace_id, *, validate_catalogue=True):
         """Namespace comes ONLY from broker-verified Owner workspace registry.
 
         This reuses the existing Owner UUID; no email map or second identity DB.
@@ -196,7 +196,7 @@ class PrivateR2S3Storage:
             raise R2StorageConfigurationError('private Owner root required')
         self._root=root.resolve(strict=True);self._workspace=parsed.hex
         self._workspace_mutex=threading.RLock();self._workspace_depth=0
-        self._catalogue() # reject another Owner's catalogue before serving
+        if validate_catalogue:self._catalogue() # admission rejects a foreign catalogue
         return self
 
     # Engine persists normalized video/reel_framing sources under Owner Cache.
@@ -602,11 +602,14 @@ class PrivateR2S3Storage:
                         if restored==self._root:break
                         self._media_path(str(restored.relative_to(self._root)))
                         os.chown(restored,owner.st_uid,owner.st_gid,follow_symlinks=False)
-            # Only this operation's required files, at most two bounded streams.
+            # Only this operation's required files. The measured 14-track batch
+            # uses <180 MiB including page cache; four 1 MiB streams fit the
+            # existing 512 MiB cap. Large restores retain the two-stream bound.
             # Keep the Owner lock/generation barrier; no speculative prefetch.
             if len(missing)>1:
                 from concurrent.futures import ThreadPoolExecutor
-                with ThreadPoolExecutor(max_workers=2,thread_name_prefix='jm-r2-read') as pool:
+                workers=4 if required<=128*1024**2 else 2
+                with ThreadPoolExecutor(max_workers=workers,thread_name_prefix='jm-r2-read') as pool:
                     list(pool.map(restore,missing))
             else:
                 for item in missing:restore(item)

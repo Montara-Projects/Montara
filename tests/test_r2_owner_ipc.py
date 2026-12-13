@@ -29,7 +29,7 @@ def test_exact_bounded_schema(tmp_path,change):
 def test_worker_generation_checked_before_storage():
  from urano.private_broker_service import DemoBroker
  b=DemoBroker.__new__(DemoBroker);b.editor_connect_owner=lambda *a:(_ for _ in ()).throw(PermissionError('stale generation'))
- b.owner_media=lambda *a:(_ for _ in ()).throw(AssertionError('storage must not be reached'))
+ b.owner_media=lambda *a,**kw:(_ for _ in ()).throw(AssertionError('storage must not be reached'))
  with pytest.raises(PermissionError):b.media_owner('a',str(uuid.uuid4()),2,'hydrate',['@active'])
 
 
@@ -39,7 +39,7 @@ def test_active_project_reference_fenced_before_directory_scan(tmp_path):
  from pathlib import Path
  root=tmp_path/'owner';root.mkdir();(root/'config.json').write_text(json.dumps({'last_project_path':'/etc'}))
  b=DemoBroker.__new__(DemoBroker);b.editor_connect_owner=lambda *args:SimpleNamespace(close=lambda:None)
- b.owner_media=lambda *args:SimpleNamespace(_root=root,_media_path=lambda p:(_ for _ in ()).throw(AssertionError('foreign root must fail before lookup')))
+ b.owner_media=lambda *args,**kw:SimpleNamespace(_root=root,_media_path=lambda p:(_ for _ in ()).throw(AssertionError('foreign root must fail before lookup')))
  with pytest.raises(RuntimeError):b.media_owner('a',str(uuid.uuid4()),1,'archive',['@active'])
 
 def test_slow_owner_does_not_block_two_other_owner_operations():
@@ -67,7 +67,7 @@ def test_media_diagnostics_never_echo_sdk_exception_details(tmp_path, caplog):
  def rejected(paths):raise RuntimeError('sensitive-identity-and-signed-token')
  b=DemoBroker.__new__(DemoBroker)
  b.editor_connect_owner=lambda *args:SimpleNamespace(close=lambda:None)
- b.owner_media=lambda *args:SimpleNamespace(_root=root,hydrate_workspace=rejected)
+ b.owner_media=lambda *args,**kw:SimpleNamespace(_root=root,hydrate_workspace=rejected)
  with pytest.raises(RuntimeError,match='Private cloud media unavailable'):
   b.media_owner('owner',str(uuid.uuid4()),1,'hydrate',['@active'])
  assert 'PRIVATE_MEDIA_FAILURE action=hydrate category=RuntimeError' in caplog.text
@@ -154,7 +154,7 @@ def test_archive_remote_receipt_after_idle_cleanup(tmp_path):
   def archive_workspace_media(self,path):raise AssertionError('no new upload')
  store=Store();b=DemoBroker.__new__(DemoBroker)
  b.editor_connect_owner=lambda *args:SimpleNamespace(close=lambda:None)
- b.owner_media=lambda *args:store
+ b.owner_media=lambda *args,**kw:store
  result=b.media_owner('a',str(uuid.uuid4()),1,'archive',[str(target)])
  assert result=={'ok':True,'files':0}
 
@@ -174,7 +174,7 @@ def test_archive_remote_receipt_rejects_missing_unregistered_and_linked(tmp_path
   def _catalogue(self):return {'files':{}}
   def archive_workspace_media(self,path):raise AssertionError('never archive invalid')
  b=DemoBroker.__new__(DemoBroker);b.editor_connect_owner=lambda *args:SimpleNamespace(close=lambda:None)
- b.owner_media=lambda *args:Store()
+ b.owner_media=lambda *args,**kw:Store()
  missing=folder/'missing.mp4'
  with pytest.raises(RuntimeError,match='Private cloud media unavailable'):
   b.media_owner('a',str(uuid.uuid4()),1,'archive',[str(missing)])
