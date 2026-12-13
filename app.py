@@ -97,6 +97,16 @@ def _apply_branding(mode: str, data_root: Path) -> dict:
     return {"mode": mode, "has_logo": mine.is_file()}
 
 
+def _initialize_branding(data_root):
+    from server.inbox import load_global_config
+    saved=load_global_config()
+    # An absent cold logo is not a user request to remove it. Explicit branding
+    # operations still use _apply_branding after the broker restores Branding.
+    if os.environ.get('MONTARA_JM_DEFER_VIDEO_RECOVERY')=='1' and saved.get('branding'):
+        return
+    _apply_branding(str(saved.get('montara_branding_mode') or 'montara'),data_root)
+
+
 def create_montara_app(data_root: Path = DEFAULT_DATA, samples: bool = True):
     data_root = Path(data_root).expanduser().resolve()
     desktop_data = (Path.home() / 'ZuckerVideos').resolve()
@@ -331,7 +341,7 @@ def create_montara_app(data_root: Path = DEFAULT_DATA, samples: bool = True):
         data_root / "Installers", _current_companion_engine_sha,
     ))
 
-    _apply_branding(str(load_global_config().get("montara_branding_mode") or "montara"), data_root)
+    _initialize_branding(data_root)
 
     @app.get("/montara/samples")
     def montara_samples():

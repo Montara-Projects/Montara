@@ -32,7 +32,7 @@ test('render feedback is populated before the first network await; tracks finish
 });
 test('cached analysis bypasses only the decorative fader replay, not buffer loading',()=>{
  const app=fs.readFileSync('web/montara.js','utf8');
- const begin=app.indexOf('const dance2 = startFaderDance();');
+ const begin=app.indexOf('const dance2 = ready.analysis_cache_hit');
  const block=app.slice(begin,app.indexOf('async function',begin));
  assert.match(block,/await loadBuffers\(\)/);
  assert.match(block,/if \(ready.analysis_cache_hit === true\) \{\s*renderStrips\(\)/);

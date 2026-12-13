@@ -1729,7 +1729,7 @@ async function openMixer(sessionTracks = null, restoredProject = null, previewKe
   dance();
   renderStrips();queueRecoverySave();
   $("#mixStatusText").textContent = "Loading the tracks for the preview…";
-  const dance2 = startFaderDance();
+  const dance2 = ready.analysis_cache_hit === true ? () => {} : startFaderDance();
   try { await loadBuffers(); } finally { dance2(); }
   // A restored valid analysis already has final faders. Do not replay the
   // initial analysis animation; restore the DOM after the loading indicator.
