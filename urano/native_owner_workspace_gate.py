@@ -237,6 +237,32 @@ class NativeOwnerWorkspaceGate:
                                     raise UntrustedNativeWorkspace('Invalid Mixer preview cache key')
                                 light_root=self.root/'Mixer'/'preview-cache'/item['key']
                             needed.append(light_root/'preview-light'/(Path(track[2]).stem+'.webm'))
+                    if environ.get('REQUEST_METHOD')=='GET':
+                        session_read=re.fullmatch(r'/montara/session/([a-f0-9]{12})/(waveform|result/([1-9][0-9]{0,3}))',path)
+                        if session_read:
+                            work=self.root/'Sessions'/session_read[1]
+                            if session_read[2]=='waveform':
+                                # Missing cache retains the normal source recovery
+                                # for waveform generation; a valid saved waveform
+                                # needs no audio decoding or original recovery.
+                                waveform=work/'waveform.json'
+                                if waveform.is_file():needed=[waveform]
+                            else:
+                                manifest=work/'session.json'
+                                if manifest.is_symlink() or not 0<manifest.stat().st_size<=8*1024**2:
+                                    raise UntrustedNativeWorkspace('Invalid Session result manifest')
+                                state=json.loads(manifest.read_text())
+                                result=next((v for v in state.get('results',[]) if v.get('id')==int(session_read[3])),None)
+                                needed=[]
+                                if result:
+                                    source=Path(result['path'])
+                                    if not source.is_absolute() or not source.is_relative_to(work) or '..' in source.parts:
+                                        raise UntrustedNativeWorkspace('Invalid Session result source')
+                                    needed=[source]
+                                # Signature/current-mix checks remain in the
+                                # normal result handler after exact hydration.
+                        elif path=='/montara/logo':
+                            needed=[self.root/'Branding']
                     # Keep the workspace lock and the normal handler's
                     # exact song/window/track validation. No recovery of
                     # unrelated previews is necessary to save controls.

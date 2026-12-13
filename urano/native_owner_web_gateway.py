@@ -434,7 +434,9 @@ def native_owner_gateway_blueprint(
         # that operation inside the worker for each individual track.
         worker_track_recovery=(upstream_method=='GET' and
             re.fullmatch(r'/montara/mix/[a-f0-9]{12}/track/[^/]+',upstream_path))
-        metadata_only=worker_track_recovery or save_mix_metadata or session_controls_metadata or session_plan_metadata or project_delete or (upstream_method=='GET' and
+        worker_session_recovery=(upstream_method=='GET' and
+            (re.fullmatch(r'/montara/session/[a-f0-9]{12}/(?:waveform|result/[1-9][0-9]{0,3})',upstream_path) or upstream_path=='/montara/logo'))
+        metadata_only=worker_session_recovery or worker_track_recovery or save_mix_metadata or session_controls_metadata or session_plan_metadata or project_delete or (upstream_method=='GET' and
             re.fullmatch(r'/montara/(?:session|mix)/[a-f0-9]{12}',upstream_path))
         try:
             if media_worker is not None:

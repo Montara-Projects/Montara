@@ -126,3 +126,10 @@ def test_song_control_and_native_plan_do_not_hydrate_or_archive_audio(tmp_path):
     client.delete_cookie(SESSION_COOKIE,domain='montara.test')
     assert client.get(prefix+'/local-plan?song=1&start=0&end=2',base_url='https://montara.test',headers=headers).status_code==401
     assert calls==[]
+
+
+def test_session_cached_resources_delegate_without_whole_session_recovery(tmp_path):
+    client,headers,calls=gateway(tmp_path,{'status':'ready'})
+    for suffix in ['/montara/session/'+('c'*12)+'/waveform','/montara/session/'+('c'*12)+'/result/2','/montara/logo']:
+        assert client.get('/urano/v1/native/rpc'+suffix,base_url='https://montara.test',headers=headers).status_code==200
+    assert calls==[]

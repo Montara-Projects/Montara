@@ -412,3 +412,30 @@ def test_exact_mixer_track_recovers_one_registered_alias_and_rejects_foreign_tar
  reply=c.get('/montara/mix/'+('c'*12)+'/track/source.wav')
  assert reply.status_code==503 and b'private foreign audio'not in reply.data;reply.close()
  assert outside.read_bytes()==b'private foreign audio'
+
+
+def test_existing_session_result_waveform_and_logo_leave_unrequested_audio_cold(tmp_path):
+ from flask import Flask,send_file,jsonify
+ from urano.native_owner_workspace_gate import NativeOwnerWorkspaceGate
+ root=tmp_path/'owner';s=setup(root)
+ source=root/'Uploads'/('a'*32)/'unrequested.wav';source.parent.mkdir(parents=True);source.write_bytes(b'original')
+ work=root/'Sessions'/('c'*12);work.mkdir(parents=True)
+ result=work/'exports/mix.mp3';result.parent.mkdir();result.write_bytes(b'finished mix')
+ waveform=work/'waveform.json';waveform.write_text(json.dumps({'peaks':[1,2]}))
+ (work/'session.json').write_text(json.dumps({'tracks':[{'path':str(source)}],'results':[{'id':2,'path':str(result)}]}))
+ s.checkpoint_workspace(idle=lambda:True)
+ app=Flask(__name__)
+ @app.get('/montara/session/'+('c'*12)+'/result/2')
+ def download():return send_file(result)
+ @app.get('/montara/session/'+('c'*12)+'/waveform')
+ def wave():return jsonify(json.loads(waveform.read_text()))
+ @app.get('/montara/logo')
+ def logo():return jsonify(has_logo=False)
+ app.wsgi_app=NativeOwnerWorkspaceGate(app.wsgi_app,data_root=root,private_media=s,current_project=lambda:work)
+ c=app.test_client()
+ assert c.get('/montara/session/'+('c'*12)+'/result/2').data==b'finished mix'
+ assert not source.exists()
+ assert c.get('/montara/session/'+('c'*12)+'/waveform').json=={'peaks':[1,2]}
+ assert c.get('/montara/logo').status_code==200 and not source.exists()
+ (work/'session.json').write_text(json.dumps({'results':[{'id':2,'path':str(tmp_path/'foreign.mp3')}]}))
+ assert c.get('/montara/session/'+('c'*12)+'/result/2').status_code==503
