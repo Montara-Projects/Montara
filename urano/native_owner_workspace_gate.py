@@ -176,14 +176,17 @@ class NativeOwnerWorkspaceGate:
         # every track here serializes polling and the Save Mix preflight.
         # Track/FX/result handlers still require the normal media recovery.
         status_only=(environ.get('REQUEST_METHOD')=='GET' and
-            re.fullmatch(r'/montara/(?:session|mix)/[a-f0-9]{12}',environ.get('PATH_INFO','')))
+            (re.fullmatch(r'/montara/(?:session|mix)/[a-f0-9]{12}',environ.get('PATH_INFO','')) or
+             re.fullmatch(r'/montara/session/[a-f0-9]{12}/local-plan',environ.get('PATH_INFO',''))))
         if self.private_media is None or deleting or status_only:
             return self._dispatch(environ,start_response)
         def serve():
             with self.private_media.workspace_lock():
                 needed=[]
                 try:
-                    selected=self.current_project()
+                    path=environ.get('PATH_INFO','')
+                    product_job=re.match(r'/montara/(?:mix|master|session)/[a-f0-9]{12}(?:/|$)',path)
+                    selected=None if product_job else self.current_project()
                     if selected:needed.append(selected)
                     metadata_save=False
                     from urllib.parse import parse_qs
@@ -205,6 +208,9 @@ class NativeOwnerWorkspaceGate:
                                 re.fullmatch(r'/montara/session/[a-f0-9]{12}/save-mix',environ.get('PATH_INFO','')) and
                                 isinstance(document,dict) and isinstance(document.get('mix'),dict) and
                                 not document['mix'].get('reference'))
+                            if (environ.get('REQUEST_METHOD')=='POST' and isinstance(document,dict) and
+                                    re.fullmatch(r'/montara/session/[a-f0-9]{12}/songs',path)):
+                                metadata_save=True
                     path=environ.get('PATH_INFO','')
                     for mode,area in (('mix','Mixer'),('master','Mastering'),('session','Sessions')):
                         match=re.match('/montara/'+mode+'/([a-f0-9]{12})(?:/|$)',path)

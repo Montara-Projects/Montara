@@ -104,3 +104,25 @@ def test_finished_session_poll_never_rearchives_preview_inputs(tmp_path):
                      base_url='https://montara.test',headers=headers)
     assert reply.status_code==200 and reply.json==doc
     assert calls==[]
+
+
+def test_music_job_recovers_only_its_registered_root_not_active_video(tmp_path):
+    client,headers,calls=gateway(tmp_path,{'status':'ready'})
+    reply=client.get('/urano/v1/native/rpc/montara/mix/'+('c'*12)+'/track/source.wav',
+                     base_url='https://montara.test',headers=headers)
+    assert reply.status_code==200
+    assert calls==[('hydrate',['Mixer/'+('c'*12)])]
+
+
+def test_song_control_and_native_plan_do_not_hydrate_or_archive_audio(tmp_path):
+    document={'preview_tracks':['/var/lib/private/owner-a/Sessions/cccccccccccc/preview/source.wav']}
+    client,headers,calls=gateway(tmp_path,document,reject_archive=True)
+    prefix='/urano/v1/native/rpc/montara/session/'+('c'*12)
+    assert client.post(prefix+'/songs',base_url='https://montara.test',headers=headers,
+                       json={'songs':[{'id':1,'start':0,'end':2}]}).status_code==200
+    assert client.get(prefix+'/local-plan?song=1&start=0&end=2',base_url='https://montara.test',headers=headers).status_code==200
+    assert calls==[]
+    assert client.post(prefix+'/songs',base_url='https://montara.test',headers={**headers,'X-Urano-CSRF':'invalid'},json={}).status_code==403
+    client.delete_cookie(SESSION_COOKIE,domain='montara.test')
+    assert client.get(prefix+'/local-plan?song=1&start=0&end=2',base_url='https://montara.test',headers=headers).status_code==401
+    assert calls==[]

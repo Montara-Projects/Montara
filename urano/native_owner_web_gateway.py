@@ -425,11 +425,18 @@ def native_owner_gateway_blueprint(
             isinstance(value.get('mix'),dict) and not value['mix'].get('reference'))
         session_status_metadata=(upstream_method=='GET' and
             re.fullmatch(r'/montara/session/[a-f0-9]{12}',upstream_path))
-        metadata_only=save_mix_metadata or project_delete or (upstream_method=='GET' and
+        session_controls_metadata=(upstream_method=='POST' and
+            re.fullmatch(r'/montara/session/[a-f0-9]{12}/songs',upstream_path))
+        session_plan_metadata=(upstream_method=='GET' and
+            re.fullmatch(r'/montara/session/[a-f0-9]{12}/local-plan',upstream_path))
+        metadata_only=save_mix_metadata or session_controls_metadata or session_plan_metadata or project_delete or (upstream_method=='GET' and
             re.fullmatch(r'/montara/(?:session|mix)/[a-f0-9]{12}',upstream_path))
         try:
             if media_worker is not None:
-                references=['@active']
+                # A Music job has its own registered root. The active video
+                # project is not an input/output of that independent job.
+                product_job=re.match(r'/montara/(?:mix|master|session)/[a-f0-9]{12}(?:/|$)',upstream_path)
+                references=[] if product_job else ['@active']
                 # A resumable upload may be complete but cold in R2, even
                 # when no project references it. The route has already passed
                 # the exact upload-id, method, Owner and generation checks.
@@ -675,7 +682,7 @@ def native_owner_gateway_blueprint(
         # preview inputs. A terminal status poll creates no audiovisual
         # output; rearchiving those inputs adds R2 work to every done poll.
         # Actual uploads/outputs and broker closure retain their barriers.
-        if media_worker is not None and not project_delete and not save_mix_metadata and not session_status_metadata and 200<=code<300 and kind in ('upload-finish','upload-direct','audio-import','json','session-json','product-write') and content_type.startswith('application/json'):
+        if media_worker is not None and not project_delete and not save_mix_metadata and not session_status_metadata and not session_controls_metadata and not session_plan_metadata and 200<=code<300 and kind in ('upload-finish','upload-direct','audio-import','json','session-json','product-write') and content_type.startswith('application/json'):
             saved=[]
             def completed_media(value):
                 if isinstance(value,str) and value.startswith('/var/lib/') and re.search(r'\.(?:mp4|mov|webm|wav|mp3|flac|ogg|opus|wv|m4a|aif|aiff)$',value,re.I):saved.append(value)

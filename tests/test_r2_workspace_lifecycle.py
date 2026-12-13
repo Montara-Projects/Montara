@@ -348,3 +348,26 @@ def test_mixer_status_keeps_cold_audio_cold_but_track_recovers_it(tmp_path):
  reply=client.get('/montara/mix/'+('c'*12)+'/track/source.wav')
  assert reply.status_code==200 and reply.data==b'archived track'
  assert source.exists()
+
+
+def test_music_track_recovery_does_not_require_unrelated_active_video(tmp_path):
+ from flask import Flask,send_file,jsonify
+ from urano.native_owner_workspace_gate import NativeOwnerWorkspaceGate
+ root=tmp_path/'owner';s=setup(root)
+ work=root/'Mixer'/('c'*12);work.mkdir(parents=True)
+ source=work/'source.wav';source.write_bytes(b'cold private track')
+ s.checkpoint_workspace(idle=lambda:True)
+ video=root/'Projects'/'unrelated.zuckervid';video.mkdir(parents=True)
+ record=video/'project.json';record.write_text(json.dumps({'inputs':{'master':{'path':str(root/'WizardUploads'/'missing.mp3')}}}))
+ before=record.read_bytes();app=Flask(__name__)
+ @app.get('/montara/mix/'+('c'*12)+'/track/source.wav')
+ def track():return send_file(source)
+ @app.get('/api/v1/wizard/status')
+ def stage():return jsonify(ok=True)
+ app.wsgi_app=NativeOwnerWorkspaceGate(app.wsgi_app,data_root=root,private_media=s,current_project=lambda:video)
+ client=app.test_client();reply=client.get('/montara/mix/'+('c'*12)+'/track/source.wav')
+ assert reply.status_code==200 and reply.data==b'cold private track';reply.close()
+ assert record.read_bytes()==before
+ # The video path still requires its missing primary source. This exception
+ # is scoped to independent Music jobs, never a global recovery bypass.
+ reply=client.get('/api/v1/wizard/status');assert reply.status_code==503;reply.close()
