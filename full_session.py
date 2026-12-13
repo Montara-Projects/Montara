@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import fcntl
+import hashlib
 import json
 import math
 import os
@@ -32,6 +33,35 @@ def launch(work, action):
                          cwd=ROOT, stdout=log, stderr=log, start_new_session=True)
 
 
+def preview_identity(data):
+    """Identity of the bounded server-created excerpt, not user faders.
+
+    Completed upload identifiers are immutable. R2 still verifies source bytes
+    on restoration; this key never grants access to a path or substitutes a receipt.
+    """
+    song = next((s for s in data.get('songs', []) if s['id'] == data.get('preview_song')), None)
+    if song is None:
+        song = next((s for s in data.get('songs', []) if s.get('selected', True)), None)
+    if not song:
+        return None
+    value = dict(version=1, song=dict(id=song['id'],start=float(song['start']),end=float(song['end'])),
+                 at=None if data.get('preview_at') is None else float(data['preview_at']), empty=data.get('empty_tracks', []),
+                 tracks=[{k:t.get(k) for k in ('file','path','offset','duration','samplerate','channels')}
+                         for t in data.get('tracks', [])], previews=data.get('previews', {}))
+    return hashlib.sha256(json.dumps(value,sort_keys=True,separators=(',',':'),allow_nan=False).encode()).hexdigest()
+
+
+def prepared_preview(data):
+    key=data.get('preview_key')
+    if (not key or key!=preview_identity(data) or not data.get('preview_tracks')
+            or data.get('status') in BUSY):
+        return None
+    song=next((s for s in data['songs'] if s['id']==data.get('preview_song')), None)
+    if song is None:
+        return None
+    return dict(key=key,song=song['id'],start=song['start'],end=song['end'],at=data.get('preview_at'))
+
+
 def public(data):
     result = {k: data[k] for k in ('id', 'status', 'duration', 'songs', 'progress', 'error', 'preview_tracks', 'detection', 'ai_review', 'video_excerpt') if k in data}
     result['results'] = [{k: v for k, v in r.items() if k != 'path'} for r in data.get('results', [])]
@@ -45,6 +75,7 @@ def public(data):
         if isinstance(config, dict)}
     if data.get('render_errors'):
         result['render_errors'] = data['render_errors']
+    result['prepared_preview'] = prepared_preview(data)
     result['uses_previews'] = bool(data.get('previews'))
     result['track_files'] = [t['file'] for t in data.get('tracks') or []]
     result['empty_tracks'] = list(data.get('empty_tracks') or [])
@@ -377,6 +408,13 @@ def register_full_session(app, data_root, fixtures, *, mix_jobs=None):
                                 or not song['start']<=preview_at<song['end']):
                             raise ValueError('Choose a time inside the selected song.')
                         data['preview_at']=float(preview_at)
+                    key=preview_identity(data)
+                    if (key and data.get('preview_key')==key and data.get('preview_tracks')
+                            and all(Path(p).is_file() for p in data['preview_tracks'])):
+                        data['status']='ready'
+                        save(work / 'session.json', data)
+                        return jsonify(public(data))
+                    data['preview_key']=key
                     shutil.rmtree(work / 'preview', ignore_errors=True)
                     data.pop('preview_tracks', None)
                     # Preparing a different Mixer excerpt is non-destructive.

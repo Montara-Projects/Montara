@@ -1677,7 +1677,7 @@ async function watchMasterOnly(generation,id){
   }
 }
 
-async function openMixer(sessionTracks = null, restoredProject = null) {
+async function openMixer(sessionTracks = null, restoredProject = null, previewKey = null) {
   recovery.mixProject=state.projectId;mix.plan=null;
   if (!sessionTracks) {fullSession.active = false;fullSession.forVideo = false;}
   $("#useMix").textContent=state.platform==='youtube' && videos().length ? 'Use this mix for the video' : 'Use this mix';
@@ -1693,7 +1693,7 @@ async function openMixer(sessionTracks = null, restoredProject = null) {
   }
   const dance = mixLoadingScreen(sources, "Mixing your tracks automatically…");
   let job;
-  try { job = await api("/montara/mix", { tracks: sources, track_types: TrackTypes.forFiles(sources) }); } catch (error) { dance(); throw error; }
+  try { job = await api("/montara/mix", { tracks: sources, track_types: TrackTypes.forFiles(sources), ...(previewKey ? {session_preview_key:previewKey} : {}) }); } catch (error) { dance(); throw error; }
   mix.job = job.id;
   $("#referenceName").textContent = "Automatic (no reference)";
   $("#referenceStatus").hidden = true;

@@ -441,7 +441,7 @@ def native_owner_gateway_blueprint(
                 # A Music job has its own registered root. The active video
                 # project is not an input/output of that independent job.
                 product_job=re.match(r'/montara/(?:mix|master|session)/[a-f0-9]{12}(?:/|$)',upstream_path)
-                references=[] if product_job else ['@active']
+                references=[] if product_job or (upstream_method=='POST' and upstream_path=='/montara/mix') else ['@active']
                 # A resumable upload may be complete but cold in R2, even
                 # when no project references it. The route has already passed
                 # the exact upload-id, method, Owner and generation checks.

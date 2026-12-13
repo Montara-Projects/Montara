@@ -399,7 +399,12 @@ def create_montara_app(data_root: Path = DEFAULT_DATA, samples: bool = True):
                 mixer = job.get("mixer") or SingleSongMix(job["tracks_dir"], job["work_dir"], track_types=job.get("track_types"))
                 job["mixer"] = mixer
                 if action == "analyze":
+                    started=time.monotonic()
                     job["plan"] = mixer.analyze()
+                    job["analysis_ms"]=round((time.monotonic()-started)*1000,1)
+                    if job.get("analysis_key"):
+                        from mixer_preview_cache import save_plan
+                        save_plan(job["preview_cache"],job["analysis_key"],job["plan"])
                 else:
                     reference = payload.get("reference")
                     mixer.reference = Path(reference) if reference else None
@@ -413,7 +418,7 @@ def create_montara_app(data_root: Path = DEFAULT_DATA, samples: bool = True):
                 job["error"] = str(exc) or exc.__class__.__name__
 
     def _mix_public(job: dict) -> dict:
-        return {key: job.get(key) for key in ("id", "status", "error", "plan", "master_path", "reference")}
+        return {key: job.get(key) for key in ("id", "status", "error", "plan", "master_path", "reference", "analysis_cache_hit", "source_hash_ms", "analysis_ms")}
 
     @app.post("/montara/mix")
     def montara_mix_start():
@@ -431,13 +436,35 @@ def create_montara_app(data_root: Path = DEFAULT_DATA, samples: bool = True):
         if any(preview_original(path) for path in files):
             return jsonify({"error": {"message": "These tracks were sent as light previews for Full session. "
                                                  "Tick Full session, or remove them and add them again."}}), 400
+        import track_types
+        body=request.get_json(silent=True) or {}
+        types=track_types.validate(body.get("track_types"))
+        key=None;hash_ms=0
+        if body.get("session_preview_key"):
+            try:
+                from full_session import prepared_preview
+                session=files[0].parents[3]
+                if session.parent!=data_root/'Sessions':
+                    raise ValueError('Not a prepared Session preview.')
+                data=json.loads((session/'session.json').read_text())
+                prepared=prepared_preview(data)
+                if (not prepared or prepared['key']!=body['session_preview_key']
+                        or sorted(map(str,files))!=sorted(data['preview_tracks'])):
+                    raise ValueError('The prepared song changed. Reopen its Mixer.')
+                from mixer_preview_cache import source_key
+                started=time.monotonic();key=source_key(files,types,ROOT)
+                hash_ms=round((time.monotonic()-started)*1000,1)
+            except (ValueError,OSError,KeyError) as exc:
+                return jsonify(error={'message':str(exc)}),409
         job_id = uuid.uuid4().hex[:12]
         work = data_root / "Mixer" / job_id
         tracks_dir = work / "tracks"
         tracks_dir.mkdir(parents=True, exist_ok=True)
         for path in files:  # the mixer reads a folder; link, never copy big files
             target = tracks_dir / path.name
-            if not target.exists():
+            if target.is_symlink() and target.resolve()!=path:
+                return jsonify(error={'message':'Mixer cache source differs.'}),409
+            if not target.exists() and not target.is_symlink():
                 try:
                     target.symlink_to(path)
                 except OSError:
@@ -445,7 +472,20 @@ def create_montara_app(data_root: Path = DEFAULT_DATA, samples: bool = True):
                     shutil.copy2(path, target)
         import track_types
         mix_jobs[job_id] = {"id": job_id, "status": "analyzing", "tracks_dir": tracks_dir, "work_dir": work,
-                            "track_types": track_types.validate((request.get_json(silent=True) or {}).get("track_types"))}
+                            "track_types": types,"analysis_key":key,"source_hash_ms":hash_ms,"analysis_cache_hit":False}
+        if key:
+            from mixer_preview_cache import load_plan
+            cache=data_root/'Mixer'/'preview-cache'/key
+            cache.mkdir(parents=True,exist_ok=True)
+            mix_jobs[job_id]['preview_cache']=cache
+            (work/'preview-cache.json').write_text(json.dumps({'key':key}))
+            try:plan=load_plan(cache,key,tracks_dir,[p.name for p in files])
+            except (ValueError,OSError,KeyError,TypeError) as exc:
+                mix_jobs.pop(job_id,None)
+                return jsonify(error={'message':'Automatic Mixer cache could not be verified. '+str(exc)}),409
+            if plan is not None:
+                mix_jobs[job_id].update(status='ready',plan=plan,analysis_cache_hit=True,analysis_ms=0)
+                return jsonify(_mix_public(mix_jobs[job_id])),200
         threading.Thread(target=_mix_worker, args=(job_id, "analyze", {}), daemon=True).start()
         return jsonify(_mix_public(mix_jobs[job_id])), 202
 
@@ -465,7 +505,7 @@ def create_montara_app(data_root: Path = DEFAULT_DATA, samples: bool = True):
             return send_from_directory(job["tracks_dir"], Path(name).name)
         from flask import send_file
         # A compressed copy for the browser preview: a 60 s float WAV is ~10 MB, this ~1 MB.
-        light = job["work_dir"] / "preview-light" / (Path(name).stem + ".webm")
+        light = job.get("preview_cache",job["work_dir"]) / "preview-light" / (Path(name).stem + ".webm")
         if not light.is_file():
             light.parent.mkdir(parents=True, exist_ok=True)
             pending = light.with_suffix(".part.webm")
@@ -489,10 +529,13 @@ def create_montara_app(data_root: Path = DEFAULT_DATA, samples: bool = True):
     @app.get("/montara/mix/<job_id>/fx/<effect>/<path:name>")
     def montara_mix_fx(job_id: str, effect: str, name: str):
         job = mix_jobs.get(job_id)
-        if not job or job.get("status") not in {"ready", "done", "failed"} or not job.get("mixer"):
+        if not job or job.get("status") not in {"ready", "done", "failed"} :
             return jsonify({"error": {"message": "The mix is not ready"}}), 409
         try:
             with mix_lock:
+                if not job.get("mixer"):
+                    from mixer_adapter.single_song import SingleSongMix
+                    job["mixer"]=SingleSongMix(job["tracks_dir"],job["work_dir"],track_types=job.get("track_types"))
                 path = job["mixer"].effect_track(name, effect)
             return send_from_directory(path.parent, path.name, mimetype="audio/wav")
         except ValueError as exc:

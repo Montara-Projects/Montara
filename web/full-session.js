@@ -812,11 +812,15 @@ async function openSongMixer(i,previewAt=null) {
       const stop = mixLoadingScreen(fullSession.data.track_files || [], `${song.name}: preparing the busiest part of the song…`);
       let prepared;
       fullSession.cancelRequested=false;
-      try { prepared = await waitSession(await sessionRequest(`/montara/session/${fullSession.id}/prepare`,
+      try { const existing=fullSession.data.prepared_preview;
+        const same=existing && existing.song===song.id && existing.start===song.start && existing.end===song.end && existing.at===previewAt;
+        prepared = same ? fullSession.data : await waitSession(await sessionRequest(`/montara/session/${fullSession.id}/prepare`,
         {songs:songList(),song:song.id,...(previewAt===null?{}:{preview_at:previewAt})}));checkSessionCancel(); }
       finally { stop(); }
       fullSession.data.songs = prepared.songs.map((s, j) => ({ ...s, confirmed: songList()[j]?.confirmed }));
-      await openMixer(prepared.preview_tracks);
+      fullSession.data.prepared_preview=prepared.prepared_preview;
+      fullSession.data.preview_tracks=prepared.preview_tracks;
+      await openMixer(prepared.preview_tracks, null, prepared.prepared_preview?.key);
       const automaticPlan=JSON.parse(JSON.stringify(mix.plan));
       applySavedMix(fullSession.mixes[song.id]);
       renderStrips();
@@ -1020,7 +1024,9 @@ async function renderFullSession(forVideo = false) {
   $('#sessionMix').hidden = true;
   fullSession.cancelRequested = false;
   fullSession.exportRun = (fullSession.exportRun || 0) + 1;
-  fullSession.localProgress = {};
+  const first=songs.find(s=>s.selected);
+  fullSession.localProgress = {[first.id]:{status:'working',phase:'checking',progress:0,
+    tracks:(fullSession.data.track_files||[]).map(file=>({file,progress:0,active:false}))}};
   fullSession.localResults = [];
   clearSessionResults();
   fullSession.data.results = [];
@@ -1081,6 +1087,10 @@ async function renderFullSession(forVideo = false) {
 // Returns the songs the server still has to mix.
 async function mixSongsLocally(songs, perSong) {
   if (!fullSession.data.uses_previews) return songs;
+  const first=songs[0];
+  if(first && fullSession.localProgress[first.id]){
+    fullSession.localProgress[first.id].phase='locating';paintSessionRender(fullSession.data);
+  }
   await montaraCompanion.detect();   // the companion may have been started (or updated) since the page loaded
   checkSessionCancel();
   const mixer = montaraCompanion.localMixer();
@@ -1095,7 +1105,7 @@ async function mixSongsLocally(songs, perSong) {
     if (mix.reference || mix.has_reference) { left.push(song); continue; }
     const reviewed = Object.keys(mix.base_gains||{}).length > 0 || Object.keys(mix.pans||{}).length > 0;
     $('#sessionStatus').textContent = fullSession.forVideo ? 'Mixing and mastering your song…' : 'Mixing songs…';
-    fullSession.localProgress[song.id] = {status: 'working', progress: 0, tracks: []};
+    fullSession.localProgress[song.id] = {status: 'working', phase:'plan', progress: 0, tracks:(fullSession.data.track_files||[]).map(file=>({file,progress:0,active:false}))};
     paintSessionRender(fullSession.data);
     $('#sessionWorking').hidden = false;
     try {
@@ -1124,6 +1134,8 @@ async function mixSongsLocally(songs, perSong) {
       },fullSession.mixAbort.signal);
       const {blob,seconds}=await fullSession.mixPromise;
       checkSessionCancel();
+      fullSession.localProgress[song.id]={status:'working',phase:'persisting',progress:0,media_verified:true,tracks:plan.tracks.map(t=>({file:t.file,progress:1,active:false}))};
+      paintSessionRender(fullSession.data);
       const name = `${(song.name || 'Song').replace(/[^\w .-]/g, '_')}.mp3`;
       // The next song is mixed while this MP3 uploads.
       uploads.push((async () => {
@@ -1443,6 +1455,12 @@ function sessionPreviewSeek(song, proportion) {
   audio.currentTime = Math.max(0, Math.min(1, proportion)) * duration;
   sessionPreviewUpdatePlayer(song);
 }
+function sessionMixPhase(state) {
+  return ({checking:'Checking saved mix',locating:'Locating local tracks',plan:'Recovering mix plan',
+    preparing:'Preparing audio',mixing:'Mixing DSP',mastering:'Mastering',encoding:'Encoding MP3',
+    ready:'Receiving mix',persisting:'Saving verified result'})[state.phase] || '';
+}
+
 function paintSessionRender(data) {
   const songs = (data.songs || []).filter(s => s.selected);
   const visible = songs.length && ['rendering','done','partial','failed'].includes(data.status);
@@ -1512,22 +1530,24 @@ function paintSessionRender(data) {
     main.classList.toggle('complete',ready);
     main.classList.toggle('processing',!ready && state.status === 'working');
     const status = main.querySelector('[data-preview-state]');
-    const eta = state.elapsed && fraction > .25 && fraction < .9 ? ` · ≈${clock(state.elapsed * (1 - fraction) / fraction)}` : '';
+    const phase=sessionMixPhase(state);
+    const eta = ''; // DSP stages are not a wall-clock estimate.
     const received=transferred?.filter(t=>t.phase==='ready').length||0;
     const requested=transferred?.filter(t=>t.phase).length||0;
     status.textContent = ready ? '✓ Completed' : transferOnly ? (
-      transferred.some(t=>t.phase==='failed')?'Retry needed':received===requested?'Audio received · waiting for mix':`Preparing audio · ${received}/${requested}`) : state.status === 'working' ? `${Math.round(fraction * 100)}%${eta}` : state.status === 'error' || state.status === 'failed' ? 'Retry needed' : 'Queued';
+      transferred.some(t=>t.phase==='failed')?'Retry needed':received===requested?'Audio received · waiting for mix':`Preparing audio · ${received}/${requested}`) : phase ? phase : state.status === 'working' ? `${Math.round(fraction * 100)}%${eta}` : state.status === 'error' || state.status === 'failed' ? 'Retry needed' : 'Queued';
     main.querySelector('[data-preview-download]').hidden = !ready;
     const time = main.querySelector('[data-preview-time]');
     time.hidden = !ready;
     const group = host.querySelector(`[data-track-song="${song.id}"]`);
     if (group) [...group.children].forEach((bar,i) => {
       const track = hasDSP ? state.tracks[i] : transferred?.[i];
-      const value = ready || (!hasDSP && track?.phase==='ready') ? 1 : Math.max(0,Math.min(.99,Number(track?.progress) || 0));
+      const value = ready || (hasDSP && state.media_verified && track?.progress===1) || (!hasDSP && track?.phase==='ready') ? 1 : Math.max(0,Math.min(.99,Number(track?.progress) || 0));
       bar.style.setProperty('--preview-progress', `${Math.round(value*100)}%`);
       bar.classList.toggle('complete',ready || value >= 1);
       bar.classList.toggle('processing',!ready && Boolean(track?.active));
       bar.setAttribute('aria-valuenow',String(Math.round(value*100)));
+      bar.setAttribute('aria-valuetext',value===1?'Track processed':phase || 'Queued');
     });
     sessionPreviewBindAudio(song);
     sessionPreviewUpdatePlayer(song);

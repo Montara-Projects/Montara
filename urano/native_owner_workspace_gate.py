@@ -186,7 +186,7 @@ class NativeOwnerWorkspaceGate:
                 try:
                     path=environ.get('PATH_INFO','')
                     product_job=re.match(r'/montara/(?:mix|master|session)/[a-f0-9]{12}(?:/|$)',path)
-                    selected=None if product_job else self.current_project()
+                    selected=None if product_job or (environ.get('REQUEST_METHOD')=='POST' and path=='/montara/mix') else self.current_project()
                     if selected:needed.append(selected)
                     metadata_save=False
                     from urllib.parse import parse_qs
@@ -225,6 +225,18 @@ class NativeOwnerWorkspaceGate:
                         # Session preview/completed upload. Restore just that
                         # source, never all tracks or every job JSON reference.
                         needed=[self.root/'Mixer'/track[1]/'tracks'/track[2]]
+                        if not environ.get('QUERY_STRING'):
+                            work=self.root/'Mixer'/track[1]
+                            cache=work/'preview-cache.json'
+                            light_root=work
+                            if cache.exists():
+                                if cache.is_symlink() or cache.stat().st_size>128:
+                                    raise UntrustedNativeWorkspace('Invalid Mixer preview cache')
+                                item=json.loads(cache.read_text())
+                                if set(item)!={'key'} or not re.fullmatch('[a-f0-9]{64}',str(item['key'])):
+                                    raise UntrustedNativeWorkspace('Invalid Mixer preview cache key')
+                                light_root=self.root/'Mixer'/'preview-cache'/item['key']
+                            needed.append(light_root/'preview-light'/(Path(track[2]).stem+'.webm'))
                     # Keep the workspace lock and the normal handler's
                     # exact song/window/track validation. No recovery of
                     # unrelated previews is necessary to save controls.
