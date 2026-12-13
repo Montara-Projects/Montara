@@ -1,0 +1,324 @@
+{
+  "release": "e509b15",
+  "date": "2026-12-13",
+  "baseline_local_media": 0,
+  "requests": [
+    {
+      "path": "/montara/logo",
+      "at": 33064.29999999702,
+      "method": "GET",
+      "status": 200,
+      "ms": 7331.5,
+      "timing": "owner;dur=6766.8, broker;dur=12.5, engine;dur=12.1"
+    },
+    {
+      "path": "/montara/activity",
+      "at": 34996.79999999702,
+      "method": "POST",
+      "error": "Error"
+    },
+    {
+      "path": "/montara/samples",
+      "at": 51774.20000000298,
+      "method": "GET",
+      "status": 200,
+      "ms": 2,
+      "timing": null
+    },
+    {
+      "path": "/health",
+      "at": 51883.20000000298,
+      "method": "GET",
+      "status": 200,
+      "ms": 39.099999994039536,
+      "timing": null
+    },
+    {
+      "path": "/montara/companion/version",
+      "at": 51923.39999999106,
+      "method": "GET",
+      "status": 200,
+      "ms": 730.5,
+      "timing": "owner;dur=116.7"
+    },
+    {
+      "path": "/health",
+      "at": 56832.39999999106,
+      "method": "GET",
+      "status": 200,
+      "ms": 10.400000005960464,
+      "timing": null
+    },
+    {
+      "path": "/health",
+      "at": 60847.09999999404,
+      "method": "GET",
+      "status": 200,
+      "ms": 7.100000008940697,
+      "timing": null
+    },
+    {
+      "path": "/montara/recovery/latest",
+      "at": 62775,
+      "method": "GET",
+      "status": 200,
+      "ms": 4356.70000000298,
+      "timing": "owner;dur=3782.0, broker;dur=12.3, engine;dur=41.7"
+    },
+    {
+      "path": "/health",
+      "at": 64857,
+      "method": "GET",
+      "status": 200,
+      "ms": 12,
+      "timing": null
+    },
+    {
+      "path": "/montara/activity",
+      "at": 64996.39999999106,
+      "method": "POST",
+      "error": "Error"
+    },
+    {
+      "path": "/montara/session/:id",
+      "at": 67340.09999999404,
+      "method": "GET",
+      "status": 200,
+      "ms": 639.6000000089407,
+      "timing": "owner;dur=17.8, broker;dur=12.4, engine;dur=3.9"
+    },
+    {
+      "path": "/montara/session/:id/result/2",
+      "at": 68517.70000000298,
+      "method": "GET",
+      "status": 200,
+      "ms": 11726.09999999404,
+      "timing": "owner;dur=11096.6, broker;dur=15.2, engine;dur=204.9"
+    },
+    {
+      "path": "/montara/session/:id/waveform",
+      "at": 68546.39999999106,
+      "method": "GET",
+      "status": 200,
+      "ms": 15576.20000000298,
+      "timing": "owner;dur=14709.4, broker;dur=14.0, engine;dur=7.1"
+    },
+    {
+      "path": "/health",
+      "at": 68873.09999999404,
+      "method": "GET",
+      "status": 200,
+      "ms": 8.799999997019768,
+      "timing": null
+    },
+    {
+      "path": "/montara/session/:id/prepare",
+      "at": 82763.09999999404,
+      "method": "POST",
+      "status": 202,
+      "ms": 4943.600000008941,
+      "timing": "owner;dur=4217.5, broker;dur=11.8, engine;dur=11.8"
+    },
+    {
+      "path": "/montara/session/:id",
+      "at": 88813.59999999404,
+      "method": "GET",
+      "status": 200,
+      "ms": 589.7000000029802,
+      "timing": "owner;dur=31.1, broker;dur=12.7, engine;dur=16.0"
+    },
+    {
+      "path": "/montara/session/:id",
+      "at": 90618.89999999106,
+      "method": "GET",
+      "status": 200,
+      "ms": 596.6000000089407,
+      "timing": "owner;dur=19.6, broker;dur=14.4, engine;dur=3.5"
+    },
+    {
+      "path": "/montara/session/:id",
+      "at": 92224.39999999106,
+      "method": "GET",
+      "status": 200,
+      "ms": 587,
+      "timing": "owner;dur=17.0, broker;dur=11.8, engine;dur=3.6"
+    },
+    {
+      "path": "/montara/session/:id",
+      "at": 93820.20000000298,
+      "method": "GET",
+      "status": 200,
+      "ms": 587.3999999910593,
+      "timing": "owner;dur=17.5, broker;dur=12.2, engine;dur=3.5"
+    },
+    {
+      "path": "/montara/mix",
+      "at": 94833.70000000298,
+      "method": "POST",
+      "status": 202,
+      "ms": 4443.79999999702,
+      "timing": "owner;dur=3809.9, broker;dur=12.2, engine;dur=15.8"
+    },
+    {
+      "path": "/montara/activity",
+      "at": 94995.89999999106,
+      "method": "POST",
+      "error": "Error"
+    },
+    {
+      "path": "/montara/mix/:id",
+      "at": 99279,
+      "method": "GET",
+      "status": 200,
+      "ms": 614.5999999940395,
+      "timing": "owner;dur=18.2, broker;dur=14.2, engine;dur=2.2"
+    },
+    {
+      "path": "/montara/mix/:id",
+      "at": 100895.5,
+      "method": "GET",
+      "status": 200,
+      "ms": 635.7999999970198,
+      "timing": "owner;dur=17.6, broker;dur=12.9, engine;dur=3.1"
+    },
+    {
+      "path": "/montara/mix/:id",
+      "at": 102838.20000000298,
+      "method": "GET",
+      "status": 200,
+      "ms": 637,
+      "timing": "owner;dur=15.9, broker;dur=12.8, engine;dur=1.6"
+    },
+    {
+      "path": "/montara/mix/:id",
+      "at": 104477.5,
+      "method": "GET",
+      "status": 200,
+      "ms": 594.7999999970198,
+      "timing": "owner;dur=16.2, broker;dur=11.8, engine;dur=2.4"
+    },
+    {
+      "path": "/montara/mix/:id/track/:file",
+      "at": 105399,
+      "method": "GET",
+      "status": 200,
+      "ms": 5101.20000000298,
+      "timing": "owner;dur=4499.2, broker;dur=19.9, engine;dur=704.6"
+    },
+    {
+      "path": "/montara/mix/:id/track/:file",
+      "at": 105399.59999999404,
+      "method": "GET",
+      "status": 200,
+      "ms": 13961.29999999702,
+      "timing": "owner;dur=8301.6, broker;dur=19.5, engine;dur=677.1"
+    },
+    {
+      "path": "/montara/mix/:id/track/:file",
+      "at": 105399.70000000298,
+      "method": "GET",
+      "status": 200,
+      "ms": 28408,
+      "timing": "owner;dur=15664.5, broker;dur=20.6, engine;dur=670.5"
+    },
+    {
+      "path": "/montara/mix/:id/track/:file",
+      "at": 105399.79999999702,
+      "method": "GET",
+      "status": 200,
+      "ms": 24570.29999999702,
+      "timing": "owner;dur=15652.4, broker;dur=20.8, engine;dur=784.0"
+    },
+    {
+      "path": "/montara/mix/:id/track/:file",
+      "at": 105399.89999999106,
+      "method": "GET",
+      "status": 200,
+      "ms": 16656.40000000596,
+      "timing": "owner;dur=12123.1, broker;dur=14.9, engine;dur=672.3"
+    },
+    {
+      "path": "/montara/mix/:id/track/:file",
+      "at": 105400,
+      "method": "GET",
+      "status": 200,
+      "ms": 32283.5,
+      "timing": "owner;dur=15491.5, broker;dur=20.6, engine;dur=653.5"
+    },
+    {
+      "path": "/montara/mix/:id/track/:file",
+      "at": 105400,
+      "method": "GET",
+      "status": 200,
+      "ms": 17339.09999999404,
+      "timing": "owner;dur=16078.2, broker;dur=15.6, engine;dur=720.9"
+    },
+    {
+      "path": "/montara/mix/:id/track/:file",
+      "at": 105400.20000000298,
+      "method": "GET",
+      "status": 200,
+      "ms": 55148.29999999702,
+      "timing": "owner;dur=15145.9, broker;dur=12.0, engine;dur=648.7"
+    },
+    {
+      "path": "/montara/mix/:id/track/:file",
+      "at": 105400.29999999702,
+      "method": "GET",
+      "status": 200,
+      "ms": 20597.5,
+      "timing": "owner;dur=15482.0, broker;dur=20.2, engine;dur=645.1"
+    },
+    {
+      "path": "/montara/mix/:id/track/:file",
+      "at": 105400.5,
+      "method": "GET",
+      "status": 200,
+      "ms": 47674.79999999702,
+      "timing": "owner;dur=15444.5, broker;dur=15.3, engine;dur=673.4"
+    },
+    {
+      "path": "/montara/mix/:id/track/:file",
+      "at": 105400.59999999404,
+      "method": "GET",
+      "status": 200,
+      "ms": 43709.90000000596,
+      "timing": "owner;dur=15305.0, broker;dur=21.0, engine;dur=622.0"
+    },
+    {
+      "path": "/montara/mix/:id/track/:file",
+      "at": 105400.70000000298,
+      "method": "GET",
+      "status": 200,
+      "ms": 36128.69999998808,
+      "timing": "owner;dur=15532.9, broker;dur=30.7, engine;dur=661.7"
+    },
+    {
+      "path": "/montara/mix/:id/track/:file",
+      "at": 105400.89999999106,
+      "method": "GET",
+      "status": 200,
+      "ms": 51531.60000000894,
+      "timing": "owner;dur=15308.2, broker;dur=20.3, engine;dur=711.4"
+    },
+    {
+      "path": "/montara/mix/:id/track/:file",
+      "at": 105400.89999999106,
+      "method": "GET",
+      "status": 200,
+      "ms": 40064.40000000596,
+      "timing": "owner;dur=15436.7, broker;dur=13.6, engine;dur=664.8"
+    }
+  ],
+  "clicks": [
+    {
+      "at": 82753.39999999106,
+      "paint_ms": 25,
+      "ready_ms": 80163.30000001192,
+      "tracks": 14
+    }
+  ],
+  "songs": 13,
+  "mixes": 13,
+  "results": 1
+}

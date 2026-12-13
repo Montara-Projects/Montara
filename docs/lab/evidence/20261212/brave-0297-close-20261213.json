@@ -1,0 +1,17 @@
+{
+  "runtime": "0297cb5b2e36dffc1948bbe8e729ce52b2201cc8",
+  "generation": 54,
+  "stopped": true,
+  "worker_pid": 0,
+  "cgroup_empty": true,
+  "active_reservations": 0,
+  "managed_local": 0,
+  "r2_download_temporaries": 0,
+  "original_manifest_unchanged": true,
+  "original_mixes": 13,
+  "original_results": 2,
+  "resume_latest_original": true,
+  "r2_receipt_sha256": "f016ec23283322a12db18761301f35bed155bfdaa958ed7f5bcb46ffe7f1eb7b",
+  "r2_receipt_bytes": 3302921,
+  "browser_close_confirmation": true
+}

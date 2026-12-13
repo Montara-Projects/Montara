@@ -1,40 +1,40 @@
 # STATUS — laboratorio Chema / JM
-Actualizado: 12/12/2026. Rama `fix/jm-companion-permission-timeout-20261211`.
+Actualizado: 13/12/2026. Rama `fix/jm-companion-permission-timeout-20261211`.
 
 ## Runtime público exclusivo JM
-- Portal/broker: **f706d1a82c2b3cc818491a1d1056298ad24c1ac9**, sobre 9fe + 6f32cb3 + 8f28e2b.
-- Engine API ab348e8; renderer 2b02cab; Mixer vendor f15ff91; Companion 0.6.16.
-- Perfil Mixer exclusivo JM ad9169f73dca…; otros perfiles intactos, sin reinstalación ni cambio DSP.
-- Bundle inmutable: 3.088 entradas; lectura/inventario sin privilegios PASS; portal /healthz 200.
-- Broker 512 MiB/200 %/128 tareas; worker 6 GiB/600 %, PrivateNetwork/DynamicUser conservados.
+- Portal/broker: **0297cb5b2e36dffc1948bbe8e729ce52b2201cc8**, sobre e509/f706/8f/6f/9fe.
+- Engine API ab348e8; renderer 2b02cab; Mixer vendor f15ff91; Companion 0.6.16 / perfil JM ad9169f73dca….
+- Bundle inmutable 3.088 entradas verificado sin privilegios; salud local/HTTPS 200 y TLS válido.
+- Broker 512 MiB / 200 % / 128 tareas; worker 6 GiB / 600 %, PrivateNetwork/DynamicUser intactos; otros perfiles sin cambios.
 
-## Brave habitual + HTTPS + Companion real — PASS funcional
-- Sesión Google existente, copia del concierto real: 13 canciones/14 pistas/53:44; sin nueva importación/detección.
-- Botón Export: mezcla local 82,5 s, 14 originales; DSP 63,6 s; progreso real de catorce pistas.
-- Cero POST originales/segment; sólo el MP3 final se transfirió a JM/R2.
-- Download MP3 real: 3.302.921 bytes, SHA f016ec232833…; estéreo 44,1 kHz/82,500 s; decode completo PASS.
-- Cierre gen49 → cero medios gestionados locales → lectura completa R2 verificada.
-- Reapertura gen50 en Brave, Play y recuperación HTTPS: SHA idéntico, sin render nuevo.
-- Trece mezclas coinciden con los controles guardados; resultado existente conservado.
+## Brave habitual + HTTPS + Companion — PASS funcional de esta ruta
+- Sesión Google existente, copia real: 13 canciones / 14 pistas / 53:44, sin reimportar ni detectar.
+- Export real en 8f: canción 82,5 s / 14 originales locales, pan/ganancias/EQ/FX; DSP 63,6 s y progreso real.
+- Cero POST originales/segment; sólo MP3 final hacia JM/R2. No certifica exportación de las trece canciones.
+- Download real: 3.302.921 bytes / SHA f016ec232833…; estéreo 44,1 kHz / 82,500 s; decode completo PASS.
+- Evicción/readback R2; reapertura gen54 en 0297 y recuperación HTTPS del mismo SHA, sin render nuevo.
+- Trece mezclas coinciden con los controles; resultado QA conservado; ninguna petición fallida en 0297.
 
-## Rendimiento público medido
-- f706 resuelve referencia en el POST usando tabla Mixer Owner existente; elimina GET previo, conserva barrera atómica.
-- Save Mix completo: 700/836/926/741/819 ms; mediana 819 ms, 5/5 <1 s; un POST por acción.
-- Apply All: 898 ms completos, un POST/13 ventanas; antes ≥6.771 ms en 9fe.
-- Aviso visual 1,0–3,2 ms; Mixer cacheado listo 194–256 ms, sin HTTP de Mixer (n=5).
-- Mac: 8 nuevas Python + 13 JS PASS; 44 tests/4 subtests gates R2 PASS. Linux: 8 nuevas PASS.
-- 44/4 Linux anteriores y paridad PCM cero reutilizados; no se repitió DSP ni se publica p95 con n=5.
-- FAIL de objetivos pendientes: actividad real de preparación ~12,24 s; catorce pistas activas ~17,96 s.
-- Carga fría: ≥90,18 s hasta últimas cabeceras de pistas; MP3 R2 21,77 s. No certificación global de fluidez.
+## Rendimiento y correcciones medidas
+- f706: Save completo 700–926 ms / mediana 819 ms / n=5; Apply All 898 ms / un POST / 13 canciones.
+- Feedback 1–3,2 ms; Mixer cacheado 194–256 ms / n=5, mediciones f706 cuyo cliente/handler sigue vigente.
+- e509 retira chown redundante del catálogo, conserva permisos de archivos restaurados y prueba de UID.
+- 0297 limita Music a su job; songs/local-plan son metadatos. Vídeo, recibos y permisos siguen verificados.
+- Mixer frío: e509 80,16 s → 0297 **44,04 s**, n=1 por candidato; 14/14 pistas HTTP200.
+- Owner mediana de 14 pistas: 15,44 s → 2,55 s. POST songs 12,01 s → 736 ms; GET local-plan 5,52 s → 617 ms.
+- API real en Brave, JSON incluido: songs 1,04 s / plan 618 ms / pins coincidentes; MP3 existente 8,13 s / mismo SHA.
+- 0297: **62 tests+4 subtests PASS Mac/Linux**; e509 48/48; 13 JS anteriores reutilizados, sin repetir DSP.
+- Fluidez global parcial: primera carga 44 s; actividad real del render <500 ms no certificada en 0297.
 
 ## Cierre, conservación y reversión
-- Generaciones 45–50 stopped, cero reservas/cgroups al finalizar; sin detenciones forzadas.
-- Original idéntico: trece mezclas/dos resultados. QA conservada, Resume latest vuelve al original.
-- Gen50: cero medios gestionados locales y cero temporales de descarga R2; recibo final SHA/tamaño correcto.
-- Backups consistentes SQLite/configuración + 3.865 JSON; rollback inmediato a 8f preparado y ejercitado automáticamente.
-- Primer arranque f706 revirtió por manifiesto 0400; permisos corregidos, inventario sin privilegios y activación final PASS.
-- No restaurar DB antiguas ni borrar R2 al revertir. Aproximadamente 18 GiB libres; cero OOM, presión de caché observada.
+- Gen 45–54 stopped al finalizar; cero reservas/PID0/cgroups ausentes; cierres por Owner, nunca forzados.
+- Original idéntico: 13 mezclas / 2 resultados. QA conservada; Resume latest vuelve al original.
+- Gen 54: cero medios gestionados locales / temporales R2; recibo final SHA/tamaño correcto.
+- Backups consistentes SQLite / configuración / 3.865 JSON previos + 4 metadatos críticos por candidato.
+- Rollback a e509 preparado/compilado; no restaura DB antiguas ni borra R2.
+- VM arrancada con autorización tras encontrarla detenida; autoapagado intacto, unos 18 GiB libres / cero OOM.
 
 ## Continuación exacta y alcance
-- [Informe/evidencias](JM_9FE_ACTIVATION_20261212.md): reducir hidratación/archivado redundante en preescuchas y preparación local-plan.
-- No repetir importación/mezcla ya certificadas. MAIN, FER, Core, Golden References y VFR eb9411f sin modificaciones.
+- [Informe/evidencias](JM_9FE_ACTIVATION_20261212.md): perfilar validación/recuperación R2 restante sin quitar controles.
+- Medir preparación en próxima exportación necesaria; no repetir importación/mezcla certificadas.
+- MAIN, FER, Core, Golden References, VFR eb9411f y Companion habitual sin modificaciones.
