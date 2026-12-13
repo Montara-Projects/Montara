@@ -88,12 +88,12 @@ def test_mixer_status_preflight_does_not_hydrate_tracks(tmp_path):
     assert client.get(url,base_url='https://montara.test',headers=headers).status_code==401
 
 
-def test_mixer_track_delegates_scoped_hydration_to_worker(tmp_path):
+def test_mixer_track_requests_scoped_hydration_from_host_broker(tmp_path):
     client,headers,calls=gateway(tmp_path,{'status':'ready'})
     reply=client.get('/urano/v1/native/rpc/montara/mix/'+('c'*12)+'/track/source.wav',
                      base_url='https://montara.test',headers=headers)
     assert reply.status_code==200
-    assert calls==[]
+    assert calls==[('hydrate',['@read:/montara/mix/'+('c'*12)+'/track/source.wav'])]
 
 
 def test_finished_session_poll_never_rearchives_preview_inputs(tmp_path):
@@ -132,4 +132,13 @@ def test_session_cached_resources_delegate_without_whole_session_recovery(tmp_pa
     client,headers,calls=gateway(tmp_path,{'status':'ready'})
     for suffix in ['/montara/session/'+('c'*12)+'/waveform','/montara/session/'+('c'*12)+'/result/2','/montara/logo']:
         assert client.get('/urano/v1/native/rpc'+suffix,base_url='https://montara.test',headers=headers).status_code==200
-    assert calls==[]
+    assert calls==[('hydrate',['@read:'+v]) for v in ['/montara/session/'+('c'*12)+'/waveform','/montara/session/'+('c'*12)+'/result/2','/montara/logo']]
+
+
+def test_cached_automatic_plan_does_not_rearchive_all_preview_sources(tmp_path):
+    source='/var/lib/private/owner-a/Sessions/cccccccccccc/preview/2/tracks/Bass.wav'
+    doc={'id':'d'*12,'status':'ready','plan':{'tracks':[{'path':source}]},'analysis_cache_hit':True}
+    c,h,calls=gateway(tmp_path,doc,reject_archive=True)
+    reply=c.post('/urano/v1/native/rpc/montara/mix',base_url='https://montara.test',headers=h,json={'tracks':[source]})
+    assert reply.status_code==200 and reply.json==doc
+    assert calls==[('hydrate',[source])]

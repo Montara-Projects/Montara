@@ -422,7 +422,7 @@ def test_existing_session_result_waveform_and_logo_leave_unrequested_audio_cold(
  work=root/'Sessions'/('c'*12);work.mkdir(parents=True)
  result=work/'exports/mix.mp3';result.parent.mkdir();result.write_bytes(b'finished mix')
  waveform=work/'waveform.json';waveform.write_text(json.dumps({'peaks':[1,2]}))
- (work/'session.json').write_text(json.dumps({'tracks':[{'path':str(source)}],'results':[{'id':2,'path':str(result)}]}))
+ (work/'session.json').write_text(json.dumps({'id':'c'*12,'tracks':[{'path':str(source)}],'results':[{'id':2,'path':str(result)}]}))
  s.checkpoint_workspace(idle=lambda:True)
  app=Flask(__name__)
  @app.get('/montara/session/'+('c'*12)+'/result/2')
@@ -439,3 +439,30 @@ def test_existing_session_result_waveform_and_logo_leave_unrequested_audio_cold(
  assert c.get('/montara/logo').status_code==200 and not source.exists()
  (work/'session.json').write_text(json.dumps({'results':[{'id':2,'path':str(tmp_path/'foreign.mp3')}]}))
  assert c.get('/montara/session/'+('c'*12)+'/result/2').status_code==503
+
+
+def test_host_read_selection_restores_resources_for_worker_without_r2_client(tmp_path):
+ from flask import Flask,send_file
+ from urano.native_owner_workspace_gate import NativeOwnerWorkspaceGate
+ root=tmp_path/'owner';s=setup(root)
+ source=root/'Uploads'/('a'*32)/'Bass.wav';source.parent.mkdir(parents=True);source.write_bytes(b'verified PCM')
+ (source.parent/'upload.json').write_text(json.dumps({'name':source.name,'complete':True}))
+ work=root/'Mixer'/('c'*12);(work/'tracks').mkdir(parents=True);(work/'tracks/Bass.wav').symlink_to(source)
+ cache=root/'Mixer/preview-cache'/('e'*64);light=cache/'preview-light/Bass.webm';light.parent.mkdir(parents=True);light.write_bytes(b'encoded preview')
+ (work/'preview-cache.json').write_text(json.dumps({'key':'e'*64}))
+ unused=root/'Uploads'/('b'*32)/'Other.wav';unused.parent.mkdir(parents=True);unused.write_bytes(b'unrequested')
+ s.checkpoint_workspace(idle=lambda:True)
+ app=Flask(__name__)
+ @app.get('/montara/mix/'+('c'*12)+'/track/Bass.wav')
+ def track():return send_file(light) if light.exists() else ('unavailable',404)
+ # This is the actual runtime topology: no storage client in the worker.
+ app.wsgi_app=NativeOwnerWorkspaceGate(app.wsgi_app,data_root=root,private_media=None)
+ c=app.test_client();target='/montara/mix/'+('c'*12)+'/track/Bass.wav'
+ assert c.get(target).status_code==404
+ paths=s.read_operation_paths(target);assert paths==[source,light]
+ assert s.hydrate_workspace(paths)=={'files':2,'bytes':len(b'verified PCMencoded preview')}
+ assert c.get(target).data==b'encoded preview' and not unused.exists()
+ for target in ['/etc/passwd','/montara/mix/'+('c'*12)+'/track/%2Fetc%2Fpasswd','/montara/mix/'+('c'*12)+'/track/../Bass.wav']:
+  with pytest.raises(R2StorageConfigurationError):s.read_operation_paths(target)
+ (work/'preview-cache.json').write_text(json.dumps({'key':'../foreign'}))
+ with pytest.raises(R2StorageConfigurationError):s.read_operation_paths('/montara/mix/'+('c'*12)+'/track/Bass.wav')

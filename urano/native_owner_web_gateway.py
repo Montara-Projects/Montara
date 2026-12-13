@@ -427,16 +427,17 @@ def native_owner_gateway_blueprint(
             re.fullmatch(r'/montara/session/[a-f0-9]{12}',upstream_path))
         session_controls_metadata=(upstream_method=='POST' and
             re.fullmatch(r'/montara/session/[a-f0-9]{12}/songs',upstream_path))
+        mixer_analysis_metadata=(upstream_method=='POST' and upstream_path=='/montara/mix')
         session_plan_metadata=(upstream_method=='GET' and
             re.fullmatch(r'/montara/session/[a-f0-9]{12}/local-plan',upstream_path))
-        # The worker resolves this exact registered alias before opening it.
-        # Do not recover the complete Mixer directory here and then repeat
-        # that operation inside the worker for each individual track.
+        # The host broker resolves this exact registered alias before opening it.
+        # Do not recover the complete Mixer directory for each track.
+        # The real isolated worker has no S3 credentials or R2 client.
         worker_track_recovery=(upstream_method=='GET' and
             re.fullmatch(r'/montara/mix/[a-f0-9]{12}/track/[^/]+',upstream_path))
         worker_session_recovery=(upstream_method=='GET' and
             (re.fullmatch(r'/montara/session/[a-f0-9]{12}/(?:waveform|result/[1-9][0-9]{0,3})',upstream_path) or upstream_path=='/montara/logo'))
-        metadata_only=worker_session_recovery or worker_track_recovery or save_mix_metadata or session_controls_metadata or session_plan_metadata or project_delete or (upstream_method=='GET' and
+        metadata_only=save_mix_metadata or session_controls_metadata or session_plan_metadata or project_delete or (upstream_method=='GET' and
             re.fullmatch(r'/montara/(?:session|mix)/[a-f0-9]{12}',upstream_path))
         try:
             if media_worker is not None:
@@ -468,6 +469,8 @@ def native_owner_gateway_blueprint(
                 audio_project=re.fullmatch(r'/montara/mix/projects/([a-f0-9]{32})',upstream_path)
                 if audio_project:references.append('AudioProjects/'+audio_project[1]+'.json')
                 if upstream_path=='/montara/music' or upstream_path.startswith('/montara/music/'):references.append('library')
+                if worker_track_recovery or worker_session_recovery:
+                    references=['@read:'+upstream_path+('?format=wav' if worker_track_recovery and query=='format=wav' else '')]
                 # Reject another Owner's absolute path before any cloud I/O.
                 # The root resolver is operator-supplied, never browser input.
                 if private_media_root is not None:
@@ -689,7 +692,7 @@ def native_owner_gateway_blueprint(
         # preview inputs. A terminal status poll creates no audiovisual
         # output; rearchiving those inputs adds R2 work to every done poll.
         # Actual uploads/outputs and broker closure retain their barriers.
-        if media_worker is not None and not project_delete and not save_mix_metadata and not session_status_metadata and not session_controls_metadata and not session_plan_metadata and 200<=code<300 and kind in ('upload-finish','upload-direct','audio-import','json','session-json','product-write') and content_type.startswith('application/json'):
+        if media_worker is not None and not project_delete and not save_mix_metadata and not session_status_metadata and not session_controls_metadata and not session_plan_metadata and not mixer_analysis_metadata and 200<=code<300 and kind in ('upload-finish','upload-direct','audio-import','json','session-json','product-write') and content_type.startswith('application/json'):
             saved=[]
             def completed_media(value):
                 if isinstance(value,str) and value.startswith('/var/lib/') and re.search(r'\.(?:mp4|mov|webm|wav|mp3|flac|ogg|opus|wv|m4a|aif|aiff)$',value,re.I):saved.append(value)

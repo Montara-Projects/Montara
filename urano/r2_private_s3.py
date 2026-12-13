@@ -284,6 +284,56 @@ class PrivateR2S3Storage:
             referenced=target
         return self._media_path(str(referenced.relative_to(self._root)))
 
+    def read_operation_paths(self, target):
+        """Expand an exact Owner read at the credential-holding broker.
+
+        The isolated runtime need not hold an R2 client. The existing Owner
+        IPC proves identity/generation before these metadata selections run.
+        No unregistered source, arbitrary endpoint or new control operation.
+        """
+        from urllib.parse import unquote
+        path,sep,query=target.partition('?')
+        track=re.fullmatch(r'/montara/mix/([a-f0-9]{12})/track/([^/]+)',path)
+        if track:
+            name=unquote(track[2],encoding='utf-8',errors='strict')
+            if (not 1<=len(name)<=180 or name.startswith('.') or
+                    any(c in name for c in ('/','\\','\x00','\r','\n')) or
+                    query not in ('','format=wav')):
+                raise R2StorageConfigurationError('invalid Mixer read')
+            relative='Mixer/'+track[1]
+            paths=[self.referenced_media_path(relative+'/tracks/'+name)]
+            if query!='format=wav':
+                work=self._media_path(relative);root=work
+                record=self._media_path(relative+'/preview-cache.json')
+                if record.exists():
+                    if record.stat().st_size>128:raise R2StorageConfigurationError('invalid preview cache record')
+                    item=json.loads(record.read_text())
+                    if set(item)!={'key'} or not re.fullmatch('[a-f0-9]{64}',str(item['key'])):
+                        raise R2StorageConfigurationError('invalid preview cache key')
+                    root=self._media_path('Mixer/preview-cache/'+item['key'])
+                light=root/'preview-light'/(Path(name).stem+'.webm')
+                paths.append(self._media_path(str(light.relative_to(self._root))))
+            return paths
+        session=re.fullmatch(r'/montara/session/([a-f0-9]{12})/(waveform|result/([1-9][0-9]{0,3}))',path)
+        if session and not sep:
+            relative='Sessions/'+session[1];work=self._media_path(relative)
+            if session[2]=='waveform':
+                cached=self._media_path(relative+'/waveform.json')
+                return [cached] if cached.is_file() else [work]
+            manifest=self._media_path(relative+'/session.json')
+            if not 0<manifest.stat().st_size<=8*1024**2:
+                raise R2StorageConfigurationError('invalid Session result manifest')
+            state=json.loads(manifest.read_text())
+            if state.get('id')!=session[1]:raise R2StorageConfigurationError('Session identity mismatch')
+            result=next((v for v in state.get('results',[]) if v.get('id')==int(session[3])),None)
+            if not result:return []
+            source=Path(result['path'])
+            if not source.is_absolute() or not source.is_relative_to(work) or '..'in source.parts:
+                raise R2StorageConfigurationError('invalid Session result source')
+            return [self._media_path(str(source.relative_to(self._root)))]
+        if target=='/montara/logo':return [self._media_path('Branding')]
+        raise R2StorageConfigurationError('unsupported private read selection')
+
     def _object_key(self,relative,sha):
         return 'workspaces/'+self._workspace+'/'+hashlib.sha256((relative+'\0'+sha).encode()).hexdigest()
 

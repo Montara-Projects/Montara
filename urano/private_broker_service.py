@@ -145,6 +145,10 @@ class DemoBroker:
                 return dict(ok=True,**media.retire_project(relative))
             paths=[]
             for value in references:
+                if value.startswith('@read:'):
+                    if action!='hydrate':raise ValueError('Read selection cannot archive or retire')
+                    paths.extend(media.read_operation_paths(value[6:]))
+                    continue
                 if value=='@active':
                     settings=media._root/'config.json'
                     if settings.is_symlink():raise ValueError('Linked project configuration')

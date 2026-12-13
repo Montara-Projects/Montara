@@ -1702,7 +1702,7 @@ async function openMixer(sessionTracks = null, restoredProject = null, previewKe
   $("#pickReference").disabled = false;
   mix.buffers = {};
   mix.fxBuffers = {};
-  const ready = await pollMix((j) => j.status !== "analyzing");
+  const ready = job.status === "ready" ? job : await pollMix((j) => j.status !== "analyzing");
   if (ready.status === "failed") throw new Error(ready.error || "The automatic mix failed");
   mix.plan = { ...ready.plan, tracks: ready.plan.tracks.map(track => {
     const prepared=MixLevels.prepare(sessionTracks ? {...track, active: true} : track);

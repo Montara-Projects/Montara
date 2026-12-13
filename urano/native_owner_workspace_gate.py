@@ -219,50 +219,11 @@ class NativeOwnerWorkspaceGate:
                     if audio_project:needed.append(self.root/'AudioProjects'/(audio_project[1]+'.json'))
                     if path=='/montara/music' or path.startswith('/montara/music/'):
                         needed.append(self.root/'library')
-                    track=re.fullmatch(r'/montara/mix/([a-f0-9]{12})/track/([^/]+)',path)
-                    if environ.get('REQUEST_METHOD')=='GET' and track and track[2] not in ('.','..'):
-                        # The broker verifies this alias against the current
-                        # Session preview/completed upload. Restore just that
-                        # source, never all tracks or every job JSON reference.
-                        needed=[self.root/'Mixer'/track[1]/'tracks'/track[2]]
-                        if not environ.get('QUERY_STRING'):
-                            work=self.root/'Mixer'/track[1]
-                            cache=work/'preview-cache.json'
-                            light_root=work
-                            if cache.exists():
-                                if cache.is_symlink() or cache.stat().st_size>128:
-                                    raise UntrustedNativeWorkspace('Invalid Mixer preview cache')
-                                item=json.loads(cache.read_text())
-                                if set(item)!={'key'} or not re.fullmatch('[a-f0-9]{64}',str(item['key'])):
-                                    raise UntrustedNativeWorkspace('Invalid Mixer preview cache key')
-                                light_root=self.root/'Mixer'/'preview-cache'/item['key']
-                            needed.append(light_root/'preview-light'/(Path(track[2]).stem+'.webm'))
-                    if environ.get('REQUEST_METHOD')=='GET':
-                        session_read=re.fullmatch(r'/montara/session/([a-f0-9]{12})/(waveform|result/([1-9][0-9]{0,3}))',path)
-                        if session_read:
-                            work=self.root/'Sessions'/session_read[1]
-                            if session_read[2]=='waveform':
-                                # Missing cache retains the normal source recovery
-                                # for waveform generation; a valid saved waveform
-                                # needs no audio decoding or original recovery.
-                                waveform=work/'waveform.json'
-                                if waveform.is_file():needed=[waveform]
-                            else:
-                                manifest=work/'session.json'
-                                if manifest.is_symlink() or not 0<manifest.stat().st_size<=8*1024**2:
-                                    raise UntrustedNativeWorkspace('Invalid Session result manifest')
-                                state=json.loads(manifest.read_text())
-                                result=next((v for v in state.get('results',[]) if v.get('id')==int(session_read[3])),None)
-                                needed=[]
-                                if result:
-                                    source=Path(result['path'])
-                                    if not source.is_absolute() or not source.is_relative_to(work) or '..' in source.parts:
-                                        raise UntrustedNativeWorkspace('Invalid Session result source')
-                                    needed=[source]
-                                # Signature/current-mix checks remain in the
-                                # normal result handler after exact hydration.
-                        elif path=='/montara/logo':
-                            needed=[self.root/'Branding']
+                    if environ.get('REQUEST_METHOD')=='GET' and (
+                            re.fullmatch(r'/montara/mix/[a-f0-9]{12}/track/[^/]+',path) or
+                            re.fullmatch(r'/montara/session/[a-f0-9]{12}/(?:waveform|result/[1-9][0-9]{0,3})',path) or path=='/montara/logo'):
+                        query=environ.get('QUERY_STRING','')
+                        needed=self.private_media.read_operation_paths(path+('?format=wav' if query=='format=wav' else ''))
                     # Keep the workspace lock and the normal handler's
                     # exact song/window/track validation. No recovery of
                     # unrelated previews is necessary to save controls.
