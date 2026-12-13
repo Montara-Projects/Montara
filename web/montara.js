@@ -1734,7 +1734,6 @@ async function openMixer(sessionTracks = null, restoredProject = null, previewKe
   // A restored valid analysis already has final faders. Do not replay the
   // initial analysis animation; restore the DOM after the loading indicator.
   if (ready.analysis_cache_hit === true) {
-    renderStrips();
     for (const id of ['#playMix','#resetMix','#mixBack']) $(id).disabled = false;
   } else await animateMixFaders();
   $("#mixStatus").classList.add("done");
@@ -2094,14 +2093,24 @@ async function syncTrackFx(track) {
 
 async function loadBuffers() {
   mix.ctx = mix.ctx || new (window.AudioContext || window.webkitAudioContext)();
+  const context=mix.ctx, buffers=mix.buffers, job=mix.job;
+  // Downloads still overlap. Bound only codec work: the real 14-track Mac
+  // comparison was faster with two lanes, with identical decoded PCM hashes.
+  const lanes=[Promise.resolve(),Promise.resolve()];let nextLane=0;
+  const decodePreview=data=>{
+    const lane=nextLane++%lanes.length;
+    const result=lanes[lane].then(()=>context.decodeAudioData(data));
+    lanes[lane]=result.catch(()=>{});
+    return result;
+  };
   await Promise.all(mix.plan.tracks.map(async (t) => {
-    if (mix.buffers[t.file]) return;
-    const url = `/montara/mix/${mix.job}/track/${encodeURIComponent(t.file)}`;
+    if (buffers[t.file]) return;
+    const url = `/montara/mix/${job}/track/${encodeURIComponent(t.file)}`;
     for (let attempt = 0; ; attempt++) {
       try {
         const response = await fetch(attempt ? `${url}?format=wav` : url);  // compressed first; WAV if this browser can not decode it
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        mix.buffers[t.file] = await mix.ctx.decodeAudioData(await response.arrayBuffer());
+        buffers[t.file] = await decodePreview(await response.arrayBuffer());
         return;
       } catch (error) {
         if (attempt >= 2) { console.warn('Montara track failed', url, error); throw new Error(`Could not load ${t.file} for the preview (${error.message}). Retry.`); }

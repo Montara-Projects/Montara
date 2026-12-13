@@ -35,7 +35,7 @@ test('cached analysis bypasses only the decorative fader replay, not buffer load
  const begin=app.indexOf('const dance2 = ready.analysis_cache_hit');
  const block=app.slice(begin,app.indexOf('async function',begin));
  assert.match(block,/await loadBuffers\(\)/);
- assert.match(block,/if \(ready.analysis_cache_hit === true\) \{\s*renderStrips\(\)/);
+ assert.match(block,/if \(ready.analysis_cache_hit === true\) \{/);
  const cached=block.slice(block.indexOf('if (ready.analysis_cache_hit'),block.indexOf('$("#mixStatus")'));
  const nodes=Object.fromEntries(['#playMix','#resetMix','#mixBack'].map(id=>[id,{disabled:true}]));
  const c={ready:{analysis_cache_hit:true},renderStrips(){},$:id=>nodes[id]};vm.createContext(c);
