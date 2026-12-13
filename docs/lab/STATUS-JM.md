@@ -1,40 +1,38 @@
 # STATUS — laboratorio Chema / JM
 Actualizado: 13/12/2026. Rama `fix/jm-companion-permission-timeout-20261211`.
 ## Runtime público exclusivamente JM
-- Portal/broker y fuente JM: **31b3a18cc16c3a336491d8c2f3d3ad2df7b7b758**, bundle inmutable / 3.091 entradas verificadas.
-- Engine API ab348e8; renderer 2b02cab; Mixer f15ff91; Companion 0.6.16 / adaptador JM ad9169f73dca… intactos.
-- Broker 512 MiB / CPU200 % / 128 tareas; PrivateNetwork/DynamicUser y credenciales sólo en broker conservados.
+- Portal/broker/fuente: **6f94ea8bfe36adf1ea2a6ec7eac3b8654160d9ee**; bundle inmutable /3.091 entradas verificadas.
+- API Engine ab348e8; renderer2b02cab; Mixer f15ff91; Companion0.6.16 /adaptadorJM ad9169f73dca… intactos.
+- Broker512MiB/CPU200%/128 tareas; PrivateNetwork/DynamicUser; S3 sólo broker; política exacta de escritura intacta.
 - MAIN, FER, Core, Golden References y perfiles/instalaciones Companion sin cambios.
 
-## Mixer — medición real Brave, sesión Google existente
-- Copia aislada 13 canciones / 14 pistas, sin reimportar ni detectar; original intacto.
-- Reapertura fría desde 0 medios locales: **44,04→16,24 s (−63,1 %)**, n=1 por versión; meta <10 s pendiente.
-- Peticiones de apertura: 24 HTTP +1 intento anterior → **15 HTTP** (POST mix +14 pistas), cero fallos HTTP.
-- Preparación/análisis/Opus válidos reutilizados; hash PCM **354 ms**, análisis **0 ms / cache hit**.
-- Copias de navegador: **10.483.500 B** /14 pistas; decode máximo 1.206 ms; respuesta visual 37,4 ms.
-- Caché navegador: **244,9 ms**, nuevo n=1. Save 0,82 s / Apply All 0,90 s anteriores conservados, sin repetir.
-- Primera creación de nuevas cachés: 34,53 s en 64d6 intermedio; no atribuirla al candidato final.
+## Mixer / Full Session — aceptación real Brave
+- Copia aislada existente13 canciones/14 pistas; Google real ya autenticado; sin nueva importación/detección/render.
+- Frío R2: **16,24→9,2394s (−43,1%)**, n=1/versión;14 pistas listas;15HTTP /0errores.
+- Último cuerpo7,902s; preescuchas10.483.500B; hash331,2ms; análisis0ms/cachehit.
+- Codec limitado a2; comparación real2,816vs3,584s y PCM/SHA de todos los canales idénticos.
+- Caché: mediana264,2ms /6muestras; cinco228–314ms, primera606,9ms;0HTTP y ajustes idénticos.
+- **No certificar todas las reaperturas <500ms**: pico inicial607ms registrado; no SLA nuevo.
+- Feedback de apertura28,7ms. Feedback render58,3ms /Save0,82s /ApplyAll0,90s anteriores conservados, sin repetir.
+- Mezcla nativa14originales sin transferirlos y resultado SHAidéntico: PASS anterior conservado; DSP no modificado.
 
-## Render local + progreso — PASS de esta ruta
-- Una canción de 82,5 s /14 originales; primer frame visible **58,3 ms**; Native HTTP200 en 78,19 s.
-- Fases reales: preparación, DSP, mastering, codificación, recepción, persistencia y resultado.
-- 14 barras verdes tras recibir MP3 completo (80,54 s); Completed tras persistir (115,99 s).
-- **Cero originales/segment enviados; sólo MP3 3.302.921 B**, SHA f016ec232833… idéntico al ya descargado/decodificado.
-- 152 sondeos locales: 150 HTTP200 +2 HTTP404 previos al registro del job; no afirmar cero HTTP404 del render.
-- Tres intentos activity rechazados antes de HTTP: incidencia anterior no bloqueante, sin abrir rutas indiscriminadas.
+## Contexto, R2 y recursos
+- demo_start verifica identidad/catálogo pero no hidrata vídeo; Stage lo recupera al solicitarlo por Owner.
+- Stage frío técnico HTTPS: admisión3,244s /status3,385s;2cámaras/SHAidénticos/15tomas/plan intacto; cerrado.
+- Validación completa de catálogo una vez bajo lock; sin cachear comprobaciones de symlinks/seguridad.
+- Lote actual:4lecturas hasta128MiB,2para mayores;2plazas R2 globales conservadas; no prefetch de otras canciones.
+- Readback SHA completo con buffer1MiB, sin segunda copia a disco; ninguna retirada antes de verificar R2.
+- Broker memory.peak179,84MiB; frío anon65,01/file106,5MiB; CPU103,25%;0max/0OOM; vuelve a69,82MiB.
+- Worker memory.peak114,64MiB /CPU35,3%; no ampliar recursos ni extrapolar capacidad multiusuario.
 
-## QA, recursos y cierre
-- **110 tests +4 subtests Python /14 JS PASS Mac y Linux**; no es nueva suite global e2e_journey ni aceptación humana.
-- Broker current hasta512 MiB / eventos max3.589 / cero OOM; worker peak194 MiB; sin ampliar recursos.
-- Mac Companion+descendientes directos: CPU muestreada286,9 % / RSS1.288,5 MiB; no árbol completo.
-- Gen58 stopped / PID0 / cgroup ausente / cero reservas, medios temporales gestionados y descargas R2 pendientes.
-- Original: 13 mezclas /2 resultados, JSON idéntico; QA:13/1; Resume latest restaurado al original.
-- Backup consistente SQLite/config/metadatos; rollback compatible **0297cb5 ejecutado y preparado**, sin restaurar DB ni borrar R2.
-- Candidatos64d6/50dd tuvieron recuperación fría incorrecta; b532 incompleto revirtió automáticamente; no son rollback.
-- Constructor final publica tras verificar inventario; activación valida release antes de detener servicios. Disco16,5 GiB libre.
+## QA y cierre
+- **71Python +9subtests /18JS PASS Mac y Linux**; no nueva suite global e2e_journey ni aceptación humana.
+- Gen64stopped/cgroupausente;0reservas/medios locales gestionados/descargas R2 pendientes; HTTPS200.
+- Original, QA y configuración idénticos; MP3anterior con mismoSHA; Latest restaurado al original.
+- Backup consistente5SQLite/3configs/metadatos; rollback compatible31b3a18 preparado, sin restaurar DB/borrar R2.
+- InventarioSHA b3ccc16dc85c…; referencias privadas/artifactos preservados; disco15,24GiB libre.
 
-## Pendiente concreto
-- Arranque demo_start aún hidrata el vídeo activo antes de Music; no declarar cero recuperación innecesaria global.
-- Medir file/anon y reducir esa hidratación con regresión focalizada Stage antes de paralelizar/prefetch o aumentar RAM.
-- Prefetch desactivado: la preparación de otra canción invalida el excerpt activo y no hay beneficio/margen acreditado.
-- [Informe, comandos, evidencias y recuperación](JM_MIXER_PERFORMANCE_20261213.md). Sin comenzar cambios pendientes del Engine.
+## Referencia acotada y continuación
+- Referencia funcional Mixer/Full Session6f94ea8; objetivo frío PASS; pico cache607ms documentado.
+- [Informe y recuperación](JM_MIXER_FINAL_20261213.md), [evidencias](evidence/20261213/jm-mixer-final-20261213.json).
+- Siguiente fase separada: gate Linux/ancestralidad retime plano y contratos360/VFR/velocidad; no se cambiaron pins.

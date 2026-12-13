@@ -1,0 +1,187 @@
+{
+  "schema": 1,
+  "date": "2026-12-13",
+  "scope": "Existing normal Brave Montara tab, authenticated Google session, isolated existing 13-song/14-track copy. No new import, detection or render. No new human acceptance or global e2e_journey.",
+  "release": "6f94ea8bfe36adf1ea2a6ec7eac3b8654160d9ee",
+  "inventory_entries": 3091,
+  "inventory_sha256": "b3ccc16dc85c50cf27ebd805b52af2be37ea108d5e8d6023c40ccdf3188242d9",
+  "pins": {
+    "engine_api": "ab348e8f77f397e03cea2006343bdacb3347601c",
+    "renderer": "2b02cab44cd2619eaaac423b13dd6a1aee6b5809",
+    "mixer": "f15ff91c1b80fc5f157099dcd9451d958d553ae6",
+    "companion": "0.6.16",
+    "adapter": "ad9169f73dca3b1835ae1527d202ddf0a821824f17a8f11341e9e44c84b17201"
+  },
+  "baseline": {
+    "release": "31b3a18",
+    "cold_ms": 16240,
+    "warm_ms": 244.9,
+    "mix_post_ms": 4995.6,
+    "broker_limit_mib": 512
+  },
+  "intermediate_cold": {
+    "69953f0": 18918.9,
+    "7bfe751": 13068.5,
+    "aebe1f6": 13223.7
+  },
+  "cold": {
+    "ready_ms": 9239.4,
+    "feedback_ms": 28.7,
+    "http_requests": 15,
+    "mix_posts": 1,
+    "track_gets": 14,
+    "http_errors": 0,
+    "prepare_requests": 0,
+    "decoded_tracks": 14,
+    "encoded_bytes": 10483500,
+    "mix_post_ms": 3167.6,
+    "server_timing_ms": {
+      "owner": 2488.7,
+      "broker": 12.1,
+      "engine": 351.5
+    },
+    "analysis_cache_hit": true,
+    "source_hash_ms": 331.2,
+    "analysis_ms": 0,
+    "decoder_peak": 2,
+    "decoder_call_max_ms": 792.4,
+    "decoder_span_ms": 3712.6,
+    "last_body_ms": 7901.8,
+    "preview_media_local_before": 0,
+    "unrelated_video_files_recovered": 0,
+    "sample_count": 1
+  },
+  "warm": {
+    "samples_ms": [
+      606.9,
+      248.2,
+      228.4,
+      260.8,
+      313.9,
+      267.6
+    ],
+    "median_ms": 264.2,
+    "min_ms": 228.4,
+    "max_ms": 606.9,
+    "first_inner_completion_ms": 605.5,
+    "first_outer_harness_ms": 606.9,
+    "http_per_followup": [
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "controls_identical": true,
+    "strict_all_samples_under_500": false
+  },
+  "decode_comparison": {
+    "tracks": 14,
+    "two_lanes_ms": 2816.1,
+    "fourteen_parallel_ms": 3583.5,
+    "all_channel_pcm_sha256_identical": true,
+    "same_sample_rates_and_lengths": true
+  },
+  "stage_cold": {
+    "scope": "Real public HTTPS technical driver, existing synthetic Owner, real Engine and R2; not a new Stage browser E2E",
+    "ensure_ms": 3243.5,
+    "recover_status_ms": 3385.2,
+    "project_get_ms": 135.1,
+    "cameras": 2,
+    "shots": 15,
+    "source_hashes_match_r2": true,
+    "edit_unchanged": true,
+    "cold_local_media_before": 0,
+    "close": "stopped"
+  },
+  "resources": {
+    "broker_memory_max_mib": 512,
+    "broker_cpu_quota_percent": 200,
+    "broker_tasks_max": 128,
+    "broker_cgroup_memory_peak_mib": 179.84,
+    "broker_sampled_lifecycle_peak_bytes": 187068416,
+    "broker_cold_peak_bytes": 185167872,
+    "broker_at_cold_peak_bytes": {
+      "anon": 68169728,
+      "file": 111673344,
+      "kernel": 3944448,
+      "sock": 0
+    },
+    "broker_anon_lifecycle_peak_bytes": 71413760,
+    "broker_cpu_sample_peak_percent": 103.2479,
+    "broker_tasks_peak": 10,
+    "worker_cgroup_memory_peak_mib": 114.64,
+    "worker_cold_sample_peak_bytes": 111030272,
+    "worker_cpu_sample_peak_percent": 35.2907,
+    "worker_tasks_peak": 18,
+    "memory_limit_events": 0,
+    "oom": 0,
+    "cold_samples": 11,
+    "lifecycle_samples": 600,
+    "cold_block_io_delta_bytes": {
+      "broker_read": 0,
+      "broker_write": 111214592,
+      "worker_read": 0,
+      "worker_write": 0
+    },
+    "r2_required_pcm_bytes": 100664900,
+    "r2_required_opus_bytes": 10483500,
+    "brave_all_processes": {
+      "scope": "All Brave processes, including other user windows; not exclusively Mixer",
+      "samples": 9,
+      "rss_peak_mib": 4631.65234375,
+      "cpu_max_percent": 248.5868928068784,
+      "cpu_mean_percent": 131.00863127514046,
+      "brave_version": "158.1.100.59",
+      "macos": "26.7.1",
+      "architecture": "x86_64"
+    },
+    "companion_scope": "Health 200 with approved JM origin and unchanged pins; idle during this preview test. Previous native mix CPU/RAM certification retained, not repeated."
+  },
+  "tests": {
+    "python": 71,
+    "python_subtests": 9,
+    "javascript": 18,
+    "platforms": [
+      "macOS",
+      "Linux"
+    ],
+    "global_e2e_journey_run": false
+  },
+  "inherited_not_repeated": {
+    "save_mix_seconds": 0.82,
+    "apply_all_13_songs_seconds": 0.9,
+    "render_feedback_ms": 58.3,
+    "native_mix_original_transfer_calls": 0,
+    "native_result_bytes": 3302921,
+    "native_result_sha256_unchanged": true
+  },
+  "cleanup": {
+    "closed_generation": 64,
+    "ledger_state": "stopped",
+    "cgroup_absent": true,
+    "active_workers": 0,
+    "managed_local_media": 0,
+    "r2_download_temporaries": 0,
+    "original_json_identical": true,
+    "qa_json_identical": true,
+    "config_identical": true,
+    "latest_restored_to_original": true,
+    "post_close_broker_bytes": 73211904,
+    "free_disk_bytes": 16365584384
+  },
+  "rollback": {
+    "release": "31b3a18",
+    "inventory_verified": true,
+    "consistent_backups": true,
+    "restores_service_configuration_only": true,
+    "does_not_restore_old_databases_or_remove_r2_objects": true,
+    "new_runtime_rollback_executed": false
+  },
+  "limitations": [
+    "One final cold sample, not a latency SLA or a new multiuser capacity test.",
+    "First warm reopen exceeded 500 ms; recorded, not hidden.",
+    "Desktop CPU/RAM aggregates include other user Brave windows.",
+    "No new native render or Engine precision certification in this Mixer block."
+  ]
+}
