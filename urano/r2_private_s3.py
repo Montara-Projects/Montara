@@ -16,6 +16,8 @@ import fcntl
 import uuid
 import threading
 import shutil
+import errno
+import stat
 from pathlib import Path
 from contextlib import contextmanager, ExitStack
 import re
@@ -206,11 +208,19 @@ class PrivateR2S3Storage:
         path=Path(relative)
         if path.is_absolute() or not path.parts or any(p in ('.','..') for p in path.parts) or path.parts[0] not in self._MEDIA_ROOTS:
             raise R2StorageConfigurationError('media outside Owner workspace')
-        current=self._root
+        # Keep every ancestor lstat, including on repeated calls. Building a
+        # Path object for every shared ancestor dominated catalogue checks;
+        # strings avoid that allocation without caching filesystem proofs.
+        current=os.fspath(self._root)
         for part in path.parts:
-            current=current/part
-            if current.is_symlink():raise R2StorageConfigurationError('linked media path')
-        return current
+            current=os.path.join(current,part)
+            try:
+                linked=stat.S_ISLNK(os.lstat(current).st_mode)
+            except OSError as exc:
+                if exc.errno not in (errno.ENOENT,errno.ENOTDIR,errno.EBADF,errno.ELOOP):raise
+                linked=False
+            if linked:raise R2StorageConfigurationError('linked media path')
+        return Path(current)
 
 
     def referenced_media_path(self, relative):
@@ -479,7 +489,10 @@ class PrivateR2S3Storage:
     def hydrate_workspace(self, paths):
         """Restore selected projects/media and their JSON references, before guards."""
         with self.workspace_lock():
-            data=self._catalogue();wanted=set();seen=set();projects=list(paths);pending=list(projects)
+            data=self._catalogue();wanted=set();seen=set()
+            projects=[self.referenced_media_path(str(Path(p).relative_to(self._root)))
+                      if Path(p).is_symlink() else Path(p) for p in paths]
+            pending=list(projects)
             prefix=str(self._root)+os.sep
             reference_strings=set()
             def refs(value):

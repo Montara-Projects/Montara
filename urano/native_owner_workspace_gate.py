@@ -219,6 +219,12 @@ class NativeOwnerWorkspaceGate:
                     if audio_project:needed.append(self.root/'AudioProjects'/(audio_project[1]+'.json'))
                     if path=='/montara/music' or path.startswith('/montara/music/'):
                         needed.append(self.root/'library')
+                    track=re.fullmatch(r'/montara/mix/([a-f0-9]{12})/track/([^/]+)',path)
+                    if environ.get('REQUEST_METHOD')=='GET' and track and track[2] not in ('.','..'):
+                        # The broker verifies this alias against the current
+                        # Session preview/completed upload. Restore just that
+                        # source, never all tracks or every job JSON reference.
+                        needed=[self.root/'Mixer'/track[1]/'tracks'/track[2]]
                     # Keep the workspace lock and the normal handler's
                     # exact song/window/track validation. No recovery of
                     # unrelated previews is necessary to save controls.

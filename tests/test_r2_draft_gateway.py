@@ -88,12 +88,12 @@ def test_mixer_status_preflight_does_not_hydrate_tracks(tmp_path):
     assert client.get(url,base_url='https://montara.test',headers=headers).status_code==401
 
 
-def test_mixer_track_route_still_requires_hydration(tmp_path):
+def test_mixer_track_delegates_scoped_hydration_to_worker(tmp_path):
     client,headers,calls=gateway(tmp_path,{'status':'ready'})
     reply=client.get('/urano/v1/native/rpc/montara/mix/'+('c'*12)+'/track/source.wav',
                      base_url='https://montara.test',headers=headers)
     assert reply.status_code==200
-    assert any(action=='hydrate' for action,_ in calls)
+    assert calls==[]
 
 
 def test_finished_session_poll_never_rearchives_preview_inputs(tmp_path):
@@ -108,7 +108,7 @@ def test_finished_session_poll_never_rearchives_preview_inputs(tmp_path):
 
 def test_music_job_recovers_only_its_registered_root_not_active_video(tmp_path):
     client,headers,calls=gateway(tmp_path,{'status':'ready'})
-    reply=client.get('/urano/v1/native/rpc/montara/mix/'+('c'*12)+'/track/source.wav',
+    reply=client.get('/urano/v1/native/rpc/montara/mix/'+('c'*12)+'/fx/reverb/source.wav',
                      base_url='https://montara.test',headers=headers)
     assert reply.status_code==200
     assert calls==[('hydrate',['Mixer/'+('c'*12)])]

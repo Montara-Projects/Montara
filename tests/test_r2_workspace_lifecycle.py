@@ -49,6 +49,21 @@ def test_no_symlinks_or_metadata_deleted(tmp_path):
  assert other.read_bytes()==b'protected'
  with pytest.raises(R2StorageConfigurationError):s.hydrate_workspace([root/'Uploads/link.mp4'])
 
+
+def test_path_checks_do_not_cache_ancestor_proofs_and_propagate_permissions(tmp_path,monkeypatch):
+ import os
+ root=tmp_path/'owner';s=setup(root);directory=root/'Cache';directory.mkdir()
+ assert s._media_path('Cache/missing.wav')==directory/'missing.wav'
+ directory.rename(root/'prior-cache');directory.symlink_to(tmp_path,target_is_directory=True)
+ with pytest.raises(R2StorageConfigurationError,match='linked'):s._media_path('Cache/missing.wav')
+ directory.unlink();directory.mkdir()
+ real=os.lstat
+ def denied(path,*args,**kwargs):
+  if os.fspath(path)==str(directory):raise PermissionError('private path')
+  return real(path,*args,**kwargs)
+ monkeypatch.setattr(os,'lstat',denied)
+ with pytest.raises(PermissionError):s._media_path('Cache/missing.wav')
+
 def test_hydration_precedes_existing_workspace_guard(tmp_path):
  from flask import Flask,send_file
  from urano.native_owner_workspace_gate import NativeOwnerWorkspaceGate
@@ -332,7 +347,9 @@ def test_mixer_status_keeps_cold_audio_cold_but_track_recovers_it(tmp_path):
  from urano.native_owner_workspace_gate import NativeOwnerWorkspaceGate
  root=tmp_path/'owner';s=setup(root)
  source=root/'Uploads'/('a'*32)/'source.wav';source.parent.mkdir(parents=True);source.write_bytes(b'archived track')
+ (source.parent/'upload.json').write_text(json.dumps({'name':source.name,'complete':True}))
  work=root/'Mixer'/('c'*12);work.mkdir(parents=True)
+ (work/'tracks').mkdir();(work/'tracks'/source.name).symlink_to(source)
  (work/'mix.json').write_text(json.dumps({'source':str(source)}))
  s.checkpoint_workspace(idle=lambda:True)
  assert not source.exists()
@@ -355,7 +372,7 @@ def test_music_track_recovery_does_not_require_unrelated_active_video(tmp_path):
  from urano.native_owner_workspace_gate import NativeOwnerWorkspaceGate
  root=tmp_path/'owner';s=setup(root)
  work=root/'Mixer'/('c'*12);work.mkdir(parents=True)
- source=work/'source.wav';source.write_bytes(b'cold private track')
+ source=work/'tracks'/'source.wav';source.parent.mkdir();source.write_bytes(b'cold private track')
  s.checkpoint_workspace(idle=lambda:True)
  video=root/'Projects'/'unrelated.zuckervid';video.mkdir(parents=True)
  record=video/'project.json';record.write_text(json.dumps({'inputs':{'master':{'path':str(root/'WizardUploads'/'missing.mp3')}}}))
@@ -371,3 +388,27 @@ def test_music_track_recovery_does_not_require_unrelated_active_video(tmp_path):
  # The video path still requires its missing primary source. This exception
  # is scoped to independent Music jobs, never a global recovery bypass.
  reply=client.get('/api/v1/wizard/status');assert reply.status_code==503;reply.close()
+
+
+def test_exact_mixer_track_recovers_one_registered_alias_and_rejects_foreign_target(tmp_path):
+ from flask import Flask,send_file
+ from urano.native_owner_workspace_gate import NativeOwnerWorkspaceGate
+ root=tmp_path/'owner';s=setup(root);files=[]
+ for token,name in [('a','source.wav'),('b','unrequested.wav')]:
+  p=root/'Uploads'/(token*32)/name;p.parent.mkdir(parents=True);p.write_bytes(name.encode())
+  (p.parent/'upload.json').write_text(json.dumps({'name':name,'complete':True}));files.append(p)
+ work=root/'Mixer'/('c'*12);(work/'tracks').mkdir(parents=True)
+ for p in files:(work/'tracks'/p.name).symlink_to(p)
+ (work/'mix.json').write_text(json.dumps({'tracks':[str(p)for p in files]}))
+ s.checkpoint_workspace(idle=lambda:True)
+ app=Flask(__name__)
+ @app.get('/montara/mix/'+('c'*12)+'/track/source.wav')
+ def track():return send_file(files[0])
+ app.wsgi_app=NativeOwnerWorkspaceGate(app.wsgi_app,data_root=root,private_media=s)
+ c=app.test_client();reply=c.get('/montara/mix/'+('c'*12)+'/track/source.wav')
+ assert reply.status_code==200 and reply.data==b'source.wav';reply.close()
+ assert files[0].exists()and not files[1].exists()
+ alias=work/'tracks'/'source.wav';alias.unlink();outside=tmp_path/'foreign.wav';outside.write_bytes(b'private foreign audio');alias.symlink_to(outside)
+ reply=c.get('/montara/mix/'+('c'*12)+'/track/source.wav')
+ assert reply.status_code==503 and b'private foreign audio'not in reply.data;reply.close()
+ assert outside.read_bytes()==b'private foreign audio'

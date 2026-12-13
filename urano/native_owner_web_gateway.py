@@ -429,7 +429,12 @@ def native_owner_gateway_blueprint(
             re.fullmatch(r'/montara/session/[a-f0-9]{12}/songs',upstream_path))
         session_plan_metadata=(upstream_method=='GET' and
             re.fullmatch(r'/montara/session/[a-f0-9]{12}/local-plan',upstream_path))
-        metadata_only=save_mix_metadata or session_controls_metadata or session_plan_metadata or project_delete or (upstream_method=='GET' and
+        # The worker resolves this exact registered alias before opening it.
+        # Do not recover the complete Mixer directory here and then repeat
+        # that operation inside the worker for each individual track.
+        worker_track_recovery=(upstream_method=='GET' and
+            re.fullmatch(r'/montara/mix/[a-f0-9]{12}/track/[^/]+',upstream_path))
+        metadata_only=worker_track_recovery or save_mix_metadata or session_controls_metadata or session_plan_metadata or project_delete or (upstream_method=='GET' and
             re.fullmatch(r'/montara/(?:session|mix)/[a-f0-9]{12}',upstream_path))
         try:
             if media_worker is not None:
