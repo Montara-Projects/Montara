@@ -30,3 +30,10 @@ test('render feedback is populated before the first network await; tracks finish
  assert.ok(local.indexOf('const {blob,seconds}=await')<local.indexOf('media_verified:true'));
  assert.match(local,/await sessionRequest\(.*local-result/);
 });
+test('cached analysis bypasses only the decorative fader replay, not buffer loading',()=>{
+ const app=fs.readFileSync('web/montara.js','utf8');
+ const begin=app.indexOf('const dance2 = startFaderDance();');
+ const block=app.slice(begin,app.indexOf('async function',begin));
+ assert.match(block,/await loadBuffers\(\)/);
+ assert.match(block,/if \(ready.analysis_cache_hit === true\) renderStrips\(\);\s*else await animateMixFaders\(\)/);
+});

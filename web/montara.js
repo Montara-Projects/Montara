@@ -1731,7 +1731,10 @@ async function openMixer(sessionTracks = null, restoredProject = null, previewKe
   $("#mixStatusText").textContent = "Loading the tracks for the preview…";
   const dance2 = startFaderDance();
   try { await loadBuffers(); } finally { dance2(); }
-  await animateMixFaders();
+  // A restored valid analysis already has final faders. Do not replay the
+  // initial analysis animation; restore the DOM after the loading indicator.
+  if (ready.analysis_cache_hit === true) renderStrips();
+  else await animateMixFaders();
   $("#mixStatus").classList.add("done");
   $("#mixStatusText").textContent = "Auto-mix ready. Faders start where Montara put them.";
   $("#transport").hidden = false;

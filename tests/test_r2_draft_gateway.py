@@ -11,7 +11,7 @@ from urano.native_owner_workspace_registry import NativeOwnerWorkspaceRegistry
 from urano.native_owner_web_gateway import native_owner_gateway_blueprint
 
 
-def gateway(tmp_path,document,reject_archive=False):
+def gateway(tmp_path,document,reject_archive=False,*,media_result=None,replies=None,requests=None):
     sessions=SessionStore(tmp_path/'sessions.sqlite3');session=sessions.issue('owner-a')
     registry=NativeOwnerWorkspaceRegistry(ProjectCatalog(tmp_path/'projects.sqlite3'));registry.reserve_new('owner-a')
     raw=json.dumps(document).encode();calls=[]
@@ -21,13 +21,16 @@ def gateway(tmp_path,document,reject_archive=False):
         def getheader(self,name,default=None):return 'application/json' if name=='Content-Type' else default
     class Connection:
         sock=None
-        def request(self,*args,**kwargs):pass
-        def getresponse(self):return Reply()
+        def request(self,*args,**kwargs):
+            if requests is not None:requests.append((args,kwargs))
+        def getresponse(self):
+            if replies is None:return Reply()
+            reply=Reply();reply.read=lambda limit:json.dumps(replies.pop(0)).encode();return reply
         def close(self):pass
     def media(*args):
         calls.append((args[-2],args[-1]))
         if args[-2]=='archive' and reject_archive:raise RuntimeError('Registered media required')
-        return {'ok':True}
+        return media_result or {'ok':True}
     app=Flask(__name__);app.register_blueprint(native_owner_gateway_blueprint(sessions,registry,
         https_origin='https://montara.test',connect_worker=lambda *args:Connection(),media_worker=media))
     client=app.test_client();client.set_cookie(SESSION_COOKIE,session.token,domain='montara.test')
@@ -137,11 +140,11 @@ def test_session_cached_resources_delegate_without_whole_session_recovery(tmp_pa
 
 def test_cached_automatic_plan_does_not_rearchive_all_preview_sources(tmp_path):
     source='/var/lib/private/owner-a/Sessions/cccccccccccc/preview/2/tracks/Bass.wav'
-    doc={'id':'d'*12,'status':'ready','plan':{'tracks':[{'path':source}]},'analysis_cache_hit':True}
+    doc={'id':'d'*12,'status':'ready','plan':{'tracks':[{'path':source,'file':'Bass.wav'}]},'analysis_cache_hit':True}
     c,h,calls=gateway(tmp_path,doc,reject_archive=True)
     reply=c.post('/urano/v1/native/rpc/montara/mix',base_url='https://montara.test',headers=h,json={'tracks':[source]})
     assert reply.status_code==200 and reply.json==doc
-    assert calls==[('hydrate',[source])]
+    assert calls==[('hydrate',[source]),('hydrate',['@read:/montara/mix/'+('d'*12)+'/track/Bass.wav'])]
 
 
 def test_latest_recovery_reads_metadata_without_active_video_or_archive(tmp_path):
@@ -149,3 +152,37 @@ def test_latest_recovery_reads_metadata_without_active_video_or_archive(tmp_path
     for path in ['/montara/recovery/latest','/montara/session/latest','/montara/push/packs/latest']:
         assert c.get('/urano/v1/native/rpc'+path,base_url='https://montara.test',headers=h).status_code==200
     assert calls==[]
+
+
+def test_lazy_stage_resumes_after_broker_hydration_using_existing_engine_open(tmp_path):
+    project='/var/lib/private/owner-a/Projects/selected.zuckervid'
+    requests=[]
+    c,h,calls=gateway(tmp_path,{},media_result={'ok':True,'active_project':project},
+        replies=[{'status':'idle'},{'status':'done','project_path':project},{'status':'done','project_path':project}],requests=requests)
+    reply=c.get('/urano/v1/native/rpc/api/v1/wizard/status',base_url='https://montara.test',headers=h)
+    assert reply.status_code==200 and reply.json['project_path']==project
+    assert calls==[('hydrate',['@active'])]
+    assert [r[0]for r in requests]==[('GET','/api/v1/wizard/status'),('POST','/api/v1/wizard/projects/open'),('GET','/api/v1/wizard/status')]
+    assert json.loads(requests[1][1]['body'])=={'path':project}
+
+
+def test_late_stage_poll_cannot_change_active_project(tmp_path):
+    project='/var/lib/private/owner-a/Projects/previous.zuckervid';requests=[]
+    c,h,calls=gateway(tmp_path,{'status':'idle'},media_result={'ok':True,'active_project':project},requests=requests)
+    reply=c.get('/urano/v1/native/rpc/api/v1/wizard/status?project_id='+project,base_url='https://montara.test',headers=h)
+    assert reply.status_code==200
+    assert calls==[('hydrate',[project])]
+    assert len(requests)==1 and requests[0][0][0]=='GET'
+
+
+def test_explicit_project_open_does_not_recover_old_active_video(tmp_path):
+    project='/var/lib/private/owner-a/Projects/selected.zuckervid'
+    c,h,calls=gateway(tmp_path,{'project_path':project})
+    assert c.post('/urano/v1/native/rpc/api/v1/wizard/projects/open',base_url='https://montara.test',headers=h,json={'path':project}).status_code==200
+    assert calls==[('hydrate',[project])]
+
+
+def test_music_upload_setup_does_not_recover_active_video(tmp_path):
+    c,h,calls=gateway(tmp_path,{'chunk_bytes':4*1024**2})
+    assert c.get('/urano/v1/native/rpc/montara/uploads',base_url='https://montara.test',headers=h).status_code==200
+    assert calls==[('hydrate',[])]

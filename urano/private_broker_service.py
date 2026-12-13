@@ -135,6 +135,7 @@ class DemoBroker:
         # cgroup, PID, socket ownership and SO_PEERCRED. Close the proof FD:
         # media data never travels over the broker control socket.
         proof=self.editor_connect_owner(owner_id,project_id,generation)
+        started=time.monotonic()
         try:
             media=self.owner_media(owner_id,project_id)
             if media is None:raise RuntimeError('Private cloud storage not configured')
@@ -144,6 +145,7 @@ class DemoBroker:
                 relative=str(supplied.relative_to(media._root)) if supplied.is_absolute()else str(supplied)
                 return dict(ok=True,**media.retire_project(relative))
             paths=[]
+            active_project=None
             for value in references:
                 if value.startswith('@read:'):
                     if action!='hydrate':raise ValueError('Read selection cannot archive or retire')
@@ -157,6 +159,7 @@ class DemoBroker:
                         selected_path=Path(selected)
                         relative=str(selected_path.relative_to(media._root))
                         paths.append(media._media_path(relative))
+                        active_project=str(paths[-1])
                     continue
                 supplied=Path(value)
                 relative=str(supplied.relative_to(media._root)) if supplied.is_absolute()else value
@@ -171,7 +174,11 @@ class DemoBroker:
                 runtime=Path('/run')/unit
                 uid,gid=runtime.stat().st_uid,runtime.stat().st_gid
                 if uid<=0 or uid!=media._root.stat().st_uid:raise ValueError('Owner filesystem identity mismatch')
-                return dict(ok=True,**result)
+                import logging
+                logging.getLogger('montara.private_media').info(
+                    'PRIVATE_MEDIA_RECOVERY files=%d bytes=%d elapsed_ms=%.1f',
+                    result['files'],result['bytes'],(time.monotonic()-started)*1000)
+                return dict(ok=True,**result,**({'active_project':active_project} if active_project else {}))
             if action!='archive':raise ValueError('Invalid media operation')
             selected=[]
             for path in paths:
@@ -228,18 +235,18 @@ class DemoBroker:
         if getattr(self,'private_media_factory',None) is not None:
             if self.ledger.unverified_for_owner(owner_id):raise BusyOwner('Owner has unfinished work')
             media=self.owner_media(owner_id,project_id)
-            if media is not None:
-                settings=media._root/'config.json'
-                selected=json.loads(settings.read_text()).get('last_project_path') if settings.exists() else None
-                if selected:
-                    try:media.hydrate_workspace([selected])
-                    except Exception:raise RuntimeError("Private cloud recovery unavailable") from None
+            if media is None:raise RuntimeError('Private Owner storage unavailable')
+            # Admission verifies the Owner catalogue, not the last video. Music
+            # and Stage share this worker; recover inputs for the authenticated
+            # operation in media_owner, after its context is actually known.
         lease=self.ledger.start_trusted(owner_id,project_id)
         unit=self.ledger.reserve_target_unit(lease)
         try:
             props=fixed_launch_properties(unit,self.bundle,jm_bundle=self.jm_bundle,
                                           resources=self.resources,
                                           owner_id=owner_id if self.jm_bundle is not None else None)
+            if getattr(self,'private_media_factory',None) is not None:
+                props=(*props,'Environment=MONTARA_JM_DEFER_VIDEO_RECOVERY=1')
             command=["/usr/bin/systemd-run","--system","--no-block","--collect",
                 "--quiet","--unit="+unit]
             for prop in props:

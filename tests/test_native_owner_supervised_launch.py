@@ -121,6 +121,27 @@ class NativeOwnerSupervisedLaunchTests(unittest.TestCase):
         cmd = self.calls[0]
         self.assertEqual(cmd[cmd.index("-u") + 1], SMART_PILOT_WORKER)
 
+    def test_r2_admission_verifies_owner_without_recovering_previous_video(self):
+        from unittest.mock import Mock
+        media=Mock()
+        self.broker.private_media_factory=lambda:media
+        self.broker.owner_media=Mock(return_value=media)
+        with patch('urano.private_broker_service.cmd',side_effect=self.record_systemd_command), patch(
+                'urano.private_broker_service.Path.read_text',new=self.fake_ready):
+            self.broker.demo_start('owner-a',WORKSPACE)
+        media.hydrate_workspace.assert_not_called()
+        self.assertEqual(self.broker.owner_media.call_count,2)
+        self.assertIn('Environment=MONTARA_JM_DEFER_VIDEO_RECOVERY=1',self.calls[0])
+
+    def test_missing_owner_catalogue_cannot_start_lazy_worker(self):
+        from unittest.mock import Mock
+        self.broker.private_media_factory=lambda:None
+        self.broker.owner_media=Mock(return_value=None)
+        with patch('urano.private_broker_service.cmd') as launch:
+            with self.assertRaisesRegex(RuntimeError,'Owner storage'):
+                self.broker.demo_start('owner-a',WORKSPACE)
+        launch.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -466,3 +466,37 @@ def test_host_read_selection_restores_resources_for_worker_without_r2_client(tmp
   with pytest.raises(R2StorageConfigurationError):s.read_operation_paths(target)
  (work/'preview-cache.json').write_text(json.dumps({'key':'../foreign'}))
  with pytest.raises(R2StorageConfigurationError):s.read_operation_paths('/montara/mix/'+('c'*12)+'/track/Bass.wav')
+
+
+def test_full_readback_verifies_without_creating_second_disk_copy(tmp_path,monkeypatch):
+ import io
+ root=tmp_path/'owner';s=setup(root);source=root/'Music/output.mp3';source.parent.mkdir();source.write_bytes(b'finished mix')
+ def no_disk_copy(*args,**kwargs):raise AssertionError('Verification must not materialize a second copy')
+ monkeypatch.setattr(s,'processing_file',no_disk_copy)
+ assert s.archive_workspace_media(source)['sha256']==hashlib.sha256(b'finished mix').hexdigest()
+ assert s.checkpoint_workspace(idle=lambda:True)['files']==1 and not source.exists()
+ # Correct HEAD metadata cannot authorize eviction if the actual body differs.
+ source.write_bytes(b'changed mix');body=io.BytesIO(b'corrupt mix')
+ monkeypatch.setattr(s._client,'get_object',lambda **kw:{'Body':body})
+ with pytest.raises(R2StorageConfigurationError,match='integrity'):
+  s.checkpoint_workspace(idle=lambda:True)
+ assert source.read_bytes()==b'changed mix' and body.closed
+ assert not list(root.glob('montara-r2-job-*'))
+
+
+def test_required_batch_uses_at_most_two_streams_and_joins_before_return(tmp_path,monkeypatch):
+ import threading,time
+ root=tmp_path/'owner';s=setup(root);folder=root/'Music';folder.mkdir()
+ for i in range(5):(folder/(str(i)+'.wav')).write_bytes(bytes([i])*100)
+ s.checkpoint_workspace(idle=lambda:True)
+ original=s.download_file;lock=threading.Lock();running=peak=0
+ def download(*args,**kwargs):
+  nonlocal running,peak
+  with lock:running+=1;peak=max(peak,running)
+  try:time.sleep(.02);return original(*args,**kwargs)
+  finally:
+   with lock:running-=1
+ monkeypatch.setattr(s,'download_file',download)
+ assert s.hydrate_workspace([folder])=={'files':5,'bytes':500}
+ assert peak==2 and running==0
+ assert sorted(p.read_bytes()[0] for p in folder.glob('*.wav'))==list(range(5))

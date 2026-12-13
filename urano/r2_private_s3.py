@@ -435,7 +435,7 @@ class PrivateR2S3Storage:
             if receipt['sha256']!=sha.hexdigest() or (original.st_ino,original.st_size,original.st_mtime_ns)!=(after.st_ino,after.st_size,after.st_mtime_ns):
                 raise R2StorageConfigurationError('media changed while archiving; retry')
             receipt['mtime_ns']=original.st_mtime_ns
-            with self.processing_file(key,sha256=receipt['sha256'],size=receipt['size'],scratch=self._root):pass
+            self.verify_remote_file(key,sha256=receipt['sha256'],size=receipt['size'])
             data=self._catalogue();data['files'][relative]=receipt;self._save_catalogue(data)
             return receipt
 
@@ -525,8 +525,7 @@ class PrivateR2S3Storage:
                 # Full remote readback precedes any local deletion; HEAD alone
                 # is insufficient proof that a recoverable copy was saved.
                 if evict:
-                    with self.processing_file(key,sha256=receipt['sha256'],size=receipt['size'],scratch=self._root)as verified:
-                        pass
+                    self.verify_remote_file(key,sha256=receipt['sha256'],size=receipt['size'])
                 receipt['mtime_ns']=before.st_mtime_ns
                 data['files'][relative]=receipt;self._save_catalogue(data)
                 if evict:
@@ -586,7 +585,8 @@ class PrivateR2S3Storage:
             missing=[(r,self._media_path(r),data['files'][r])for r in wanted if not self._media_path(r).exists()]
             required=sum(v['size']for _,_,v in missing)
             if shutil.disk_usage(self._root).free<required+512*1024**2:raise R2StorageConfigurationError('insufficient processing scratch')
-            for relative,path,receipt in missing:
+            def restore(item):
+                relative,path,receipt=item
                 path.parent.mkdir(mode=0o700,parents=True,exist_ok=True)
                 self._media_path(relative)
                 self.download_file(receipt['key'],path,sha256=receipt['sha256'],size=receipt['size'])
@@ -602,6 +602,14 @@ class PrivateR2S3Storage:
                         if restored==self._root:break
                         self._media_path(str(restored.relative_to(self._root)))
                         os.chown(restored,owner.st_uid,owner.st_gid,follow_symlinks=False)
+            # Only this operation's required files, at most two bounded streams.
+            # Keep the Owner lock/generation barrier; no speculative prefetch.
+            if len(missing)>1:
+                from concurrent.futures import ThreadPoolExecutor
+                with ThreadPoolExecutor(max_workers=2,thread_name_prefix='jm-r2-read') as pool:
+                    list(pool.map(restore,missing))
+            else:
+                for item in missing:restore(item)
             self._require_primary_sources(projects,data,cold_allowed=False)
             return dict(files=len(missing),bytes=required)
 
@@ -654,6 +662,23 @@ class PrivateR2S3Storage:
         finally:
             response['Body'].close()
             os.unlink(name)
+
+    def verify_remote_file(self,key,*,sha256,size):
+        """Full readback without a second disk copy; never a HEAD-only receipt."""
+        self._key(key)
+        self._verify_head(key,size,sha256)
+        body=self._client.get_object(Bucket=self._bucket,Key=key)['Body']
+        try:
+            digest=hashlib.sha256();received=0
+            while True:
+                chunk=body.read(1024**2)
+                if not chunk:break
+                received+=len(chunk)
+                if received>size:raise R2StorageConfigurationError('object exceeds expected size')
+                digest.update(chunk)
+            if received!=size or digest.hexdigest()!=sha256:
+                raise R2StorageConfigurationError('download integrity mismatch')
+        finally:body.close()
 
     @contextmanager
     def processing_file(self,key,*,sha256,size,scratch):

@@ -440,12 +440,16 @@ def native_owner_gateway_blueprint(
             (re.fullmatch(r'/montara/session/[a-f0-9]{12}/(?:waveform|result/[1-9][0-9]{0,3})',upstream_path) or upstream_path in ('/montara/logo','/montara/branding')))
         metadata_only=session_status_metadata or save_mix_metadata or session_controls_metadata or session_plan_metadata or project_delete or (upstream_method=='GET' and
             re.fullmatch(r'/montara/(?:session|mix)/[a-f0-9]{12}',upstream_path))
+        recovered_active=None
         try:
             if media_worker is not None:
                 # A Music job has its own registered root. The active video
                 # project is not an input/output of that independent job.
                 product_job=re.match(r'/montara/(?:mix|master|session)/[a-f0-9]{12}(?:/|$)',upstream_path)
-                references=[] if product_job or (upstream_method=='POST' and upstream_path=='/montara/mix') else ['@active']
+                explicit_project=(upstream_path=='/api/v1/wizard/projects/open' or
+                    (upstream_path=='/api/v1/wizard/status' and 'project_id' in parse_qs(query)))
+                upload_operation=upstream_path=='/montara/uploads' or upstream_path.startswith('/montara/uploads/')
+                references=[] if product_job or explicit_project or upload_operation or (upstream_method=='POST' and upstream_path=='/montara/mix') else ['@active']
                 # A resumable upload may be complete but cold in R2, even
                 # when no project references it. The route has already passed
                 # the exact upload-id, method, Owner and generation checks.
@@ -489,11 +493,12 @@ def native_owner_gateway_blueprint(
                 # Retirement needs verified metadata/ownership, not recoverable
                 # recordings or every historical edit/cache JSON in the folder.
                 if not metadata_only:
-                    media_worker(token,csrf,workspace.workspace_id,int(generation),'hydrate',list(dict.fromkeys(references)))
+                    recovered=media_worker(token,csrf,workspace.workspace_id,int(generation),'hydrate',list(dict.fromkeys(references)))
+                    if isinstance(recovered,dict):recovered_active=recovered.get('active_project')
             failure_phase="worker_preflight"
-            def private_json(method,url):
+            def private_json(method,url,payload=None):
                 with closing(connect_worker(token,csrf,workspace.workspace_id,int(generation)))as proof:
-                    proof.request(method,url,body=b"{}"if method=="POST"else None,headers={"Content-Type":"application/json"})
+                    proof.request(method,url,body=json.dumps(payload or {}).encode()if method=="POST"else None,headers={"Content-Type":"application/json"})
                     response=proof.getresponse();data=response.read(_MAX_REPLY+1)
                     if response.status!=200 or len(data)>_MAX_REPLY:raise ValueError("Upload unavailable")
                     document=json.loads(data)
@@ -647,11 +652,34 @@ def native_owner_gateway_blueprint(
                 content_range=upstream.getheader("Content-Range")
                 accept_ranges=upstream.getheader("Accept-Ranges")
                 g._montara_stage_worker_done=time.monotonic()
+            if (recovered_active and upstream_method=='GET' and not query and
+                    upstream_path=='/api/v1/wizard/status' and code==200):
+                current=json.loads(reply)
+                if current.get('status')=='idle' and not current.get('project_path'):
+                    # The broker has recovered and validated the selected video.
+                    # Reuse Engine's normal open operation; Music never reaches
+                    # this branch. An explicit late project poll must not bind it.
+                    private_json('POST','/api/v1/wizard/projects/open',{'path':recovered_active})
+                    reply=json.dumps(private_json('GET',target)).encode()
         except (OSError,ValueError,TimeoutError,RuntimeError,HTTPException) as exc:
             import logging
             logging.getLogger("montara.private_gateway").warning(
                 "PRIVATE_EDITOR_FAILURE phase=%s category=%s",failure_phase,type(exc).__name__)
             return jsonify(error="Private original editor unavailable"),503
+        if (media_worker is not None and code==200 and upstream_method=='POST' and upstream_path=='/montara/mix'):
+            try:
+                document=json.loads(reply)
+                if document.get('analysis_cache_hit') is True and document.get('status')=='ready':
+                    from urllib.parse import quote
+                    job_id=document['id'];tracks=document['plan']['tracks']
+                    if not re.fullmatch('[a-f0-9]{12}',job_id) or not 1<=len(tracks)<=128:
+                        raise ValueError('Invalid Mixer plan')
+                    reads=['@read:/montara/mix/'+job_id+'/track/'+quote(track['file'],safe='') for track in tracks]
+                    # Recover the current requested preview as one bounded batch,
+                    # not fourteen redundant catalogue scans/serial R2 requests.
+                    for start in range(0,len(reads),32):
+                        media_worker(token,csrf,workspace.workspace_id,int(generation),'hydrate',reads[start:start+32])
+            except Exception:return jsonify(error='Private Mixer previews unavailable; retry.'),503
         if media_worker is not None and 200<=code<300 and upstream_path=='/api/v1/wizard/result':
             try:
                 # Downloading one finished MP4 must not checkpoint every old

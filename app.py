@@ -110,6 +110,11 @@ def create_montara_app(data_root: Path = DEFAULT_DATA, samples: bool = True):
     # Re-open this preview's last project after a worker restart, without rerunning it.
     last_path=Path(str(load_global_config().get("last_project_path") or data_root/'__none__')).expanduser().resolve()
     saved_project=str(last_path) if last_path.is_relative_to(data_root.resolve()) and (last_path/'project.json').is_file() else None
+    if os.environ.get('MONTARA_JM_DEFER_VIDEO_RECOVERY')=='1':
+        # Only the JM broker sets this trusted worker environment. Do not open
+        # a cold video (and migrate its metadata) before the operation's R2
+        # recovery. Stage resumes through its existing authenticated open API.
+        saved_project=None
     from show_editor_state import bind_editor_callbacks, register_editor_state
     bind_editor_callbacks()
     app = create_app(project_path=saved_project, dev=False)
