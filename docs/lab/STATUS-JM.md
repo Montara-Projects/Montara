@@ -1,40 +1,40 @@
 # STATUS — laboratorio Chema / JM
 Actualizado: 13/12/2026. Rama `fix/jm-companion-permission-timeout-20261211`.
+## Runtime público exclusivamente JM
+- Portal/broker y fuente JM: **31b3a18cc16c3a336491d8c2f3d3ad2df7b7b758**, bundle inmutable / 3.091 entradas verificadas.
+- Engine API ab348e8; renderer 2b02cab; Mixer f15ff91; Companion 0.6.16 / adaptador JM ad9169f73dca… intactos.
+- Broker 512 MiB / CPU200 % / 128 tareas; PrivateNetwork/DynamicUser y credenciales sólo en broker conservados.
+- MAIN, FER, Core, Golden References y perfiles/instalaciones Companion sin cambios.
 
-## Runtime público exclusivo JM
-- Portal/broker: **0297cb5b2e36dffc1948bbe8e729ce52b2201cc8**, sobre e509/f706/8f/6f/9fe.
-- Engine API ab348e8; renderer 2b02cab; Mixer vendor f15ff91; Companion 0.6.16 / perfil JM ad9169f73dca….
-- Bundle inmutable 3.088 entradas verificado sin privilegios; salud local/HTTPS 200 y TLS válido.
-- Broker 512 MiB / 200 % / 128 tareas; worker 6 GiB / 600 %, PrivateNetwork/DynamicUser intactos; otros perfiles sin cambios.
+## Mixer — medición real Brave, sesión Google existente
+- Copia aislada 13 canciones / 14 pistas, sin reimportar ni detectar; original intacto.
+- Reapertura fría desde 0 medios locales: **44,04→16,24 s (−63,1 %)**, n=1 por versión; meta <10 s pendiente.
+- Peticiones de apertura: 24 HTTP +1 intento anterior → **15 HTTP** (POST mix +14 pistas), cero fallos HTTP.
+- Preparación/análisis/Opus válidos reutilizados; hash PCM **354 ms**, análisis **0 ms / cache hit**.
+- Copias de navegador: **10.483.500 B** /14 pistas; decode máximo 1.206 ms; respuesta visual 37,4 ms.
+- Caché navegador: **244,9 ms**, nuevo n=1. Save 0,82 s / Apply All 0,90 s anteriores conservados, sin repetir.
+- Primera creación de nuevas cachés: 34,53 s en 64d6 intermedio; no atribuirla al candidato final.
 
-## Brave habitual + HTTPS + Companion — PASS funcional de esta ruta
-- Sesión Google existente, copia real: 13 canciones / 14 pistas / 53:44, sin reimportar ni detectar.
-- Export real en 8f: canción 82,5 s / 14 originales locales, pan/ganancias/EQ/FX; DSP 63,6 s y progreso real.
-- Cero POST originales/segment; sólo MP3 final hacia JM/R2. No certifica exportación de las trece canciones.
-- Download real: 3.302.921 bytes / SHA f016ec232833…; estéreo 44,1 kHz / 82,500 s; decode completo PASS.
-- Evicción/readback R2; reapertura gen54 en 0297 y recuperación HTTPS del mismo SHA, sin render nuevo.
-- Trece mezclas coinciden con los controles; resultado QA conservado; ninguna petición fallida en 0297.
+## Render local + progreso — PASS de esta ruta
+- Una canción de 82,5 s /14 originales; primer frame visible **58,3 ms**; Native HTTP200 en 78,19 s.
+- Fases reales: preparación, DSP, mastering, codificación, recepción, persistencia y resultado.
+- 14 barras verdes tras recibir MP3 completo (80,54 s); Completed tras persistir (115,99 s).
+- **Cero originales/segment enviados; sólo MP3 3.302.921 B**, SHA f016ec232833… idéntico al ya descargado/decodificado.
+- 152 sondeos locales: 150 HTTP200 +2 HTTP404 previos al registro del job; no afirmar cero HTTP404 del render.
+- Tres intentos activity rechazados antes de HTTP: incidencia anterior no bloqueante, sin abrir rutas indiscriminadas.
 
-## Rendimiento y correcciones medidas
-- f706: Save completo 700–926 ms / mediana 819 ms / n=5; Apply All 898 ms / un POST / 13 canciones.
-- Feedback 1–3,2 ms; Mixer cacheado 194–256 ms / n=5, mediciones f706 cuyo cliente/handler sigue vigente.
-- e509 retira chown redundante del catálogo, conserva permisos de archivos restaurados y prueba de UID.
-- 0297 limita Music a su job; songs/local-plan son metadatos. Vídeo, recibos y permisos siguen verificados.
-- Mixer frío: e509 80,16 s → 0297 **44,04 s**, n=1 por candidato; 14/14 pistas HTTP200.
-- Owner mediana de 14 pistas: 15,44 s → 2,55 s. POST songs 12,01 s → 736 ms; GET local-plan 5,52 s → 617 ms.
-- API real en Brave, JSON incluido: songs 1,04 s / plan 618 ms / pins coincidentes; MP3 existente 8,13 s / mismo SHA.
-- 0297: **62 tests+4 subtests PASS Mac/Linux**; e509 48/48; 13 JS anteriores reutilizados, sin repetir DSP.
-- Fluidez global parcial: primera carga 44 s; actividad real del render <500 ms no certificada en 0297.
+## QA, recursos y cierre
+- **110 tests +4 subtests Python /14 JS PASS Mac y Linux**; no es nueva suite global e2e_journey ni aceptación humana.
+- Broker current hasta512 MiB / eventos max3.589 / cero OOM; worker peak194 MiB; sin ampliar recursos.
+- Mac Companion+descendientes directos: CPU muestreada286,9 % / RSS1.288,5 MiB; no árbol completo.
+- Gen58 stopped / PID0 / cgroup ausente / cero reservas, medios temporales gestionados y descargas R2 pendientes.
+- Original: 13 mezclas /2 resultados, JSON idéntico; QA:13/1; Resume latest restaurado al original.
+- Backup consistente SQLite/config/metadatos; rollback compatible **0297cb5 ejecutado y preparado**, sin restaurar DB ni borrar R2.
+- Candidatos64d6/50dd tuvieron recuperación fría incorrecta; b532 incompleto revirtió automáticamente; no son rollback.
+- Constructor final publica tras verificar inventario; activación valida release antes de detener servicios. Disco16,5 GiB libre.
 
-## Cierre, conservación y reversión
-- Gen 45–54 stopped al finalizar; cero reservas/PID0/cgroups ausentes; cierres por Owner, nunca forzados.
-- Original idéntico: 13 mezclas / 2 resultados. QA conservada; Resume latest vuelve al original.
-- Gen 54: cero medios gestionados locales / temporales R2; recibo final SHA/tamaño correcto.
-- Backups consistentes SQLite / configuración / 3.865 JSON previos + 4 metadatos críticos por candidato.
-- Rollback a e509 preparado/compilado; no restaura DB antiguas ni borra R2.
-- VM arrancada con autorización tras encontrarla detenida; autoapagado intacto, unos 18 GiB libres / cero OOM.
-
-## Continuación exacta y alcance
-- [Informe/evidencias](JM_9FE_ACTIVATION_20261212.md): perfilar validación/recuperación R2 restante sin quitar controles.
-- Medir preparación en próxima exportación necesaria; no repetir importación/mezcla certificadas.
-- MAIN, FER, Core, Golden References, VFR eb9411f y Companion habitual sin modificaciones.
+## Pendiente concreto
+- Arranque demo_start aún hidrata el vídeo activo antes de Music; no declarar cero recuperación innecesaria global.
+- Medir file/anon y reducir esa hidratación con regresión focalizada Stage antes de paralelizar/prefetch o aumentar RAM.
+- Prefetch desactivado: la preparación de otra canción invalida el excerpt activo y no hay beneficio/margen acreditado.
+- [Informe, comandos, evidencias y recuperación](JM_MIXER_PERFORMANCE_20261213.md). Sin comenzar cambios pendientes del Engine.

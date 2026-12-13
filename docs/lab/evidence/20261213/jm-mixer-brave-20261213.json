@@ -1,0 +1,306 @@
+{
+  "release": "31b3a18cc16c3a336491d8c2f3d3ad2df7b7b758",
+  "date": "2026-12-13",
+  "scope": "Real normal Brave; existing Google session; isolated 13-song/14-track copy; no new import/detection. Numeric records transcribed from DevTools and authenticated runtime diagnostics; no private names or identifiers.",
+  "cold": {
+    "baseline_managed_local_media": 0,
+    "ready_ms": 16240,
+    "feedback_ms": 37.4,
+    "requests": 15,
+    "http_errors": 0,
+    "prepare_requests": 0,
+    "mix_post": {
+      "status": 200,
+      "fetch_ms": 4995.6,
+      "server_timing": {
+        "owner_ms": 4302.1,
+        "broker_ms": 13.5,
+        "engine_ms": 374.8
+      },
+      "analysis_cache_hit": true,
+      "source_hash_ms": 354.2,
+      "analysis_ms": 0,
+      "tracks": 14
+    },
+    "track_requests": 14,
+    "track_fetch_median_ms": 4385.2,
+    "track_fetch_max_ms": 7231.7,
+    "compressed_bytes": 10483500,
+    "decode_max_ms": 1206.2,
+    "decoded_tracks": 14,
+    "baseline_requests": {
+      "attempts": 25,
+      "http_requests": 24,
+      "track_requests": 14,
+      "scope": "same click-to-ready window in existing 0297 evidence"
+    },
+    "improvement_percent": 63.1
+  },
+  "warm": {
+    "ready_ms": [
+      244.9
+    ],
+    "samples": 1,
+    "scope": "real Back then same Mixer button; existing browser cache"
+  },
+  "render": {
+    "selected_songs": 1,
+    "song_seconds": 82.5,
+    "tracks": 14,
+    "visible_first_paint_ms": 58.3,
+    "visible_first_paint": true,
+    "native_fetch_ms": 78193.1,
+    "native_status": 200,
+    "original_segment_or_originals_requests": 0,
+    "uploaded_result_bytes": 3302921,
+    "native_progress_requests": 152,
+    "native_progress_statuses": {
+      "200": 150,
+      "404": 2
+    },
+    "transient_progress_404_ms": [
+      2317,
+      2829
+    ],
+    "all_tracks_green_at_ms": 80536.4,
+    "result_completed_at_ms": 115986.3,
+    "result_complete_after_persistence": true,
+    "close": "stopped",
+    "phases": [
+      {
+        "phase": "Checking saved mix",
+        "ms": 6,
+        "green": 0
+      },
+      {
+        "phase": "first-paint",
+        "ms": 58
+      },
+      {
+        "phase": "Locating local tracks",
+        "ms": 1598,
+        "green": 0
+      },
+      {
+        "phase": "Recovering mix plan",
+        "ms": 1621,
+        "green": 0
+      },
+      {
+        "phase": "Queued",
+        "ms": 3354,
+        "green": 0
+      },
+      {
+        "phase": "Preparing audio",
+        "ms": 3870,
+        "green": 0
+      },
+      {
+        "phase": "16%",
+        "ms": 9520,
+        "green": 0
+      },
+      {
+        "phase": "Mixing DSP",
+        "ms": 54152,
+        "green": 0
+      },
+      {
+        "phase": "Mastering",
+        "ms": 61482,
+        "green": 0
+      },
+      {
+        "phase": "Encoding MP3",
+        "ms": 73323.5,
+        "green": 0
+      },
+      {
+        "phase": "Receiving mix",
+        "ms": 80019.1,
+        "green": 0
+      },
+      {
+        "phase": "Saving verified result",
+        "ms": 80536.4,
+        "green": 14
+      },
+      {
+        "phase": "Completed",
+        "ms": 115986.3,
+        "green": 14
+      }
+    ]
+  },
+  "preservation": {
+    "saved_mixes_unchanged": true,
+    "song_metadata_unchanged": true,
+    "original_concert_json_unchanged": true,
+    "qa_mixes": 13,
+    "qa_results": 1,
+    "original_mixes": 13,
+    "original_results": 2,
+    "result_sha256": "f016ec23283322a12db18761301f35bed155bfdaa958ed7f5bcb46ffe7f1eb7b",
+    "result_bytes": 3302921,
+    "matches_previously_downloaded_and_decoded_mp3": true,
+    "new_browser_download_performed": false
+  },
+  "final_close": {
+    "generation": 58,
+    "state": "stopped",
+    "active_reservations": 0,
+    "pid": 0,
+    "cgroup_absent": true,
+    "managed_local_media": 0,
+    "r2_download_temporaries": 0,
+    "resume_latest_restored_to_original": true
+  },
+  "limits": {
+    "cold_under_10_seconds": false,
+    "browser_warm_under_500_ms": true,
+    "render_feedback_under_500_ms": true,
+    "speculative_prefetch_enabled": false,
+    "new_global_journey_suite_run": false,
+    "manual_acceptance_new": false,
+    "known_browser_activity_requests_rejected_before_http": 3,
+    "resource_monitor_scope": "cgroup counters plus ps Companion/direct children; not grandchildren or per-FFmpeg CPU"
+  },
+  "native_resources": {
+    "samples": 80,
+    "interval_sec": 2,
+    "cpu_peak_pct": 286.9,
+    "rss_peak_mib": 1288.5,
+    "direct_child_samples": 31,
+    "direct_child_cpu_peak_pct": 286.9,
+    "direct_child_rss_peak_mib": 1255.8,
+    "scope": "Companion PID plus direct children; no grandchildren; ps sampled metrics"
+  },
+  "vm_resources": {
+    "resources-certified.jsonl": {
+      "broker": {
+        "samples": 420,
+        "memory_current_max_mib": 511.4,
+        "memory_peak_mib": 513.2,
+        "cpu_peak_pct_2s": 100.3,
+        "cpu_total_seconds": 15.55,
+        "events_first": {
+          "low": "0",
+          "high": "0",
+          "max": "0",
+          "oom": "0",
+          "oom_kill": "0",
+          "oom_group_kill": "0",
+          "sock_throttled": "0"
+        },
+        "events_last": {
+          "low": "0",
+          "high": "0",
+          "max": "183",
+          "oom": "0",
+          "oom_kill": "0",
+          "oom_group_kill": "0",
+          "sock_throttled": "0"
+        }
+      },
+      "job": {
+        "samples": 395,
+        "memory_current_max_mib": 106.0,
+        "memory_peak_mib": 113.9,
+        "cpu_peak_pct_2s": 82.8,
+        "cpu_total_seconds": 3.75,
+        "events_first": {
+          "low": "0",
+          "high": "0",
+          "max": "0",
+          "oom": "0",
+          "oom_kill": "0",
+          "oom_group_kill": "0",
+          "sock_throttled": "0"
+        },
+        "events_last": {
+          "low": "0",
+          "high": "0",
+          "max": "0",
+          "oom": "0",
+          "oom_kill": "0",
+          "oom_group_kill": "0",
+          "sock_throttled": "0"
+        }
+      }
+    },
+    "resources-render.jsonl": {
+      "broker": {
+        "samples": 90,
+        "memory_current_max_mib": 512.0,
+        "memory_peak_mib": 514.5,
+        "cpu_peak_pct_2s": 100.2,
+        "cpu_total_seconds": 37.54,
+        "events_first": {
+          "low": "0",
+          "high": "0",
+          "max": "183",
+          "oom": "0",
+          "oom_kill": "0",
+          "oom_group_kill": "0",
+          "sock_throttled": "0"
+        },
+        "events_last": {
+          "low": "0",
+          "high": "0",
+          "max": "3589",
+          "oom": "0",
+          "oom_kill": "0",
+          "oom_group_kill": "0",
+          "sock_throttled": "0"
+        }
+      },
+      "job": {
+        "samples": 55,
+        "memory_current_max_mib": 119.8,
+        "memory_peak_mib": 194.0,
+        "cpu_peak_pct_2s": 55.6,
+        "cpu_total_seconds": 1.81,
+        "events_first": {
+          "low": "0",
+          "high": "0",
+          "max": "0",
+          "oom": "0",
+          "oom_kill": "0",
+          "oom_group_kill": "0",
+          "sock_throttled": "0"
+        },
+        "events_last": {
+          "low": "0",
+          "high": "0",
+          "max": "0",
+          "oom": "0",
+          "oom_kill": "0",
+          "oom_group_kill": "0",
+          "sock_throttled": "0"
+        }
+      }
+    }
+  },
+  "io_scope": {
+    "network": "whole VM, not exclusively attributable to JM",
+    "cold_observation_rx_bytes": 530115883,
+    "cold_observation_tx_bytes": 17732148,
+    "render_close_rx_bytes": 1285353645,
+    "render_close_tx_bytes": 5023320,
+    "broker_render_close_disk_device": "8:0",
+    "broker_render_close_read_bytes": 750321664,
+    "broker_render_close_write_bytes": 1422340096,
+    "vm_load1_cold_max": 0.36,
+    "vm_load1_render_close_max": 0.51,
+    "vm_disk_free_gib_final": 16.5
+  },
+  "tests": {
+    "python_mac": 110,
+    "python_linux": 110,
+    "python_subtests_each": 4,
+    "node_mac": 14,
+    "node_linux": 14,
+    "full_journey_suite_run": false
+  }
+}
