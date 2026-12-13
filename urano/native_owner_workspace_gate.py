@@ -176,7 +176,8 @@ class NativeOwnerWorkspaceGate:
         # every track here serializes polling and the Save Mix preflight.
         # Track/FX/result handlers still require the normal media recovery.
         status_only=(environ.get('REQUEST_METHOD')=='GET' and
-            (re.fullmatch(r'/montara/(?:session|mix)/[a-f0-9]{12}',environ.get('PATH_INFO','')) or
+            (environ.get('PATH_INFO') in ('/montara/session/latest','/montara/recovery/latest','/montara/push/packs/latest') or
+             re.fullmatch(r'/montara/(?:session|mix)/[a-f0-9]{12}',environ.get('PATH_INFO','')) or
              re.fullmatch(r'/montara/session/[a-f0-9]{12}/local-plan',environ.get('PATH_INFO',''))))
         if self.private_media is None or deleting or status_only:
             return self._dispatch(environ,start_response)
@@ -221,7 +222,7 @@ class NativeOwnerWorkspaceGate:
                         needed.append(self.root/'library')
                     if environ.get('REQUEST_METHOD')=='GET' and (
                             re.fullmatch(r'/montara/mix/[a-f0-9]{12}/track/[^/]+',path) or
-                            re.fullmatch(r'/montara/session/[a-f0-9]{12}/(?:waveform|result/[1-9][0-9]{0,3})',path) or path=='/montara/logo'):
+                            re.fullmatch(r'/montara/session/[a-f0-9]{12}/(?:waveform|result/[1-9][0-9]{0,3})',path) or path in ('/montara/logo','/montara/branding')):
                         query=environ.get('QUERY_STRING','')
                         needed=self.private_media.read_operation_paths(path+('?format=wav' if query=='format=wav' else ''))
                     # Keep the workspace lock and the normal handler's

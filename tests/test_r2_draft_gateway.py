@@ -142,3 +142,10 @@ def test_cached_automatic_plan_does_not_rearchive_all_preview_sources(tmp_path):
     reply=c.post('/urano/v1/native/rpc/montara/mix',base_url='https://montara.test',headers=h,json={'tracks':[source]})
     assert reply.status_code==200 and reply.json==doc
     assert calls==[('hydrate',[source])]
+
+
+def test_latest_recovery_reads_metadata_without_active_video_or_archive(tmp_path):
+    c,h,calls=gateway(tmp_path,{'status':'done','id':'c'*12,'preview_tracks':['/var/lib/private/owner-a/Sessions/cccccccccccc/preview/1/tracks/Bass.wav']},reject_archive=True)
+    for path in ['/montara/recovery/latest','/montara/session/latest','/montara/push/packs/latest']:
+        assert c.get('/urano/v1/native/rpc'+path,base_url='https://montara.test',headers=h).status_code==200
+    assert calls==[]

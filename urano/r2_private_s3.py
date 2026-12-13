@@ -331,7 +331,7 @@ class PrivateR2S3Storage:
             if not source.is_absolute() or not source.is_relative_to(work) or '..'in source.parts:
                 raise R2StorageConfigurationError('invalid Session result source')
             return [self._media_path(str(source.relative_to(self._root)))]
-        if target=='/montara/logo':return [self._media_path('Branding')]
+        if target in ('/montara/logo','/montara/branding'):return [self._media_path('Branding')]
         raise R2StorageConfigurationError('unsupported private read selection')
 
     def _object_key(self,relative,sha):

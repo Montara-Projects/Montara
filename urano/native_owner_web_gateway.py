@@ -424,7 +424,8 @@ def native_owner_gateway_blueprint(
             re.fullmatch(r'/montara/session/[a-f0-9]{12}/save-mix',upstream_path) and
             isinstance(value.get('mix'),dict) and not value['mix'].get('reference'))
         session_status_metadata=(upstream_method=='GET' and
-            re.fullmatch(r'/montara/session/[a-f0-9]{12}',upstream_path))
+            (re.fullmatch(r'/montara/session/[a-f0-9]{12}',upstream_path) or
+             upstream_path in ('/montara/session/latest','/montara/recovery/latest','/montara/push/packs/latest')))
         session_controls_metadata=(upstream_method=='POST' and
             re.fullmatch(r'/montara/session/[a-f0-9]{12}/songs',upstream_path))
         mixer_analysis_metadata=(upstream_method=='POST' and upstream_path=='/montara/mix')
@@ -436,8 +437,8 @@ def native_owner_gateway_blueprint(
         worker_track_recovery=(upstream_method=='GET' and
             re.fullmatch(r'/montara/mix/[a-f0-9]{12}/track/[^/]+',upstream_path))
         worker_session_recovery=(upstream_method=='GET' and
-            (re.fullmatch(r'/montara/session/[a-f0-9]{12}/(?:waveform|result/[1-9][0-9]{0,3})',upstream_path) or upstream_path=='/montara/logo'))
-        metadata_only=save_mix_metadata or session_controls_metadata or session_plan_metadata or project_delete or (upstream_method=='GET' and
+            (re.fullmatch(r'/montara/session/[a-f0-9]{12}/(?:waveform|result/[1-9][0-9]{0,3})',upstream_path) or upstream_path in ('/montara/logo','/montara/branding')))
+        metadata_only=session_status_metadata or save_mix_metadata or session_controls_metadata or session_plan_metadata or project_delete or (upstream_method=='GET' and
             re.fullmatch(r'/montara/(?:session|mix)/[a-f0-9]{12}',upstream_path))
         try:
             if media_worker is not None:
