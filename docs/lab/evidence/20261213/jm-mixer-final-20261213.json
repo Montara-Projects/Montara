@@ -183,5 +183,15 @@
     "First warm reopen exceeded 500 ms; recorded, not hidden.",
     "Desktop CPU/RAM aggregates include other user Brave windows.",
     "No new native render or Engine precision certification in this Mixer block."
-  ]
+  ],
+  "fixture_incidents": [
+    "Initial Music driver used different track types from the browser: legitimate HTTP202 cache miss, driver corrected to actual UI types without changing product expectations.",
+    "Initial Linux JS test folder lacked full-session.js; fixture completed before final successful suite.",
+    "Initial DevTools timing probe syntax error fixed before measurement."
+  ],
+  "next_engine_probe": {
+    "remote_compare_status": 404,
+    "ancestry_confirmed": false,
+    "advanced_precision_tests_run": false
+  }
 }

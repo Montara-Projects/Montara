@@ -36,3 +36,4 @@ Actualizado: 13/12/2026. Rama `fix/jm-companion-permission-timeout-20261211`.
 - Referencia funcional Mixer/Full Session6f94ea8; objetivo frío PASS; pico cache607ms documentado.
 - [Informe y recuperación](JM_MIXER_FINAL_20261213.md), [evidencias](evidence/20261213/jm-mixer-final-20261213.json).
 - Siguiente fase separada: gate Linux/ancestralidad retime plano y contratos360/VFR/velocidad; no se cambiaron pins.
+- Consulta remota cd7bc764…ab348e8:404, ancestralidad no confirmada; recuperar referencia antes del gate Linux.

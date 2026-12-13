@@ -66,6 +66,10 @@ Cierre final por Owner: generación64 stopped, cgroup ausente,0reservas/medios g
 
 [Datos numéricos saneados](evidence/20261213/jm-mixer-final-20261213.json). Logs completos, inventarios y backups quedan privados.
 
+## Incidencias del ensayo, no ocultadas
+
+El primer driver Music utilizó tipos guardados diferentes de los que emitía la interfaz y obtuvo un cache miss legítimo (HTTP202); se corrigió el driver usando los tipos reales del navegador y contrastando la clave, sin forzar un hit en producto. El primer arranque del test JS Linux no tenía su fixture `full-session.js`; se completó esa copia y se ejecutó la suite final. Una primera sonda DevTools tenía un error de sintaxis y se corrigió antes de medir. No se eliminaron tests, ampliaron timeouts ni ocultaron estas incidencias mediante mocks de aceptación.
+
 ## Pruebas focalizadas
 
 71 pruebas Python y 9 subpruebas PASS en Mac y Linux:
@@ -95,3 +99,5 @@ Durante una pausa se encontró la VM detenida; se inició la misma instancia con
 Se conserva esta combinación como **referencia funcional acotada Mixer/Full Session**: objetivo frío <10s acreditado, mediana de caché <500ms y pico inicial607ms explícitamente registrado. No se modifica el catálogo Golden ni se proclama un SLA o la certificación global de Montara.
 
 No se mezclan cambios de Engine con este bloque. Se retomó el runbook [precisión/exportación](JM_D_PRECISION_CERTIFICATION_20261208.md): siguiente gate, comprobar ancestralidad y validación Linux del retime plano documentado, después contratos360, VFR/offsets y velocidades. No repetir CFR30 ya certificado ni declarar esas pruebas avanzadas PASS sin ejecutarlas. La cola de preparación de otras canciones sigue desactivada.
+
+La consulta remota de comparación `cd7bc764…ab348e8` devolvió HTTP404. No permite deducir ancestralidad; recuperar/verificar la referencia de esa fase antes del gate Linux. Ninguna prueba avanzada de precisión se declara ejecutada por este sondeo.
