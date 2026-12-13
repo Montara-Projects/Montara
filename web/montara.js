@@ -1733,8 +1733,10 @@ async function openMixer(sessionTracks = null, restoredProject = null, previewKe
   try { await loadBuffers(); } finally { dance2(); }
   // A restored valid analysis already has final faders. Do not replay the
   // initial analysis animation; restore the DOM after the loading indicator.
-  if (ready.analysis_cache_hit === true) renderStrips();
-  else await animateMixFaders();
+  if (ready.analysis_cache_hit === true) {
+    renderStrips();
+    for (const id of ['#playMix','#resetMix','#mixBack']) $(id).disabled = false;
+  } else await animateMixFaders();
   $("#mixStatus").classList.add("done");
   $("#mixStatusText").textContent = "Auto-mix ready. Faders start where Montara put them.";
   $("#transport").hidden = false;
