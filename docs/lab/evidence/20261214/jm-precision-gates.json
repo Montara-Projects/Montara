@@ -1,0 +1,51 @@
+{
+  "date": "2026-12-14",
+  "stable_jm": "6f94ea8bfe36adf1ea2a6ec7eac3b8654160d9ee",
+  "stable_tag": "jm-mixer-full-session-stable-6f94ea8",
+  "ancestry": {
+    "base": "cd7bc764e90f14bb4e6f2c0fac86bdf7b7be9060",
+    "head": "ab348e8f77f397e03cea2006343bdacb3347601c",
+    "github_status": "ahead",
+    "ahead_by": 1
+  },
+  "engine_candidate": "eb9411f8fdf0ad3f501c964a9d2a7a70a1e46573",
+  "engine_test_commit": "c6fc57f46855736c7c956bc31f951eaa01bf01ba",
+  "renderer": "2b02cab44cd2619eaaac423b13dd6a1aee6b5809",
+  "vfr": {
+    "pts_start_seconds": 1.25,
+    "source_intervals_ms": [
+      33,
+      67
+    ],
+    "cut_starts_seconds": [
+      0.6,
+      1.1
+    ],
+    "speeds": [
+      0.5,
+      1.0,
+      2.0
+    ],
+    "mac_pass": 6,
+    "linux_pass": 6,
+    "baseline_reproduced_fail": true,
+    "oracle": "preview samples equal export[::2], 15/30frames, one-second master preserved, original SHA unchanged"
+  },
+  "compatibility": {
+    "protected_core_files_identical": 126,
+    "native_recipe_identical": true,
+    "proof_tests_mac_pass": 4
+  },
+  "stable_bundle": {
+    "entries": 3091,
+    "inventory_sha256": "b3ccc16dc85c50cf27ebd805b52af2be37ea108d5e8d6023c40ccdf3188242d9"
+  },
+  "activation_gate": {
+    "failed_candidate": "71aa37fd19dcb686adeb8ed0b4158f3372533c16",
+    "failure": "JM engine link retained prior Engine; samefile guard rejected isolated worker",
+    "rollback_health": 200,
+    "metadata_unchanged": 315,
+    "next": "Build fresh immutable release, update engine symlink, assert samefile before activation"
+  },
+  "certification_complete": false
+}
