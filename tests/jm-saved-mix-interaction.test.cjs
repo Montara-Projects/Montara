@@ -30,3 +30,25 @@ test('same saved revision plays twice with one audio download; new revision down
  revision='b'.repeat(64);await ctx.playSavedSongMix(0);
  assert.equal(reads,2);assert.equal(plays,3);
 });
+
+test('Apply All prepares every saved song regardless of export checkbox, without Play',async()=>{
+ const songs=[{id:1,start:0,end:8,selected:false},{id:2,start:8,end:16,selected:true},{id:3,start:16,end:24,selected:false}];
+ const calls=[],ready=new Set();
+ const ctx={fullSession:{id:'test',active:true,busy:false,data:{songs},mixes:{1:{},2:{},3:{}}},songList:()=>songs,
+ document:{querySelector:()=>null},$:key=>key==='#sessionReview'?{hidden:false}:null,
+ paintSong(){},console,setTimeout:fn=>queueMicrotask(fn),
+ api:async(url,body)=>{
+   if(body){calls.push(body);ready.add(body.song);return {status:'rendering'};}
+   const id=Number(url.split('song=')[1]);return {status:ready.has(id)?'ready':'not-started'};
+ }};
+ const a=full.indexOf('const savedMixBlobs='),b=full.indexOf('async function playSavedSongMix(',a);
+ vm.runInNewContext(full.slice(a,b)+';this.enqueue=queueSavedAuditions;this.running=()=>auditionQueueRunning;this.states=()=>songsForTest();function songsForTest(){return songList().map(song=>auditionStates.get(savedMixWaveKey(song)));}',ctx);
+ ctx.enqueue(songs);
+ for(let i=0;i<100&&ctx.running();i++)await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(ctx.running(),false);
+ assert.deepEqual(calls.map(v=>v.song),[1,2,3]);
+ assert.ok(calls.every(v=>v.background===true));
+ assert.deepEqual(Array.from(ctx.states()),['ready','ready','ready']);
+ ctx.enqueue(songs);assert.equal(ctx.running(),false);
+ assert.equal(calls.length,3);
+});

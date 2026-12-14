@@ -271,8 +271,12 @@ def register_full_session(app, data_root, fixtures, *, mix_jobs=None):
                             data.update(status='failed', error='The session worker stopped. Your originals and reviewed cuts are preserved.')
                             save(work / 'session.json', data)
                 result = public(data)
-                if data.get('video_excerpt') and data['status'] == 'detecting':
-                    result['progress'] = {**result.get('progress', {}), 'progress':listen_percent(work)}
+                if data['status'] == 'detecting':
+                    # The listening subprocess updates this file independently
+                    # of detection callbacks. Read its real progress on polls.
+                    result['listening_progress'] = listen_percent(work)
+                    if data.get('video_excerpt'):
+                        result['progress'] = {**result.get('progress', {}), 'progress':result['listening_progress']}
                 result['render_progress'] = {}
                 if data['status'] in {'rendering', 'done'}:
                     for path in (work / 'render_progress').glob('*.json'):

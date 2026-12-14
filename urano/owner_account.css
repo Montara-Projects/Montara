@@ -28,3 +28,9 @@
 .montara-owner-list .montara-owner-project-delete{flex:0 0 2rem;width:2rem;height:2rem;padding:0;border:1px solid #777;border-radius:6px;background:transparent;color:#f4f1ef;font-size:1.5rem;cursor:pointer}
 .montara-owner-list .montara-owner-project-delete:hover,.montara-owner-list .montara-owner-project-delete:focus-visible{background:#64363a}
 .montara-owner-list button:disabled{opacity:.5;cursor:wait}
+
+/* In the editor the account is a real header item, not an overlapping overlay. */
+.top > .montara-work-account{position:relative;inset:auto;z-index:auto;flex:0 0 auto;margin:0 0 0 auto}
+.top > #newVideo:not([hidden]) ~ .montara-work-account{margin-left:0}
+.top .montara-work-avatar{width:46px;height:46px}
+@media(max-width:600px){.top .montara-work-avatar{width:42px;height:42px}}

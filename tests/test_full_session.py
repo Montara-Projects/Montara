@@ -611,3 +611,16 @@ def test_background_audition_is_bounded_and_foreground_promotes(tmp_path,monkeyp
     assert c.post(uri,json={'song':1,'background':True}).json['status']=='busy'
     assert c.post(uri,json={'song':2}).json['status']=='rendering'
     assert len(launched)==2
+
+def test_detection_status_reads_current_listening_progress(tmp_path):
+    import time
+    c=client(tmp_path);work,song=_new_saved_mix_fixture(tmp_path)
+    data=read(work);data.update(status='detecting',started_at=time.time(),progress={'progress':0})
+    save(work/'session.json',data)
+    (work/'listen.progress').write_text('37')
+    uri='/montara/session/'+('d'*12)
+    response=c.get(uri)
+    assert response.status_code==200
+    assert response.json['listening_progress']==37
+    (work/'listen.progress').write_text('72')
+    assert c.get(uri).json['listening_progress']==72

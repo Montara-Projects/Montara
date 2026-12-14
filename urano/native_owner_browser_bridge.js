@@ -565,7 +565,8 @@
       button('Switch Account', () => logout('/urano/v1/google/start')),
       button('Log Out', () => logout('/urano/v1/session/signed-out')), status);
     accountControl.append(trigger, menu);
-    document.body.append(accountControl, dialog);
+    (document.querySelector("header.top") || document.body).append(accountControl);
+    document.body.append(dialog);
     refreshLabels();
   });
 

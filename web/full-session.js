@@ -97,13 +97,18 @@ function showSessionProgress(data) {
   $('#sessionWorking').hidden = !fullSession.busy && !data.error;
   $('#sessionWorking').classList.toggle('done', !fullSession.busy);
   $('#sessionProgress').hidden = !fullSession.busy;
-  const percent = Math.max(0, Math.min(100, Number(data.progress?.progress || 0)));
-  $('#sessionProgress').value = percent;
+  const listening = data.status==='detecting' && Number.isFinite(data.listening_progress) ? data.listening_progress : null;
+  const percent = Math.max(0, Math.min(100, Number(listening!==null&&listening<100 ? listening : data.progress?.progress || 0)));
+  const bar=$('#sessionProgress');
+  // An unknown fraction is indeterminate, never an empty or invented bar.
+  if(fullSession.busy&&(percent===0||(percent===100&&data.status==='detecting')))bar.removeAttribute('value');
+  else bar.value=percent;
   const detail = data.progress?.stage_detail || '';
-  $('#sessionStatus').textContent = data.error || (fullSession.busy ? `${title}${detail && detail !== data.status ? ' · ' + detail : ''}…` : '');
+  const guide=listening!==null&&listening<100?' · Listening copy '+listening+'%':listening===100?' · Listening copy ready':'';
+  $('#sessionStatus').textContent = data.error || (fullSession.busy ? `${title}${detail && detail !== data.status ? ' · ' + detail : ''}${guide}…` : '');
   // Detection estimate; song progress comes from the workers below.
   let eta = '';
-  if (fullSession.busy && data.status !== 'rendering' && percent > 2) {
+  if (fullSession.busy && data.status !== 'rendering' && listening===null && percent > 2) {
     const elapsed = now - sessionClock.started;
     eta = minutesLeft(elapsed * (100 - percent) / percent);
   }
@@ -478,24 +483,48 @@ function paintAuditionState(song,i){
   const tag=document.querySelector('[data-audition-state="'+i+'"]');
   if(!tag)return;
   const value=auditionStates.get(savedMixWaveKey(song));
-  const label=({queued:'Preview queued',rendering:'Preparing preview',ready:'Preview ready',failed:'Preview · retry Play'})[value];
+  const label=({queued:'Preview queued',rendering:'Preparing preview',ready:'Ready to play',failed:'Preview · retry Play'})[value];
   tag.hidden=!label;tag.textContent=label||'';tag.classList.toggle('done',value==='ready');
 }
 function setAuditionState(song,value){
   auditionStates.set(savedMixWaveKey(song),value);
   while(auditionStates.size>60)auditionStates.delete(auditionStates.keys().next().value);
   const i=songList().findIndex(s=>s.id===song.id);if(i>=0)paintAuditionState(song,i);
+  paintAuditionSummary();
 }
-function queueSavedAuditions(songs){
+function paintAuditionSummary(){
+  const panel=$('#sessionAuditionSummary');
+  if(!panel)return;
+  const songs=fullSession.forVideo?[]:(fullSession.data?.songs||[]).filter(song=>fullSession.mixes?.[song.id]);
+  panel.hidden=!songs.length;
+  if(!songs.length)return;
+  const ready=songs.filter(song=>auditionStates.get(savedMixWaveKey(song))==='ready').length;
+  const active=songs.find(song=>auditionStates.get(savedMixWaveKey(song))==='rendering');
+  const failures=songs.filter(song=>auditionStates.get(savedMixWaveKey(song))==='failed').length;
+  panel.querySelector('progress').max=songs.length;
+  panel.querySelector('progress').value=ready;
+  panel.querySelector('span').textContent=ready+' / '+songs.length+' previews ready'+
+    (active?' · Preparing '+(active.name||'Song '+active.id):'')+
+    (failures?' · '+failures+' need a retry':'')+
+    (!active&&ready<songs.length&&!failures?' · Preparing in order':'');
+}
+function queueSavedAuditions(songs,priority=false){
   if(fullSession.forVideo)return;
+  // Export checkboxes do not define listening eligibility. Every saved mix
+  // gets a listening preview, including songs not selected for export.
+  const validKeys=new Set((fullSession.data?.songs||[]).filter(s=>fullSession.mixes?.[s.id]).map(savedMixWaveKey));
+  auditionQueue=auditionQueue.filter(item=>item.session===fullSession.id&&validKeys.has(item.key));
   for(const song of songs){
-    if(!song.selected||!fullSession.mixes?.[song.id])continue;
+    if(!fullSession.mixes?.[song.id])continue;
     const key=savedMixWaveKey(song);
-    if(auditionStates.get(key)==='ready'||key===auditionCurrentKey||auditionQueue.some(item=>item.key===key))continue;
-    auditionQueue.push({session:fullSession.id,song:song.id,key});
+    if(auditionStates.get(key)==='ready'||key===auditionCurrentKey)continue;
+    const existing=auditionQueue.findIndex(item=>item.key===key);
+    if(existing>=0){if(priority)auditionQueue.unshift(...auditionQueue.splice(existing,1));continue;}
+    const item={session:fullSession.id,song:song.id,key};
+    if(priority)auditionQueue.unshift(item);else auditionQueue.push(item);
     setAuditionState(song,'queued');
   }
-  auditionQueue=auditionQueue.slice(-30);
+  paintAuditionSummary();
   if(auditionQueue.length&&!auditionQueueRunning)void prepareSavedAuditions();
 }
 async function prepareSavedAuditions(){
@@ -506,8 +535,9 @@ async function prepareSavedAuditions(){
       await new Promise(resolve=>setTimeout(resolve,1000));
       if(!fullSession.active||fullSession.busy||$('#sessionReview').hidden)break;
       const item=auditionQueue.shift(),song=songList().find(s=>s.id===item.song);
-      const valid=()=>fullSession.active&&!fullSession.busy&&!$('#sessionReview').hidden&&
-        fullSession.id===item.session&&song?.selected&&savedMixWaveKey(song)===item.key;
+      const sameRevision=()=>fullSession.id===item.session&&
+        (fullSession.data?.songs||[]).some(s=>s.id===item.song&&fullSession.mixes?.[s.id]&&savedMixWaveKey(s)===item.key);
+      const valid=()=>fullSession.active&&!fullSession.busy&&!$('#sessionReview').hidden&&sameRevision();
       if(!valid())continue;
       auditionCurrentKey=item.key;
       const endpoint='/montara/session/'+item.session+'/mix-preview';
@@ -539,11 +569,13 @@ async function prepareSavedAuditions(){
         auditionCurrentKey=null;
         // If the user left to edit, keep just this pending item; it will
         // resume on returning to review (unless its revision changed).
-        if(!valid()&&fullSession.id===item.session&&song?.selected&&savedMixWaveKey(song)===item.key&&!auditionQueue.some(x=>x.key===item.key))
+        if(!valid()&&sameRevision()&&!auditionQueue.some(x=>x.key===item.key))
           auditionQueue.unshift(item);
       }
     }
-  }finally{auditionQueueRunning=false;auditionCurrentKey=null;}
+  }finally{auditionQueueRunning=false;auditionCurrentKey=null;
+    if(auditionQueue.length&&fullSession.active&&!fullSession.busy&&!$('#sessionReview').hidden)void prepareSavedAuditions();
+  }
 }
 async function playSavedSongMix(i,from=null){
   stopSongPreview();
@@ -566,6 +598,7 @@ async function playSavedSongMix(i,from=null){
     const started=Date.now();
     while(['rendering','busy'].includes(state.status)){
       if(!alive())return;
+      setAuditionState(song,state.status==='rendering'?'rendering':'queued');
       $('#sessionStatus').textContent=
         'Preparing the saved mix for the whole song (effects and panning included)…';
       // No rough fallback: that would make the saved mix sound different.
@@ -1201,7 +1234,7 @@ $('#mixAll').addEventListener('click',async()=>{
     fullSession.data.results=saved.results||[];
     show('sessionReview');drawSessionSongs();
     queueSavedAuditions(songs);
-    toast('Mix settings saved for all '+songs.length+' songs. Preparing selected previews in the background.');
+    toast('Mix settings saved for all '+songs.length+' songs. Preparing every saved preview in the background.');
   }catch(error){toast('Could not save every song: '+error.message,true);}
   finally{button.disabled=false;$('#useMix').disabled=false;$('#mixBack').disabled=false;nextMixSection.disabled=false;button.textContent=label;}
 });
@@ -1229,7 +1262,7 @@ async function saveSongMix(){
     drawSessionSongs();
     // Persist first and leave the mixer; the private worker admits at most
     // one deferred audition. Interactive preparation can stop that child.
-    queueSavedAuditions([song]);
+    queueSavedAuditions([song],true);
     toast('Mix saved. Preparing the exact listening preview in the background.');
   }catch(error){
     toast('Mix was not saved: '+error.message,true);
