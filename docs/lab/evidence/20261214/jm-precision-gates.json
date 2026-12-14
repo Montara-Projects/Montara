@@ -41,11 +41,210 @@
     "inventory_sha256": "b3ccc16dc85c50cf27ebd805b52af2be37ea108d5e8d6023c40ccdf3188242d9"
   },
   "activation_gate": {
-    "failed_candidate": "71aa37fd19dcb686adeb8ed0b4158f3372533c16",
-    "failure": "JM engine link retained prior Engine; samefile guard rejected isolated worker",
-    "rollback_health": 200,
-    "metadata_unchanged": 315,
-    "next": "Build fresh immutable release, update engine symlink, assert samefile before activation"
+    "final": "PASS",
+    "backup_sqlite": 5,
+    "backup_metadata": 315,
+    "configs": 4,
+    "failed_attempts": [
+      "manifest rejected stale Engine pin in fourth JM release env; rollback health 200",
+      "paired Engine symlink required by samefile guard; rebuilt immutable release",
+      "native-recipe 500 reproduced from stale worker Engine declaration; existing regression caught it; fixed one pin"
+    ],
+    "rollback": "6f94ea8 / API ab348e8 / renderer 2b02cab; config only, no database rollback or R2 deletion"
   },
-  "certification_complete": false
+  "certification_complete": false,
+  "runtime": "eb6f2fbc206fcda30f50c2b3dee0f5e9dbe3fd70",
+  "bundle": {
+    "runtime": "eb6f2fbc206fcda30f50c2b3dee0f5e9dbe3fd70",
+    "entries": 3091,
+    "inventory_sha256": "b1810e3b84e8052d5cbddcc64ad310daaadb907e4570e18252182730e943cdab",
+    "paired_engine": true,
+    "entry_sha256": "f3b5a1c9c69b8b1869375765b191cf6b6f0cd28475fc68c87220f9e872ffa847"
+  },
+  "worker_pin_regression": {
+    "mac_tests": 13,
+    "mac_subtests": 21,
+    "linux_tests": 11,
+    "linux_subtests": 21,
+    "linux_deselected": 1
+  },
+  "public_vfr": {
+    "public_https": true,
+    "synthetic_owner": true,
+    "seeded_plan": true,
+    "recipe_renderer": "2b02cab44cd2619eaaac423b13dd6a1aee6b5809",
+    "server_engine": "eb9411f8fdf0ad3f501c964a9d2a7a70a1e46573",
+    "results": [
+      {
+        "shot": 0,
+        "frames": 15,
+        "expected_match": true,
+        "sha256": "076da9ca5fe55b107bae232e40f76e0f267a294ec79856cb8d75c21edbcfd8f6"
+      },
+      {
+        "shot": 1,
+        "frames": 15,
+        "expected_match": true,
+        "sha256": "e8da7d52fce0ef57244502257595a7b050ccd7a6bdf2d4c3d7e1b0a0b175a684"
+      },
+      {
+        "shot": 2,
+        "frames": 15,
+        "expected_match": true,
+        "sha256": "d30fc15a2f45f99da58447b385d2a848a3447b3e8fb01fd502062a1cf296c189"
+      }
+    ]
+  },
+  "real_fixture": {
+    "fixture": "real-authorized-excerpt",
+    "seconds": 6,
+    "shots": 3,
+    "speeds": [
+      1.0,
+      0.5,
+      2.0
+    ],
+    "conventional_and_stitched_360": true,
+    "manual_alignment_seconds": 0,
+    "automatic_sync_acceptance": false,
+    "project_sha256": "a8156f632833f2069c89804509ec34e669521ec83fd0d588238208980f405940",
+    "plan_sha256": "4048c65a35a77b9a3d997220bb54c7e01163dff50cc41e4d3fd61022fcef8c0c"
+  },
+  "native_stage": {
+    "brave_google_session": true,
+    "installed_companion": "0.6.16",
+    "original_sources": 2,
+    "original_fallback_bytes": 0,
+    "master_transfer_bytes": 1155796,
+    "render_seconds": 107.1,
+    "bytes": 12837011,
+    "sha256": "2a68238b9a09c5743d7cf67a17eaa2a9900d6bab2e8375907611944089ed62b6",
+    "brave_download_identical": true,
+    "streams": [
+      {
+        "codec_type": "video",
+        "codec_name": "h264",
+        "width": 1920,
+        "height": 1080,
+        "r_frame_rate": "30/1",
+        "nb_frames": "180",
+        "duration": "6.000000"
+      },
+      {
+        "codec_type": "audio",
+        "codec_name": "aac",
+        "r_frame_rate": "0/0",
+        "nb_frames": "283",
+        "duration": "6.000000",
+        "sample_rate": "48000",
+        "channels": 2
+      }
+    ],
+    "full_av_decode": "PASS",
+    "audio": {
+      "existing_export_fades_seconds": 1.5,
+      "expected_envelope_correlation": 0.9999765183258104,
+      "interior_correlation": 0.9999969960722822,
+      "lag_seconds": 0.0
+    },
+    "r2_result_registration": "MISSING: existing native Stage path keeps result only in Companion; no result registration contract"
+  },
+  "push": {
+    "brave_google_session": true,
+    "source": "explicit full-file upload of authorized six-second Stage result; test harness used existing upload function and visible original-upload confirmation",
+    "captions": 2,
+    "caption_intervals": [
+      [
+        0.3,
+        2.75
+      ],
+      [
+        2.9,
+        5.35
+      ]
+    ],
+    "visual_burned_text_in_brave": true,
+    "streams": [
+      {
+        "codec_type": "video",
+        "codec_name": "h264",
+        "width": 1080,
+        "height": 1920,
+        "r_frame_rate": "30/1",
+        "nb_frames": "180",
+        "duration": "6.000000"
+      },
+      {
+        "codec_type": "audio",
+        "codec_name": "aac",
+        "r_frame_rate": "0/0",
+        "nb_frames": "281",
+        "duration": "5.994667",
+        "sample_rate": "48000",
+        "channels": 2
+      }
+    ],
+    "full_av_decode": "PASS",
+    "r2_download": {
+      "before_sha256": "42b01dd1f3fb26b60b8f9e6696f2425d4232f74454d0ccce233fd23822ba4c09",
+      "recovered_sha256": "42b01dd1f3fb26b60b8f9e6696f2425d4232f74454d0ccce233fd23822ba4c09",
+      "bytes": 2058465,
+      "same_result_no_rerender": true
+    },
+    "cold_recovery": {
+      "new_worker": true,
+      "local_audiovisual_files_after_close": 0,
+      "project_plan_caption_state_manifest_and_output_hashes_identical": true,
+      "no_rerender": true
+    }
+  },
+  "preview_export_real_frames": {
+    "samples": [
+      {
+        "shot": 0,
+        "preview_size": [
+          270,
+          480
+        ],
+        "psnr_db": 19.35801846588331,
+        "mean_abs_diff": 16.062541152263375
+      },
+      {
+        "shot": 1,
+        "preview_size": [
+          270,
+          480
+        ],
+        "psnr_db": 22.680536636952752,
+        "mean_abs_diff": 15.201712962962963
+      },
+      {
+        "shot": 2,
+        "preview_size": [
+          270,
+          480
+        ],
+        "psnr_db": 18.790740687615596,
+        "mean_abs_diff": 17.307803497942388
+      }
+    ],
+    "interpretation": "Spatial framing inspected on matching scene frames; not pixel-identical. Existing 1.5-second export fades differ from shot hover preview; proxy resolution/compression also differ. Exact general appearance is not certified."
+  },
+  "final": {
+    "public_health": 200,
+    "active_jm_workers": 0,
+    "last_worker_pid": 0,
+    "last_worker_cgroup_absent": true,
+    "disk_free_mib": 14746,
+    "dynamic_user": true,
+    "private_network": true,
+    "original_music_project_unchanged": true,
+    "stage_plan_unchanged_after_cold_reopen": true
+  },
+  "pending": [
+    "Native Stage final MP4 registration and cold recovery through R2 has no existing contract; do not fabricate a result receipt",
+    "General pixel/appearance identity including export fades versus editor preview is not certified",
+    "Representative new raw-360 vertical, arbitrary keyframes, extended VFR/negative offsets, mastered-audio roundtrip and human audiovisual acceptance remain pending; prior scoped evidence retained",
+    "Full Linux e2e_journey and screenshot acceptance not run"
+  ]
 }
