@@ -437,7 +437,7 @@ def native_owner_gateway_blueprint(
         worker_track_recovery=(upstream_method=='GET' and
             re.fullmatch(r'/montara/mix/[a-f0-9]{12}/track/[^/]+',upstream_path))
         worker_session_recovery=(upstream_method=='GET' and
-            (re.fullmatch(r'/montara/session/[a-f0-9]{12}/(?:waveform|result/[1-9][0-9]{0,3})',upstream_path) or upstream_path in ('/montara/logo','/montara/branding')))
+            (re.fullmatch(r'/montara/session/[a-f0-9]{12}/(?:waveform|result/[1-9][0-9]{0,3}|mix-preview(?:/result/[1-9][0-9]{0,3})?)',upstream_path) or upstream_path in ('/montara/logo','/montara/branding')))
         metadata_only=session_status_metadata or save_mix_metadata or session_controls_metadata or session_plan_metadata or project_delete or (upstream_method=='GET' and
             re.fullmatch(r'/montara/(?:session|mix)/[a-f0-9]{12}',upstream_path))
         recovered_active=None
@@ -475,7 +475,9 @@ def native_owner_gateway_blueprint(
                 if audio_project:references.append('AudioProjects/'+audio_project[1]+'.json')
                 if upstream_path=='/montara/music' or upstream_path.startswith('/montara/music/'):references.append('library')
                 if worker_track_recovery or worker_session_recovery:
-                    references=['@read:'+upstream_path+('?format=wav' if worker_track_recovery and query=='format=wav' else '')]
+                    read_query=('?'+query if (worker_track_recovery and query=='format=wav') or
+                                (upstream_path.endswith('/mix-preview') and re.fullmatch(r'song=[1-9][0-9]{0,3}',query)) else '')
+                    references=['@read:'+upstream_path+read_query]
                 # Reject another Owner's absolute path before any cloud I/O.
                 # The root resolver is operator-supplied, never browser input.
                 if private_media_root is not None:
@@ -651,6 +653,7 @@ def native_owner_gateway_blueprint(
                 content_type=upstream.getheader("Content-Type","application/json")
                 content_range=upstream.getheader("Content-Range")
                 accept_ranges=upstream.getheader("Accept-Ranges")
+                mix_media_revision=upstream.getheader("X-Montara-Mix-Media")
                 g._montara_stage_worker_done=time.monotonic()
             if (recovered_active and upstream_method=='GET' and not query and
                     upstream_path=='/api/v1/wizard/status' and code==200):
@@ -848,6 +851,10 @@ def native_owner_gateway_blueprint(
         if binary_media and code==206 and content_range and re.fullmatch(
                 r"bytes [0-9]+-[0-9]+/[0-9]+",content_range):
             response.headers["Content-Range"]=content_range
+        if (binary_media and code in (200,206) and
+                re.fullmatch(r'/montara/session/[a-f0-9]{12}/mix-preview/result/[1-9][0-9]{0,3}',upstream_path)
+                and re.fullmatch(r'[a-f0-9]{64}',mix_media_revision or '')):
+            response.headers['X-Montara-Mix-Media']=mix_media_revision
         if binary_media and accept_ranges=="bytes":
             response.headers["Accept-Ranges"]="bytes"
         return response

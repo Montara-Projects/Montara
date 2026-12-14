@@ -1605,7 +1605,7 @@ function collectAudioControls() {
   }]));
 }
 function saveAudioProject() {
-  if (!mix.job || !mix.plan || !mix.sources.length || !audioOnly()) return Promise.resolve();
+  if (fullSession.active || !mix.job || !mix.plan || !mix.sources.length || !audioOnly()) return Promise.resolve();
   audioSaveQueue = audioSaveQueue.catch(() => {}).then(async () => {
     const result = await api('/montara/mix/projects', {
       name:$('#videoName').value.trim() || todayName(),
@@ -1757,10 +1757,15 @@ function trackGain(track) {
   return MixLevels.gain(track, mix.plan?.tracks.some((t) => t.solo));
 }
 // Only the EQ bands the person moved, in the mixer's own terms.
+function eqIsEdited(track, slot, field) {
+  return Boolean(track.eqEdited?.[slot] ||
+    (track.eq?.[slot] && track.auto_eq?.[slot] &&
+     Math.abs(track.eq[slot][field] - track.auto_eq[slot][field]) > 0.05));
+}
 function eqChanges() {
   const keys = { low: ["eq_low_cut_hz", "hz"], mid: ["eq_mid_gain_db", "db"], air: ["eq_air_gain_db", "db"], high: ["eq_high_cut_hz", "hz"] };
   return Object.fromEntries(mix.plan.tracks.map((t) => [t.file, Object.fromEntries(Object.entries(keys)
-    .filter(([slot, [, field]]) => t.eq?.[slot] && t.auto_eq?.[slot] && Math.abs(t.eq[slot][field] - t.auto_eq[slot][field]) > 0.05)
+    .filter(([slot, [, field]]) => t.eq?.[slot] && eqIsEdited(t,slot,field))
     .map(([slot, [key, field]]) => [key, t.eq[slot][field]]))]).filter(([, bands]) => Object.keys(bands).length));
 }
 // Solo is for listening only (as on a desk): it never changes the export.
@@ -1808,6 +1813,16 @@ function renderStrips() {
     const track = mix.plan.tracks[Number(strip.dataset.track)];
     track.auto_mute = track.auto_mute ?? track.mute;
     if (track.eq && !track.auto_eq) track.auto_eq = JSON.parse(JSON.stringify(track.eq));
+    // Active indicators represent the restored controls, not just a recent
+    // click. aria-expanded remains independent (panel open/closed).
+    const eqButton=strip.querySelector('.eq-toggle');
+    if(eqButton) {
+      const active=EQ_SLOTS.some(([slot])=>eqIsEdited(track,slot,isCut(slot)?'hz':'db'));
+      eqButton.classList.toggle('active',active);
+      eqButton.title=active?'EQ adjustments applied':'Automatic EQ';
+    }
+    const fxButton=strip.querySelector('.fx-toggle');
+    fxButton.classList.toggle('active',Object.values(track.fx||{}).some(setting=>setting.enabled));
     track.auto_pan ??= Number(track.pan||0);
     {
       const panLabel=document.createElement('label');
@@ -1840,8 +1855,10 @@ function renderStrips() {
     strip.querySelectorAll(".track-eq input").forEach((input) => input.addEventListener("input", () => {
       const slot = input.dataset.eq, band = track.eq[slot];
       if (isCut(slot)) band.hz = Number(input.value); else band.db = Number(input.value);
+      track.eqEdited ||= {};
+      track.eqEdited[slot]=true;
       strip.querySelector(`.track-eq output[data-eq="${slot}"]`).textContent = eqLabel(slot, band);
-      strip.querySelector(".eq-toggle").classList.toggle("active", JSON.stringify(track.eq) !== JSON.stringify(track.auto_eq));
+      strip.querySelector(".eq-toggle").classList.toggle("active", EQ_SLOTS.some(([key])=>eqIsEdited(track,key,isCut(key)?'hz':'db')));
       applyEq(track);
     }));
     track.fx ||= { reverb: { enabled: false, amount: 35 }, delay: { enabled: false, amount: 35 } };
@@ -1867,6 +1884,7 @@ function renderStrips() {
         out.textContent = `${setting.amount}%`;
         setting.enabled = false;
         strip.querySelector(`input[type=checkbox][data-effect="${effect}"]`).checked = false;
+        strip.querySelector(".fx-toggle").classList.toggle("active",Object.values(track.fx).some(s=>s.enabled));
         toast(error.message || "Could not prepare the effect", true);
       }
     }));
@@ -2196,7 +2214,7 @@ $("#mixSeek").addEventListener("input", (e) => {
 $("#resetMix").addEventListener("click", async () => {
   stopMix();
   for (const t of mix.plan.tracks) {
-    t.fader_db = t.auto_fader_db; t.mute = t.auto_mute; t.solo = false; t.pan=Number(t.auto_pan||0);t.panEdited=false; if (t.auto_eq) t.eq = JSON.parse(JSON.stringify(t.auto_eq));
+    t.fader_db = t.auto_fader_db; t.mute = t.auto_mute; t.solo = false; t.pan=Number(t.auto_pan||0);t.panEdited=false; if (t.auto_eq) t.eq = JSON.parse(JSON.stringify(t.auto_eq)); t.eqEdited={};
     t.fx = { reverb: { enabled: false, amount: 35 }, delay: { enabled: false, amount: 35 } };
     applyGain(t); syncTrackFx(t).catch((error) => toast(error.message, true));
   }

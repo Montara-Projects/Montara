@@ -331,6 +331,44 @@ class PrivateR2S3Storage:
             if not source.is_absolute() or not source.is_relative_to(work) or '..'in source.parts:
                 raise R2StorageConfigurationError('invalid Session result source')
             return [self._media_path(str(source.relative_to(self._root)))]
+        audition=re.fullmatch(r'/montara/session/([a-f0-9]{12})/mix-preview(?:/result/([1-9][0-9]{0,3}))?',path)
+        if audition:
+            from mixer_adapter.session import render_signature,audition_folder
+            if audition[2]:
+                if sep:raise R2StorageConfigurationError('invalid saved mix query')
+                song_id=int(audition[2])
+            else:
+                selected=re.fullmatch(r'song=([1-9][0-9]{0,3})',query)
+                if not sep or not selected:raise R2StorageConfigurationError('invalid saved mix query')
+                song_id=int(selected[1])
+            relative='Sessions/'+audition[1];work=self._media_path(relative)
+            manifest=self._media_path(relative+'/session.json')
+            if not 0<manifest.stat().st_size<=8*1024**2:
+                raise R2StorageConfigurationError('invalid Session manifest')
+            state=json.loads(manifest.read_text())
+            if state.get('id')!=audition[1]:raise R2StorageConfigurationError('Session identity mismatch')
+            song=next((item for item in state.get('songs',[]) if item.get('id')==song_id),None)
+            if song is None or not 1<=song_id<=30:return []
+            if str(song_id) not in ((state.get('settings')or{}).get('per_song')or{}):return []
+            signature=render_signature(state,song)
+            final=next((item for item in state.get('results',[]) if item.get('id')==song_id
+                        and item.get('signature')==signature and item.get('start')==song['start']
+                        and item.get('end')==song['end']),None)
+            if final:
+                source=Path(final['path'])
+                if not source.is_absolute() or not source.is_relative_to(work) or '..'in source.parts or source.suffix.lower()!='.mp3':
+                    raise R2StorageConfigurationError('invalid saved mix result')
+                return [self._media_path(str(source.relative_to(self._root)))]
+            folder=audition_folder(work,song_id,signature)
+            record=self._media_path(str((folder/'status.json').relative_to(self._root)))
+            if not record.is_file():return []
+            if not 0<record.stat().st_size<=256*1024:
+                raise R2StorageConfigurationError('invalid saved mix status')
+            status=json.loads(record.read_text())
+            source=self._media_path(str((folder/'preview-mix.mp3').relative_to(self._root)))
+            if (status.get('signature')==signature and status.get('status')=='ready'
+                    and status.get('path')==str(source)):return [source]
+            return []
         if target in ('/montara/logo','/montara/branding'):return [self._media_path('Branding')]
         raise R2StorageConfigurationError('unsupported private read selection')
 

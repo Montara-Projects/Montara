@@ -808,6 +808,52 @@ def audition_folder(work, song_id, signature):
     return Path(work)/"mix-previews"/str(song_id)/signature[:20]
 
 
+def saved_mix_waveform(work, song_id, signature, path):
+    """Small peak envelope of the actual MP3, keyed to its precise bytes.
+
+    No original stems, no mixing, no persistent decoded PCM. ffmpeg decodes
+    a bounded mono 2-kHz stream and the resulting JSON is reusable.
+    """
+    path=Path(path)
+    try:
+        st=path.stat()
+        stamp=dict(signature=signature,size=st.st_size,mtime_ns=st.st_mtime_ns,
+                   name=path.name)
+        folder=audition_folder(work,song_id,signature)
+        folder.mkdir(parents=True,exist_ok=True)
+        # Final and audition audio are different sources even at one revision.
+        cache=folder/('wave-'+hashlib.sha256(str(path).encode()).hexdigest()[:12]+'.json')
+        if cache.is_file() and not cache.is_symlink() and cache.stat().st_size<=256*1024:
+            cached=json.loads(cache.read_text())
+            if cached.get('identity')==stamp:
+                return cached['waveform']
+        import numpy as np
+        raw=subprocess.run(['ffmpeg','-v','error','-nostdin','-i',str(path),
+                            '-t','3601','-vn','-ac','1','-ar','2000','-f','f32le','-'],
+                           capture_output=True,check=True,timeout=2).stdout
+        samples=np.frombuffer(raw,dtype='<f4')
+        if not len(samples) or len(samples)>3601*2000:return None
+        # Absolute (not per-song normalized) peaks: changes in mix level
+        # remain visible. 250ms bins match the concert overview.
+        bins=(len(samples)+499)//500
+        padded=np.pad(np.abs(samples),(0,bins*500-len(samples)))
+        peaks=np.clip(padded.reshape(-1,500).max(axis=1)*255,0,255).astype(int).tolist()
+        wave=dict(step=.25,duration=len(samples)/2000,peaks=peaks)
+        after=path.stat()
+        if (after.st_size,after.st_mtime_ns)!=(st.st_size,st.st_mtime_ns):return None
+        # Concurrent status reads cannot collide on the same temporary name.
+        import tempfile
+        fd,tmp=tempfile.mkstemp(prefix='.wave-',dir=folder)
+        try:
+            with os.fdopen(fd,'w')as out:json.dump(dict(identity=stamp,waveform=wave),out)
+            os.replace(tmp,cache)
+        finally:
+            Path(tmp).unlink(missing_ok=True)
+        return wave
+    except (OSError,ValueError,KeyError,subprocess.SubprocessError):
+        return None
+
+
 def completed_render(work,data,song):
     """Resumable only with matching SHA signature and the expected trusted output."""
     work=Path(work)
@@ -880,6 +926,7 @@ def render_song(work, song_id, *, audition=False):
         finally:
             compact.unlink(missing_ok=True)
         signature = render_signature(data, song)
+        saved_mix_waveform(work,song_id,signature,out)
         # The user may have moved another fader while this long DSP render was
         # in progress. Never advertise stale audio as the current saved mix.
         latest = read(work)

@@ -222,9 +222,10 @@ class NativeOwnerWorkspaceGate:
                         needed.append(self.root/'library')
                     if environ.get('REQUEST_METHOD')=='GET' and (
                             re.fullmatch(r'/montara/mix/[a-f0-9]{12}/track/[^/]+',path) or
-                            re.fullmatch(r'/montara/session/[a-f0-9]{12}/(?:waveform|result/[1-9][0-9]{0,3})',path) or path in ('/montara/logo','/montara/branding')):
+                            re.fullmatch(r'/montara/session/[a-f0-9]{12}/(?:waveform|result/[1-9][0-9]{0,3}|mix-preview(?:/result/[1-9][0-9]{0,3})?)',path) or path in ('/montara/logo','/montara/branding')):
                         query=environ.get('QUERY_STRING','')
-                        needed=self.private_media.read_operation_paths(path+('?format=wav' if query=='format=wav' else ''))
+                        needed=self.private_media.read_operation_paths(path+('?'+query if
+                            query=='format=wav' or (path.endswith('/mix-preview') and re.fullmatch(r'song=[1-9][0-9]{0,3}',query)) else ''))
                     # Keep the workspace lock and the normal handler's
                     # exact song/window/track validation. No recovery of
                     # unrelated previews is necessary to save controls.

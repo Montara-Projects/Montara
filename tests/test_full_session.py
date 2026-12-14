@@ -411,6 +411,8 @@ def test_saved_mix_preview_starts_an_isolated_worker_and_refuses_stale_results(t
         def __init__(self,args,**kwargs):
             assert args[-4:-1]==[str(work),'preview-mix-song','1']
             assert len(args[-1])==64
+    # Synthetic status/bytes in this worker-lifecycle test are not decodable audio.
+    monkeypatch.setattr('mixer_adapter.session.saved_mix_waveform',lambda *args:None)
     monkeypatch.setattr(full_session.subprocess,'Popen',Spawn)
     started=c.post(uri+'/mix-preview',json=dict(song=1))
     assert started.status_code==202 and started.json['status']=='rendering',started.json
@@ -426,6 +428,7 @@ def test_saved_mix_preview_starts_an_isolated_worker_and_refuses_stale_results(t
     assert ready.status_code==200 and ready.json['source']=='session-preview'
     result=c.get(uri+'/mix-preview/result/1')
     assert result.status_code==200 and result.data==b'ID3'+b'X'*5000
+    assert result.headers['X-Montara-Mix-Media']==ready.json['media_revision']
     doc['settings']['per_song']['1']['pans']={'voice.wav':-.8}
     save(work/'session.json',doc)
     assert c.get(uri+'/mix-preview?song=1').json['status']=='not-started'
@@ -565,3 +568,19 @@ def test_save_rejects_untrusted_or_stale_mixer_without_mutating_songs(tmp_path, 
     reply = app.test_client().post('/montara/session/'+('d'*12)+'/save-mix', json=body)
     assert reply.status_code in {400,409}
     assert (work/'session.json').read_bytes() == before
+
+def test_saved_mix_waveform_actual_mp3(tmp_path,monkeypatch):
+    import subprocess
+    from mixer_adapter.session import saved_mix_waveform
+    source=tmp_path/'a.wav'; output=tmp_path/'a.mp3'
+    import numpy as np
+    x=np.sin(2*np.pi*440*np.arange(16000)/8000)
+    sf.write(source,np.concatenate([x[:8000]*.1,x[8000:]*.7]),8000)
+    subprocess.run(['ffmpeg','-v','error','-y','-i',str(source),str(output)],check=True)
+    signature='a'*64
+    wave=saved_mix_waveform(tmp_path,1,signature,output)
+    assert wave and 1.9<wave['duration']<2.1
+    assert max(wave['peaks'][:4])<max(wave['peaks'][4:])/2
+    def unexpected(*a,**k):raise AssertionError('unchanged MP3 was decoded again')
+    monkeypatch.setattr(subprocess,'run',unexpected)
+    assert saved_mix_waveform(tmp_path,1,signature,output)==wave

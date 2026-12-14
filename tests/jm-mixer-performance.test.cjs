@@ -12,7 +12,7 @@ test('Apply All issues one atomic request and reports pending before completion'
  const pending=new Promise(resolve=>{release=resolve;});
  const songs=Array.from({length:13},(_,i)=>({id:i+1,start:i,end:i+1}));
  const ctx={fullSession:{id:'qa',mixes:{},data:{}},mix:{job:'x'},mixChanges:()=>({pans:{voice:.5}}),songList:()=>songs,
-   nextMixSection:{},stopMix(){},show:s=>events.push(s),drawSessionSongs(){},toast(){},
+   nextMixSection:{},stopMix(){},show:s=>events.push(s),drawSessionSongs(){},forgetSavedMixWave(){},toast(){},
    $:s=>{if(!buttons.has(s))buttons.set(s,{textContent:'Apply',addEventListener:(_,fn)=>{handler=fn;}});return buttons.get(s);},
    api:async()=>{throw Error('redundant reference GET');},sessionRequest:async(...args)=>{calls.push(args);await pending;return {saved_song_mixes:Object.fromEntries(songs.map(s=>[s.id,{pans:{voice:.5},has_reference:true}])),results:[]};}};
  vm.runInNewContext(src.slice(a,b),ctx);
@@ -27,7 +27,7 @@ test('Save Mix uses one POST, awaits persistence and retains server reference',a
  const buttons=new Map(),calls=[],events=[];let release;
  const pending=new Promise(resolve=>{release=resolve;});
  const ctx={fullSession:{id:'qa',mixSong:1,mixes:{},data:{}},mix:{job:'a'.repeat(12),plan:{tracks:[]}},mixChanges:()=>({pans:{voice:.5}}),songList:()=>[{id:1,start:0,end:10}],
- nextMixSection:{},stopMix(){},show:s=>events.push(s),drawSessionSongs(){},toast(){},
+ nextMixSection:{},stopMix(){},show:s=>events.push(s),drawSessionSongs(){},forgetSavedMixWave(){},toast(){},
  $:s=>{if(!buttons.has(s))buttons.set(s,{textContent:'Save'});return buttons.get(s);},
  api:async()=>{throw Error('redundant reference GET');},sessionRequest:async(...args)=>{calls.push(args);await pending;return {saved_song_mixes:{1:{pans:{voice:.5},has_reference:true}},results:[]};}};
  vm.runInNewContext(src.slice(a,b)+'\nthis.saveSongMix=saveSongMix;',ctx);

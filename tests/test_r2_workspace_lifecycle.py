@@ -521,3 +521,28 @@ def test_deferred_binding_still_rejects_foreign_receipts_before_remote_io(tmp_pa
  s.bind_workspace(root,str(uuid.uuid4()),validate_catalogue=False)
  with pytest.raises(R2StorageConfigurationError,match='Owner mismatch'):s.hydrate_workspace([p])
  assert p.read_bytes()==b'keep'
+
+def test_saved_mix_cold_read_recovers_only_matching_revision(tmp_path):
+ from mixer_adapter.session import render_signature,audition_folder
+ root=tmp_path/'owner';s=setup(root);sid='d'*12
+ work=root/'Sessions'/sid;work.mkdir(parents=True)
+ song={'id':1,'start':0.,'end':8.}
+ doc={'id':sid,'status':'done','songs':[song],'tracks':[{'file':'voice.wav','offset':0.,'duration':8.}],
+      'settings':{'per_song':{'1':{'faders':{'voice.wav':-3}}}}}
+ signature=render_signature(doc,song)
+ folder=audition_folder(work,1,signature);folder.mkdir(parents=True)
+ current=folder/'preview-mix.mp3';current.write_bytes(b'current audio'*1000)
+ (folder/'status.json').write_text(json.dumps({'signature':signature,'status':'ready','path':str(current)}))
+ (work/'session.json').write_text(json.dumps(doc))
+ old=work/'old.mp3';old.write_bytes(b'old audio')
+ s.checkpoint_workspace(idle=lambda:True)
+ assert not current.exists() and not old.exists()
+ endpoint='/montara/session/'+sid+'/mix-preview'
+ assert s.read_operation_paths(endpoint+'?song=1')==[current]
+ assert s.read_operation_paths(endpoint+'/result/1')==[current]
+ assert s.hydrate_workspace([current])['files']==1
+ assert current.read_bytes()==b'current audio'*1000 and not old.exists()
+ doc['settings']['per_song']['1']['faders']['voice.wav']=-7
+ (work/'session.json').write_text(json.dumps(doc))
+ assert s.read_operation_paths(endpoint+'?song=1')==[]
+ with pytest.raises(R2StorageConfigurationError):s.read_operation_paths(endpoint+'?song=1&song=2')

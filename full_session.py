@@ -529,15 +529,21 @@ def register_full_session(app, data_root, fixtures, *, mix_jobs=None):
         if final:
             path=Path(final['path']).resolve()
             if path.is_file() and path.is_relative_to(work.resolve()):
-                return dict(status='ready',source='final',song=song_id),path
+                return dict(status='ready',source='final',song=song_id,signature=signature),path
         path=folder_mix / 'preview-mix.mp3'
         if (status.get('status')=='ready' and status.get('path')==str(path)
                 and path.is_file() and not path.is_symlink()
                 and path.stat().st_size > 4096):
             return dict(status='ready',source='session-preview',song=song_id,
-                        elapsed_seconds=status.get('elapsed_seconds')),path
+                        elapsed_seconds=status.get('elapsed_seconds'),signature=signature),path
         return dict(status=status.get('status','not-started'),song=song_id,
                     error=status.get('error')),None
+
+    def audition_media_revision(signature,path):
+        # Opaque identity of the exact server-owned result revision. No
+        # private paths or source metadata leave the worker.
+        stamp=path.stat()
+        return hashlib.sha256(f'{signature}:{path.name}:{stamp.st_size}:{stamp.st_mtime_ns}'.encode()).hexdigest()
 
     @app.route('/montara/session/<job_id>/mix-preview',methods=['GET','POST'])
     def session_mix_preview(job_id):
@@ -547,7 +553,16 @@ def register_full_session(app, data_root, fixtures, *, mix_jobs=None):
             if isinstance(song_id,bool) or not isinstance(song_id,int):
                 raise ValueError('Choose a saved song to preview.')
             if request.method=='GET':
-                result,_=current_song_mix(work,song_id)
+                result,path=current_song_mix(work,song_id)
+                if result['status']=='ready' and path is not None:
+                    # This waveform describes the actual heard MP3, not the
+                    # original multi-track detection envelope. Cache only the
+                    # exact signature/size/mtime and don't block playback on
+                    # a failed optional drawing.
+                    result['media_revision']=audition_media_revision(result['signature'],path)
+                    from mixer_adapter.session import saved_mix_waveform
+                    wave=saved_mix_waveform(work,song_id,result['signature'],path)
+                    if wave is not None:result['waveform']=wave
                 return jsonify(result)
             with (work / 'request.lock').open('a') as lock:
                 fcntl.flock(lock,fcntl.LOCK_EX)
@@ -584,7 +599,9 @@ def register_full_session(app, data_root, fixtures, *, mix_jobs=None):
             status,path=current_song_mix(work,song_id)
             if status['status']!='ready' or path is None:
                 return error('The personalized audio is still preparing.',409)
-            return send_file(path,mimetype='audio/mpeg',conditional=True,max_age=0)
+            response=send_file(path,mimetype='audio/mpeg',conditional=True,max_age=0)
+            response.headers['X-Montara-Mix-Media']=audition_media_revision(status['signature'],path)
+            return response
         except ValueError as exc:
             return error(exc,404)
 

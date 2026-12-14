@@ -374,14 +374,18 @@ function paintSong(i) {
   const g = canvas.getContext('2d'); g.scale(ratio, ratio); g.clearRect(0, 0, width, height);
   const x = t => (t - view.from) / Math.max(.001, view.to - view.from) * width;
   const wave = sessionWave.data, styles = getComputedStyle(document.documentElement);
+  const heard=savedMixWaves.get(savedMixWaveKey(song));
+  row.title=heard?'Waveform of your saved mix':'Session guide waveform · saved mix waveform appears after playback is prepared';
   const accent = styles.getPropertyValue('--accent').trim() || '#FF4F2E', muted = styles.getPropertyValue('--muted').trim() || '#8a8a8f';
-  if (wave) {
+  if (wave || heard) {
     for (let px = 0; px < width; px++) {
       const t0 = view.from + px / width * (view.to - view.from), t1 = view.from + (px + 1) / width * (view.to - view.from);
-      let peak = 0;
-      for (let c = Math.floor(t0 / wave.step); c <= Math.floor(t1 / wave.step); c++) peak = Math.max(peak, wave.peaks[c] || 0);
-      const h = Math.max(1, peak / 255 * (height - 8));
       const inside = t1 > song.start && t0 < song.end;
+      const source=inside&&heard?heard:wave;
+      const base=inside&&heard?song.start:0;
+      let peak = 0;
+      if(source)for (let c = Math.max(0,Math.floor((t0-base) / source.step)); c <= Math.floor((t1-base) / source.step); c++) peak = Math.max(peak, source.peaks[c] || 0);
+      const h = Math.max(1, peak / 255 * (height - 8));
       g.fillStyle = inside ? accent : muted; g.globalAlpha = inside ? .9 : .35;
       g.fillRect(px, (height - h) / 2, 1, h);
     }
@@ -440,6 +444,26 @@ addEventListener('resize', () => { if (!$('#sessionReview').hidden && fullSessio
 const SONG_LISTEN_CHUNK_SECONDS = 45;
 const SONG_LISTEN_MAX_BYTES = 12 * 1024 * 1024;
 
+// Cache bounded, complete MP3s, never an unfinished range or a rough guide.
+// The worker supplies an opaque revision validated again on every Play.
+const savedMixBlobs=new Map();
+const savedMixWaves=new Map();
+const savedMixWaveKey=song=>JSON.stringify([fullSession.id,song.id,song.start,song.end,fullSession.mixes?.[song.id]]);
+function cacheSavedMixBlob(key,blob){
+  if(blob.size>96*1024*1024)return;
+  savedMixBlobs.delete(key);savedMixBlobs.set(key,blob);
+  let bytes=[...savedMixBlobs.values()].reduce((sum,item)=>sum+item.size,0);
+  while(bytes>96*1024*1024 || savedMixBlobs.size>30){
+    const first=savedMixBlobs.keys().next().value;
+    bytes-=savedMixBlobs.get(first).size;savedMixBlobs.delete(first);
+  }
+}
+function forgetSavedMixWave(song){
+  for(const key of savedMixWaves.keys()){
+    const [id,n]=JSON.parse(key);
+    if(id===fullSession.id&&n===song.id)savedMixWaves.delete(key);
+  }
+}
 async function playSavedSongMix(i,from=null){
   stopSongPreview();
   const song=songList()[i],id=fullSession.id;
@@ -462,12 +486,25 @@ async function playSavedSongMix(i,from=null){
       $('#sessionStatus').textContent=
         'Preparing the saved mix for the whole song (effects and panning included)…';
       // No rough fallback: that would make the saved mix sound different.
-      await new Promise(resolve=>setTimeout(resolve,1300));
+      await new Promise(resolve=>setTimeout(resolve,Date.now()-started<10000?1300:3000));
       state=await api('/montara/session/'+id+'/mix-preview?song='+song.id);
       if(Date.now()-started>45*60*1000)throw new Error('The saved mix is taking too long. You can retry playback.');
     }
     if(!alive())return;
     if(state.status!=='ready')throw new Error(state.error||'Could not prepare your saved mix.');
+    if(!state.media_revision)state=await api('/montara/session/'+id+'/mix-preview?song='+song.id);
+    if(!alive())return;
+    if(state.status!=='ready'||!/^[a-f0-9]{64}$/.test(state.media_revision||''))
+      throw new Error('The saved mix revision could not be verified. Reload Montara.');
+    const cacheKey=id+':'+song.id+':'+state.media_revision;
+    if(state.waveform?.peaks){
+      savedMixWaves.set(savedMixWaveKey(song),state.waveform);
+      while(savedMixWaves.size>60)savedMixWaves.delete(savedMixWaves.keys().next().value);
+      paintSong(i);
+    }
+    let blob=savedMixBlobs.get(cacheKey);
+    if(blob)cacheSavedMixBlob(cacheKey,blob);
+    if(!blob){
     // MP3 MediaSource can signal decode errors after a few seconds when
     // appending fragments. Assemble the *complete verified MP3* before play.
     // Download bounded authenticated ranges concurrently instead of making
@@ -484,6 +521,8 @@ async function playSavedSongMix(i,from=null){
             cache:'no-store',signal:controller.signal,
             headers:{Range:'bytes='+offset+'-'+(offset+partBytes-1)}
           });
+          if(response.headers.get('X-Montara-Mix-Media')!==state.media_revision)
+            throw new Error('The saved mix changed during playback preparation. Press Play again.');
           if(response.status!==206)
             throw new Error('Saved mix audio range unavailable (HTTP '+response.status+').');
           if(!(response.headers.get('Content-Type')||'').startsWith('audio/mpeg'))
@@ -506,7 +545,6 @@ async function playSavedSongMix(i,from=null){
         }
       }
     };
-    let audio;
     try{
       const first=await fetchPart(0);
       if(!alive()||!first)return;
@@ -535,20 +573,23 @@ async function playSavedSongMix(i,from=null){
       }
       if(!alive())return;
       if(parts.some(part=>!part))throw new Error('Saved mix download incomplete.');
-      const blob=new Blob(parts,{type:'audio/mpeg'});
+      blob=new Blob(parts,{type:'audio/mpeg'});
       if(blob.size!==first.total)
         throw new Error('Saved mix audio size did not match.');
-      const url=URL.createObjectURL(blob);
-      sessionPlayer.urls.add(url);
-      audio=new Audio(url);
-      sessionPlayer.audio=audio;
+      cacheSavedMixBlob(cacheKey,blob);
     }finally{
       sessionPlayer.controllers.delete(controller);
     }
+    }
+    if(!alive())return;
+    const url=URL.createObjectURL(blob);
+    sessionPlayer.urls.add(url);
+    const audio=new Audio(url);
     audio.preload='metadata';
     sessionPlayer.audio=audio;
     audio.addEventListener('ended',()=>{if(alive())stopSongPreview();},{once:true});
     audio.addEventListener('error',()=>{
+      savedMixBlobs.delete(cacheKey);
       if(alive())toast('The saved mix could not be decoded.',true);
     },{once:true});
     if(from!==null){
@@ -771,6 +812,8 @@ function applySavedMix(changes) {
   const keys = { eq_low_cut_hz: ['low', 'hz'], eq_mid_gain_db: ['mid', 'db'], eq_air_gain_db: ['air', 'db'], eq_high_cut_hz: ['high', 'hz'] };
   for (const t of mix.plan.tracks) {
     t.auto_pan ??= Number(t.pan||0);
+    t.auto_mute ??= Boolean(t.mute);
+    if(t.eq&&!t.auto_eq)t.auto_eq=JSON.parse(JSON.stringify(t.eq));
     // Reopening the Mixer on a different section must not quietly use a
     // new automatic base balance beneath the user's saved fader offsets.
     if (changes.base_gains?.[t.file] !== undefined) {
@@ -783,7 +826,11 @@ function applySavedMix(changes) {
       t.fader_db=Number(t.auto_fader_db)+Number(changes.faders[t.file]);
     if (changes.mutes?.[t.file] !== undefined) t.mute = changes.mutes[t.file];
     if (changes.pans?.[t.file] !== undefined) {t.pan=Number(changes.pans[t.file]);t.panEdited=true;}
-    for (const [key, value] of Object.entries(changes.eq?.[t.file] || {})) { const [slot, field] = keys[key]; if (t.eq?.[slot]) t.eq[slot][field] = value; }
+    for (const [key, value] of Object.entries(changes.eq?.[t.file] || {})) {
+      if(!keys[key])continue;
+      const [slot, field] = keys[key];
+      if (t.eq?.[slot]) { t.eq[slot][field] = value; (t.eqEdited ||= {})[slot]=true; }
+    }
     for (const [effect, amount] of Object.entries(changes.effects?.[t.file] || {})) {
       t.fx ||= { reverb: { enabled: false, amount: 35 }, delay: { enabled: false, amount: 35 } };
       t.fx[effect] = { enabled: amount > 0, amount: amount > 0 ? Math.round(amount * 100) : t.fx[effect]?.amount ?? 35 };
@@ -846,6 +893,97 @@ async function openSongMixer(i,previewAt=null) {
   }
 }
 
+// Visual excerpt picker: only the highlighted, fixed-length window will
+// be prepared when accepted. Scrubbing never launches a Mixer/render job.
+function chooseMixerSection(song,duration,last){
+  stopMix();
+  const length=Math.min(song.end-song.start,Math.max(.25,Number(duration)||45));
+  const limit=Math.max(song.start,song.end-length);
+  let at=Math.min(limit,Math.max(song.start,last??song.start)), audio=null,url=null,request=null,serial=0;
+  const dialog=document.createElement('dialog');
+  dialog.className='show-effect-dialog mix-section-dialog';
+  dialog.setAttribute('aria-label','Choose mixer preview section');
+  dialog.innerHTML=`<h3>Choose another section</h3>
+    <p class="hint">Move the highlighted preview window. Play the session guide to find the section you want.</p>
+    <div class="mix-section-wave"><canvas aria-hidden="true"></canvas><div class="mix-section-window" aria-hidden="true"></div><i class="mix-section-head" hidden></i></div>
+    <label>Preview window start<input type="range" aria-label="Preview window start" step=".1"></label>
+    <p class="hint" data-section-time></p><p class="hint tiny" role="status" data-section-status></p>
+    <div class="actions"><button class="btn ghost" type="button" data-listen>▶ Listen</button><button class="btn ghost" type="button" data-cancel>Cancel</button><button class="btn primary" type="button" data-use>Use this section</button></div>`;
+  const wave=dialog.querySelector('.mix-section-wave'),canvas=wave.querySelector('canvas'),
+    marker=wave.querySelector('.mix-section-window'),head=wave.querySelector('.mix-section-head'),
+    slider=dialog.querySelector('input'),time=dialog.querySelector('[data-section-time]'),
+    status=dialog.querySelector('[data-section-status]'),listen=dialog.querySelector('[data-listen]');
+  const span=Math.max(.001,song.end-song.start);
+  slider.min=String(song.start);slider.max=String(limit);slider.value=String(at);
+  const stop=()=>{
+    serial++;request?.abort();request=null;audio?.pause();audio=null;
+    if(url)URL.revokeObjectURL(url);url=null;head.hidden=true;listen.textContent='▶ Listen';
+  };
+  const update=()=>{
+    marker.style.left=100*(at-song.start)/span+'%';
+    marker.style.width=100*length/span+'%';
+    slider.value=String(at);
+    slider.setAttribute('aria-valuetext',clock(at)+' – '+clock(at+length));
+    time.textContent=clock(at)+' – '+clock(at+length)+' · '+clock(length);
+  };
+  const draw=()=>{
+    if(!dialog.isConnected)return;
+    const width=Math.max(1,wave.clientWidth),height=Math.max(1,wave.clientHeight),ratio=devicePixelRatio||1;
+    canvas.width=width*ratio;canvas.height=height*ratio;
+    const ctx=canvas.getContext('2d');ctx.scale(ratio,ratio);ctx.clearRect(0,0,width,height);
+    const data=sessionWave.data;
+    ctx.fillStyle='#a3a3aa';
+    if(!data?.peaks){ctx.fillRect(0,height/2,width,1);return;}
+    for(let x=0;x<width;x++){
+      const start=song.start+x/width*span,end=song.start+(x+1)/width*span;
+      let peak=0;
+      for(let j=Math.floor(start/data.step);j<=Math.floor(end/data.step);j++)peak=Math.max(peak,data.peaks[j]||0);
+      const h=Math.max(1,peak/255*(height-10));ctx.fillRect(x,(height-h)/2,1,h);
+    }
+  };
+  const audition=async()=>{
+    stop();const generation=serial;
+    request=new AbortController();listen.textContent='■ Stop';status.textContent='Loading session guide…';
+    try{
+      const end=Math.min(song.end,at+Math.min(length,12));
+      const q=new URLSearchParams({start:at.toFixed(2),end:end.toFixed(2)});
+      const response=await fetch(`/montara/session/${fullSession.id}/listen?${q}`,{cache:'no-store',signal:request.signal});
+      if(!response.ok||!(response.headers.get('Content-Type')||'').startsWith('audio/ogg'))throw Error('Could not load guide audio.');
+      const blob=await response.blob();
+      if(generation!==serial)return;
+      if(blob.size>SONG_LISTEN_MAX_BYTES)throw Error('Guide audio is too large.');
+      url=URL.createObjectURL(blob);audio=new Audio(url);head.hidden=false;
+      const origin=at;audio.addEventListener('timeupdate',()=>{if(generation===serial)head.style.left=100*(origin+audio.currentTime-song.start)/span+'%';});
+      audio.addEventListener('ended',()=>{if(generation===serial)stop();},{once:true});
+      await audio.play();if(generation===serial)status.textContent='Listening to the session guide (not the mastered mix).';
+    }catch(error){if(generation===serial){stop();status.textContent=error.message;}}
+  };
+  const select=event=>{
+    const rect=wave.getBoundingClientRect();
+    if(!rect.width)return;
+    at=Math.min(limit,Math.max(song.start,song.start+(event.clientX-rect.left)/rect.width*span));
+    at=Math.min(limit,Math.max(song.start,Math.round(at*10)/10));update();
+  };
+  let pointer=null;
+  wave.addEventListener('pointerdown',event=>{
+    if(event.button!==0)return;
+    stop();pointer=event.pointerId;wave.setPointerCapture(pointer);select(event);
+  });
+  wave.addEventListener('pointermove',event=>{if(pointer===event.pointerId)select(event);});
+  wave.addEventListener('pointerup',event=>{if(pointer!==event.pointerId)return;pointer=null;select(event);void audition();});
+  wave.addEventListener('pointercancel',()=>{pointer=null;stop();});
+  slider.addEventListener('input',()=>{stop();at=Number(slider.value);update();});
+  listen.addEventListener('click',()=>{if(audio||request)stop();else void audition();});
+  return new Promise(resolve=>{
+    let selection=null;
+    dialog.querySelector('[data-use]').addEventListener('click',()=>{selection=at;dialog.close();});
+    dialog.querySelector('[data-cancel]').addEventListener('click',()=>dialog.close());
+    dialog.addEventListener('close',()=>{stop();dialog.remove();resolve(selection);},{once:true});
+    document.body.append(dialog);dialog.showModal();update();draw();
+    void loadSessionWave().then(draw);
+  });
+}
+
 // Audition a different moment of the song without resetting adjusted faders.
 const nextMixSection=document.createElement('button');
 nextMixSection.id='mixAnotherSection';
@@ -859,12 +997,8 @@ nextMixSection.addEventListener('click',async()=>{
   const songs=songList(),index=songs.findIndex(song=>song.id===fullSession.mixSong);
   if(index<0)return;
   const song=songs[index],last=fullSession.mixPreviewAt?.[song.id];
-  const proposal=Math.min(song.end-1,(last??song.start)+Math.max(20,mix.plan.duration||45));
-  const raw=window.prompt('Choose another moment of '+song.name+' (mm:ss or hh:mm:ss of concert)',clock(proposal));
-  if(raw===null)return;
-  const at=parseConcertSplitTime(raw);
-  if(!Number.isFinite(at)||at<song.start||at>=song.end)
-    return toast('Choose between '+clock(song.start)+' and '+clock(song.end),true);
+  const at=await chooseMixerSection(song,mix.plan.duration,last);
+  if(at===null)return;
   fullSession.mixes[song.id]=mixChanges();
   delete fullSession.mixCache[song.id];
   stopMix();
@@ -973,6 +1107,7 @@ $('#mixAll').addEventListener('click',async()=>{
     const saved=await sessionRequest('/montara/session/'+fullSession.id+'/save-mix',
       {windows:songs.map(song=>({song:song.id,window:[song.start,song.end]})),mix:changes,mixer_job:mix.job});
     for(const song of songs){
+      forgetSavedMixWave(song);
       fullSession.mixes[song.id]=saved.saved_song_mixes[String(song.id)];
     }
     fullSession.data.results=saved.results||[];
@@ -994,6 +1129,7 @@ async function saveSongMix(){
     // mixer. Neither Confirm nor Ready can silently revert to rough audio.
     const saved=await sessionRequest('/montara/session/'+fullSession.id+'/save-mix',
       {song:song.id,window:[song.start,song.end],mix:changes,mixer_job:job});
+    forgetSavedMixWave(song);
     fullSession.mixes[song.id]=saved.saved_song_mixes[String(song.id)];
     fullSession.data.results=saved.results||[];
     if(fullSession.forVideo){
@@ -1031,6 +1167,7 @@ async function renderFullSession(forVideo = false) {
   clearSessionResults();
   fullSession.data.results = [];
   showSessionProgress({...fullSession.data, status: 'rendering', results: [], render_progress: {}});
+  if(!forVideo) $('#sessionRender').scrollIntoView({block:'start',behavior:'instant'});
   try {
     // Save the boundaries first: the original ranges and the per-song mixes follow them.
     const saved = await sessionRequest(`/montara/session/${fullSession.id}/songs`, { songs });
@@ -1711,6 +1848,7 @@ function clearSessionResults() {
   }
   sessionResultCache.clear();
   $('#sessionResults').replaceChildren();
+  $('#sessionRender')?.querySelector('.session-download-all')?.remove();
 }
 
 function drawSessionResults(data, blobs = {}) {
@@ -1734,7 +1872,7 @@ function drawSessionResults(data, blobs = {}) {
     row.append(name, loading, fill, audio, link);
     const after = [...container.querySelectorAll('.session-result')].find(r => Number(r.dataset.start) > song.start);
     row.dataset.start = song.start;
-    container.insertBefore(row, after || container.querySelector('.session-download-all'));
+    container.insertBefore(row, after || null);
     const entry = {audio, controller: new AbortController(), url: null, loaded: false, progress: 0};
     sessionResultCache.set(key, entry);
     const prepare = async () => {
@@ -1771,7 +1909,7 @@ function drawSessionResults(data, blobs = {}) {
     };
     prepare();
   }
-  let all = container.querySelector('.session-download-all');
+  let all = $('#sessionRender').querySelector('.session-download-all');
   if (container.querySelectorAll('.session-result').length > 1) {
     if (!all) {
       all = document.createElement('div'); all.className = 'session-song session-download-all';
@@ -1783,7 +1921,7 @@ function drawSessionResults(data, blobs = {}) {
         downloadSessionMasters(available);
       });
       all.replaceChildren(button);
-      container.append(all);
+      $('#sessionRender').prepend(all);
     }
   }
 }
