@@ -34,7 +34,7 @@ render_song(Path(sys.argv[1]),1,audition=True)
   start=time.monotonic()
   log=root/(label+'.log')
   with log.open('w') as out:
-   proc=subprocess.run([sys.executable,'-c',runner,str(work),mode],stdout=out,stderr=subprocess.STDOUT,env={**os.environ,'PYTHONPATH':str(Path.cwd())},timeout=180)
+   proc=subprocess.run([sys.executable,'-c',runner,str(work),mode],stdout=out,stderr=subprocess.STDOUT,env={**os.environ,'PYTHONPATH':os.environ.get('PYTHONPATH',str(Path.cwd()))},timeout=180)
   if proc.returncode:
    print(log.read_text()[-5000:],flush=True);raise RuntimeError(label)
   signature=render_signature(read(work),song);p=audition_folder(work,1,signature)/'preview-mix.mp3'

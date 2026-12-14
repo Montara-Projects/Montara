@@ -27,5 +27,18 @@
     "free_disk_reserve_bytes": 4294967296,
     "browser_audio_cache_bytes": 100663296
   },
-  "status": "candidate; live Brave/Linux not certified; VM observed TERMINATED; final DSP untouched"
+  "status": "candidate; isolated Mac and Linux DSP exact; live Brave and close with queued auditions not certified; VM started for QA; no activation",
+  "linux": {
+    "baseline_seconds": 50.06,
+    "cold_cached_seconds": 16.32,
+    "incremental_seconds": 11.76,
+    "changed_full_seconds": 16.34,
+    "identical_decoded_pcm": true,
+    "incremental_dsp_hits": 14,
+    "incremental_dsp_misses": 1,
+    "python_pass": 121,
+    "subtests_pass": 34,
+    "js_pass": 9,
+    "note": "One outdated installed test fixture omitted track.file. Same failure on ec95538; current repository fixture passed separately, no production change."
+  }
 }

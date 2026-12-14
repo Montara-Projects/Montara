@@ -47,3 +47,6 @@ Actualizado: 13/12/2026. Rama `fix/jm-companion-permission-timeout-20261211`.
 - Fixture Mac 15 pistas/24 s: EQ de una voz, recalcular todo 32,44 s vs incremental 12,80 s; 14/15 bloques reutilizados; PCM decodificado SHA idéntico. Frío 26,82 s vs base 23,03 s (coste de crear caché).
 - Evidencia: [mediciones](evidence/20261214/jm-audition-performance.json), [fixture reproducible](evidence/20261214/jm-audition-exact.py).
 - 105 Python +4 subtests/10 JS dirigidos PASS; falta certificación en VM Linux/Brave, sesión real larga y cierre con cola. VM encontrada TERMINATED, sin modificar configuración/servicios/proyectos.
+- Gate Linux posterior: **121 Python +34 subtests /9 JS PASS** (120 de una ejecución y 1 reejecutado con fixture vigente, sin cambiar producción). Fixture antiguo instalado sin track.file reproducía fallo en ec95538.
+- Linux canción completa15 pistas/24s: cambio EQ recálculo16,34 s vs incremental11,76 s;14/15 bloques, PCM exacto y mismo SHA que Mac. Frío16,32 s vs primera medición sin caché50,06 s (no extrapolar, no comparación controlada de frío).
+- VM existente arrancada para QA aislada; JM ec95538 sin activación del candidato. Falta Brave real y cierre con cola.
