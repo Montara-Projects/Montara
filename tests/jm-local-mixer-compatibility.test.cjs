@@ -75,3 +75,16 @@ test('reviewed local result failure must not fall back to original transfer',asy
   ctx.sessionRequest=async()=>{throw new Error('receipt rejected');};
   await assert.rejects(ctx.mixSongsLocally([{id:1,start:0,end:1}],{1:{base_gains:{voice:-7}}}),/Original transfers were not started/);
 });
+
+test('missing local mixer cannot silently trigger original transfers for saved mixes',async()=>{
+  const {ctx,state}=context('new','new');
+  ctx.montaraCompanion.localMixer=()=>null;
+  await assert.rejects(ctx.mixSongsLocally([{id:1,start:0,end:1}],{1:{base_gains:{voice:-7}}}),/Original transfers were not started/);
+  assert.equal(state.mixed,0);assert.equal(state.uploads,0);
+});
+test('already verified local capability is not reset by a silent permission probe',async()=>{
+  const {ctx,state}=context('new','new');
+  ctx.montaraCompanion.detect=async()=>{throw Error('Unexpected background health probe');};
+  const left=await ctx.mixSongsLocally([{id:1,start:0,end:1}],{});
+  assert.equal(left.length,0);assert.equal(state.mixed,1);assert.equal(state.uploads,1);
+});

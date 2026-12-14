@@ -114,6 +114,7 @@ function showSessionProgress(data) {
   }
   $('#sessionEta').textContent = fullSession.busy ? eta : '';
   paintSessionRender(data);
+  paintAuditionSummary();
   if (data.results?.length) drawSessionResults(data);
 }
 
@@ -487,6 +488,16 @@ function paintAuditionState(song,i){
   tag.hidden=!label;tag.textContent=label||'';tag.classList.toggle('done',value==='ready');
 }
 function setAuditionState(song,value){
+  if(value==='rendering'){
+    for(const [key,status] of auditionStates){
+      if(status==='rendering'&&key!==savedMixWaveKey(song)){
+        auditionStates.set(key,'queued');
+        const [session,n]=JSON.parse(key);
+        const i=session===fullSession.id?songList().findIndex(s=>s.id===n):-1;
+        if(i>=0)paintAuditionState(songList()[i],i);
+      }
+    }
+  }
   auditionStates.set(savedMixWaveKey(song),value);
   while(auditionStates.size>60)auditionStates.delete(auditionStates.keys().next().value);
   const i=songList().findIndex(s=>s.id===song.id);if(i>=0)paintAuditionState(song,i);
@@ -499,14 +510,14 @@ function paintAuditionSummary(){
   panel.hidden=!songs.length;
   if(!songs.length)return;
   const ready=songs.filter(song=>auditionStates.get(savedMixWaveKey(song))==='ready').length;
-  const active=songs.find(song=>auditionStates.get(savedMixWaveKey(song))==='rendering');
+  const active=!fullSession.busy&&songs.find(song=>auditionStates.get(savedMixWaveKey(song))==='rendering');
   const failures=songs.filter(song=>auditionStates.get(savedMixWaveKey(song))==='failed').length;
   panel.querySelector('progress').max=songs.length;
   panel.querySelector('progress').value=ready;
   panel.querySelector('span').textContent=ready+' / '+songs.length+' previews ready'+
     (active?' · Preparing '+(active.name||'Song '+active.id):'')+
     (failures?' · '+failures+' need a retry':'')+
-    (!active&&ready<songs.length&&!failures?' · Preparing in order':'');
+    (!active&&ready<songs.length&&!failures?(fullSession.busy?' · Preview queue paused during session work':' · Preparing in order'):'');
 }
 function queueSavedAuditions(songs,priority=false){
   if(fullSession.forVideo)return;
@@ -1278,6 +1289,27 @@ async function renderFullSession(forVideo = false) {
   if (songs.filter(s => s.selected).length > 30) return toast('Choose at most 30 songs.',true);
   if(forVideo && songs.filter(s=>s.selected).length!==1)return toast('Choose one song for this video.',true);
   if (!confirmLongSongReview(songs)) return;
+  // Explicit export click is the appropriate moment to recheck browser
+  // loopback permission. Never silently route reviewed mixes to originals
+  // merely because a background health probe could not reach Companion.
+  if(fullSession.data.uses_previews){
+    if(fullSession.exportChecking)return;
+    fullSession.exportChecking=true;
+    $('#sessionMix').disabled=true;
+    try{
+      const connected=await montaraCompanion.detect({userInitiated:true});
+      if(!connected?.audio_preview){
+        toast('Companion is not accessible from this browser. Allow local network access and retry export. No original audio was transferred.',true);
+        return;
+      }
+      const needsMixer=songs.some(song=>song.selected&&
+        !(fullSession.mixes?.[song.id]?.reference||fullSession.mixes?.[song.id]?.has_reference));
+      if(needsMixer&&!montaraCompanion.localMixer()){
+        toast('The local Mixer is not available. Reconnect Companion and retry. No original audio was transferred.',true);
+        return;
+      }
+    }finally{fullSession.exportChecking=false;$('#sessionMix').disabled=false;}
+  }
   $('#sessionMix').hidden = true;
   fullSession.cancelRequested = false;
   fullSession.exportRun = (fullSession.exportRun || 0) + 1;
@@ -1349,10 +1381,15 @@ async function mixSongsLocally(songs, perSong) {
   if(first && fullSession.localProgress[first.id]){
     fullSession.localProgress[first.id].phase='locating';paintSessionRender(fullSession.data);
   }
-  await montaraCompanion.detect();   // the companion may have been started (or updated) since the page loaded
+  // The export click already checked permission. Reuse verified capability;
+  // do not overwrite it with a silent permission-unknown background probe.
   checkSessionCancel();
   const mixer = montaraCompanion.localMixer();
-  if (!mixer) return songs;
+  if (!mixer) {
+    if(songs.some(song=>!(perSong[song.id]?.reference||perSong[song.id]?.has_reference)))
+      throw new Error('Local Mixer unavailable. Original transfers were not started. Reconnect Companion and retry.');
+    return songs;
+  }
   const left = [], uploads = [];
   let warned = false, compatibilityError = false, reviewedLocalError = null;
   for (const song of songs) {
