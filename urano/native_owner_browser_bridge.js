@@ -469,7 +469,28 @@
               body:JSON.stringify(isAudio ? {revision:project.revision,keep_exports:true} :
                 {path:project.path,keep_exports:true})
             });
-            if (!result.ok) throw new Error((await result.json().catch(() => ({}))).message || `Delete failed (${result.status})`);
+            if (!result.ok) {
+              const failure=await result.json().catch(() => ({}));
+              const message=failure.message || failure.error?.message ||
+                (typeof failure.error==='string' ? failure.error : '') ||
+                `Delete failed (${result.status})`;
+              // A local retirement may have succeeded before the cloud
+              // acknowledgement failed. Reconcile with the authoritative
+              // Owner list rather than leaving a dead row that retries 403.
+              try {
+                const url=isAudio?'/montara/mix/projects':'/api/v1/wizard/projects';
+                const fresh=await window.fetch(url,{cache:'no-store'});
+                if(fresh.ok){
+                  const projects=(await fresh.json()).projects;
+                  if(Array.isArray(projects)){
+                    rows=[...rows.filter(entry=>entry.kind!==project.kind),
+                      ...projects.map(entry=>({...entry,kind:project.kind}))];
+                    render();
+                  }
+                }
+              } catch { /* Preserve original failure; no automatic retry. */ }
+              throw new Error(message);
+            }
             rows = rows.filter(entry => project.kind === 'audio' ? entry.id !== project.id : entry.path !== project.path);
             try {
               const saved = JSON.parse(sessionStorage.getItem('montara-open-edit') || 'null');

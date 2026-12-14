@@ -708,8 +708,25 @@ def native_owner_gateway_blueprint(
                     # need archiving. Cold receipts remain protected on retirement.
                     kept=document.get('kept_exports',[])
                     if not isinstance(kept,list):raise ValueError('Invalid kept exports')
-                    for start in range(0,len(kept),32):
-                        media_worker(token,csrf,workspace.workspace_id,int(generation),'archive',kept[start:start+32])
+                    # Engine preserves every export-sidecar (including recipe
+                    # JSON) in the local Exports shelf. The R2 media operation
+                    # accepts only audiovisual files, not sidecar metadata.
+                    # Validate all paths first; never pass an arbitrary path
+                    # to the broker or retire a project after a bad reply.
+                    from urano.r2_private_s3 import PrivateR2S3Storage
+                    archive=[]
+                    for item in kept:
+                        if not isinstance(item,str):raise ValueError('Invalid kept export')
+                        path=Path(item)
+                        if not path.is_absolute() or '..' in path.parts:
+                            raise ValueError('Invalid kept export path')
+                        if private_media_root is not None:
+                            relative=path.relative_to(Path(private_media_root(workspace.owner_id))/'Exports')
+                            if len(relative.parts)!=2:raise ValueError('Invalid export shelf path')
+                        if path.suffix.lower() in PrivateR2S3Storage._MEDIA_SUFFIXES:
+                            archive.append(item)
+                    for start in range(0,len(archive),32):
+                        media_worker(token,csrf,workspace.workspace_id,int(generation),'archive',archive[start:start+32])
                 else:
                     identifier=upstream_path.split('/')[-2]
                     if document.get('deleted')!=identifier:raise ValueError('Wrong deleted audio project')

@@ -66,7 +66,7 @@ def test_r2_retirement_is_persistent_and_keeps_all_original_and_export_objects(t
     with pytest.raises(Exception):cold.retire_project('Projects/'+existing.name)
 
 
-def gateway(tmp_path,*,busy=False,retire_failure=False):
+def gateway(tmp_path,*,busy=False,retire_failure=False,kept_exports=None):
     sessions=SessionStore(tmp_path/'sessions.sqlite3');s=sessions.issue('a')
     registry=NativeOwnerWorkspaceRegistry(ProjectCatalog(tmp_path/'projects.sqlite3'));registry.reserve_new('a')
     root='/var/lib/private/owner-a';p=root+'/Projects/legacy.zuckervid';audio='b'*32;calls=[]
@@ -75,7 +75,7 @@ def gateway(tmp_path,*,busy=False,retire_failure=False):
         def __init__(self,url):self.url=url
         def read(self,n):
             value=({'status':'running'if busy else'idle'}if self.url in('/api/v1/wizard/status','/api/v1/captions/auto-read/status')else
-                   {'deleted':p,'kept_exports':[],'trash_path':root+'/.Trash/legacy.zuckervid'}if self.url=='/api/v1/wizard/projects/delete'else
+                   {'deleted':p,'kept_exports':kept_exports or [],'trash_path':root+'/.Trash/legacy.zuckervid'}if self.url=='/api/v1/wizard/projects/delete'else
                    {'deleted':audio,'kept_media':True})
             return json.dumps(value).encode()
         def getheader(self,k,default=None):return 'application/json'if k=='Content-Type'else default
@@ -152,3 +152,23 @@ def test_retired_project_name_reuse_preserves_each_version_of_its_exports(tmp_pa
         r2.retire_project('Projects/'+p.name)
     retired=r2._catalogue()['retired_projects']['Projects/old.zuckervid']
     assert len(retired)==2 and len(r2._client.objects)==2
+
+
+def test_gateway_keeps_recipe_sidecar_without_archiving_it_as_media(tmp_path):
+    root='/var/lib/private/owner-a/Exports/legacy'
+    recipe=root+'/final.recipe.json';video=root+'/final.MP4'
+    c,h,calls,p,_=gateway(tmp_path,kept_exports=[recipe,video])
+    r=c.post('/urano/v1/native/rpc/api/v1/wizard/projects/delete',base_url='https://montara.test',headers=h,json={'path':p,'keep_exports':True})
+    assert r.status_code==200,r.data
+    assert r.json['kept_exports']==[recipe,video]
+    assert ('archive',[video]) in calls
+    assert ('retire-project',[p]) in calls
+    assert not any(recipe in refs for action,refs in calls if action=='archive')
+
+
+@pytest.mark.parametrize('path',['/var/lib/private/other/Exports/legacy/final.json','/var/lib/private/owner-a/Exports/../foreign/final.json'])
+def test_gateway_rejects_untrusted_kept_sidecar_before_retirement(tmp_path,path):
+    c,h,calls,p,_=gateway(tmp_path,kept_exports=[path])
+    r=c.post('/urano/v1/native/rpc/api/v1/wizard/projects/delete',base_url='https://montara.test',headers=h,json={'path':p,'keep_exports':True})
+    assert r.status_code==503
+    assert not any(action in ('archive','retire-project') for action,_ in calls)
