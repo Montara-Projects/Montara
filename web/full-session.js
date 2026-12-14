@@ -297,6 +297,7 @@ function drawSessionSongs(songs) {
       <span class="song-num">${String(i + 1).padStart(2, '0')}</span>
       <input aria-label="Song name" data-song-field="name" value="${escapeHtml(song.name)}" maxlength="80">
       ${fullSession.mixes[song.id] ? '<span class="song-tag">Own mix</span>' : ''}
+      <span class="song-tag" data-audition-state="${i}" hidden></span>
       ${fullSession.data.uses_previews ? `<span class="song-tag confirm-state" data-confirm-state="${i}"></span>
       <button class="btn ghost small" data-song-confirm="${i}" type="button" ${song.confirmed ? 'hidden' : ''} title="These cuts are final: start sending this song's original audio now">Confirm</button>` : ''}
       <button class="btn ghost small" data-song-mixer="${i}" type="button">Mixer</button>
@@ -363,6 +364,8 @@ function drawSessionSongs(songs) {
   warmSessionAudio();
   $('#sessionMix').hidden = false;
   $('#sessionMix').textContent = fullSession.forVideo ? 'Review this song’s mix' : 'Export selected songs';
+  list.forEach((song,i)=>paintAuditionState(song,i));
+  if(!fullSession.busy&&!$('#sessionReview').hidden)queueSavedAuditions(list);
 }
 
 function paintSong(i) {
@@ -459,10 +462,88 @@ function cacheSavedMixBlob(key,blob){
   }
 }
 function forgetSavedMixWave(song){
-  for(const key of savedMixWaves.keys()){
-    const [id,n]=JSON.parse(key);
-    if(id===fullSession.id&&n===song.id)savedMixWaves.delete(key);
+  for(const cache of [savedMixWaves,auditionStates]){
+    for(const key of cache.keys()){
+      const [id,n]=JSON.parse(key);
+      if(id===fullSession.id&&n===song.id)cache.delete(key);
+    }
   }
+}
+// One bounded speculative preparation at a time. No original uploads.
+// Server-owned signatures remain authoritative. Do not download every
+// song into RAM, and stop scheduling when leaving the review screen.
+let auditionQueue=[],auditionQueueRunning=false,auditionCurrentKey=null;
+const auditionStates=new Map();
+function paintAuditionState(song,i){
+  const tag=document.querySelector('[data-audition-state="'+i+'"]');
+  if(!tag)return;
+  const value=auditionStates.get(savedMixWaveKey(song));
+  const label=({queued:'Preview queued',rendering:'Preparing preview',ready:'Preview ready',failed:'Preview · retry Play'})[value];
+  tag.hidden=!label;tag.textContent=label||'';tag.classList.toggle('done',value==='ready');
+}
+function setAuditionState(song,value){
+  auditionStates.set(savedMixWaveKey(song),value);
+  while(auditionStates.size>60)auditionStates.delete(auditionStates.keys().next().value);
+  const i=songList().findIndex(s=>s.id===song.id);if(i>=0)paintAuditionState(song,i);
+}
+function queueSavedAuditions(songs){
+  if(fullSession.forVideo)return;
+  for(const song of songs){
+    if(!song.selected||!fullSession.mixes?.[song.id])continue;
+    const key=savedMixWaveKey(song);
+    if(auditionStates.get(key)==='ready'||key===auditionCurrentKey||auditionQueue.some(item=>item.key===key))continue;
+    auditionQueue.push({session:fullSession.id,song:song.id,key});
+    setAuditionState(song,'queued');
+  }
+  auditionQueue=auditionQueue.slice(-30);
+  if(auditionQueue.length&&!auditionQueueRunning)void prepareSavedAuditions();
+}
+async function prepareSavedAuditions(){
+  if(auditionQueueRunning)return;
+  auditionQueueRunning=true;
+  try{
+    while(auditionQueue.length){
+      await new Promise(resolve=>setTimeout(resolve,1000));
+      if(!fullSession.active||fullSession.busy||$('#sessionReview').hidden)break;
+      const item=auditionQueue.shift(),song=songList().find(s=>s.id===item.song);
+      const valid=()=>fullSession.active&&!fullSession.busy&&!$('#sessionReview').hidden&&
+        fullSession.id===item.session&&song?.selected&&savedMixWaveKey(song)===item.key;
+      if(!valid())continue;
+      auditionCurrentKey=item.key;
+      const endpoint='/montara/session/'+item.session+'/mix-preview';
+      try{
+        let result=await api(endpoint+'?song='+item.song);
+        if(!valid())continue;
+        if(result.status==='not-started'||result.status==='failed')
+          result=await api(endpoint,{song:item.song,background:true});
+        const started=Date.now();
+        while(valid()&&['rendering','busy','not-started'].includes(result.status)&&Date.now()-started<45*60*1000){
+          setAuditionState(song,result.status==='rendering'?'rendering':'queued');
+          await new Promise(resolve=>setTimeout(resolve,5000));
+          if(!valid())break;
+          result=await api(endpoint+'?song='+item.song);
+          if(valid()&&result.status==='not-started')result=await api(endpoint,{song:item.song,background:true});
+        }
+        if(valid()){
+          if(result.status==='ready'){
+            setAuditionState(song,'ready');
+            if(result.waveform?.peaks){
+              savedMixWaves.set(item.key,result.waveform);
+              while(savedMixWaves.size>60)savedMixWaves.delete(savedMixWaves.keys().next().value);
+              const i=songList().findIndex(s=>s.id===item.song);if(i>=0)paintSong(i);
+            }
+          }else setAuditionState(song,'failed');
+        }
+      }catch(error){if(valid())setAuditionState(song,'failed');console.info('Deferred listening preview unavailable',error?.message);}
+      finally{
+        auditionCurrentKey=null;
+        // If the user left to edit, keep just this pending item; it will
+        // resume on returning to review (unless its revision changed).
+        if(!valid()&&fullSession.id===item.session&&song?.selected&&savedMixWaveKey(song)===item.key&&!auditionQueue.some(x=>x.key===item.key))
+          auditionQueue.unshift(item);
+      }
+    }
+  }finally{auditionQueueRunning=false;auditionCurrentKey=null;}
 }
 async function playSavedSongMix(i,from=null){
   stopSongPreview();
@@ -477,17 +558,23 @@ async function playSavedSongMix(i,from=null){
   if(button)button.textContent='■';
   try{
     let state=await api('/montara/session/'+id+'/mix-preview?song='+song.id);
-    if(state.status==='not-started'||state.status==='failed'){
+    if(state.status!=='ready'){
+      if(!alive())return;
+      // Explicit Play promotes this song ahead of speculative work.
       state=await api('/montara/session/'+id+'/mix-preview',{song:song.id});
     }
     const started=Date.now();
-    while(state.status==='rendering'){
+    while(['rendering','busy'].includes(state.status)){
       if(!alive())return;
       $('#sessionStatus').textContent=
         'Preparing the saved mix for the whole song (effects and panning included)…';
       // No rough fallback: that would make the saved mix sound different.
       await new Promise(resolve=>setTimeout(resolve,Date.now()-started<10000?1300:3000));
+      const wasBusy=state.status==='busy';
+      if(!alive())return;
       state=await api('/montara/session/'+id+'/mix-preview?song='+song.id);
+      if(wasBusy&&alive()&&['not-started','failed'].includes(state.status))
+        state=await api('/montara/session/'+id+'/mix-preview',{song:song.id});
       if(Date.now()-started>45*60*1000)throw new Error('The saved mix is taking too long. You can retry playback.');
     }
     if(!alive())return;
@@ -496,6 +583,7 @@ async function playSavedSongMix(i,from=null){
     if(!alive())return;
     if(state.status!=='ready'||!/^[a-f0-9]{64}$/.test(state.media_revision||''))
       throw new Error('The saved mix revision could not be verified. Reload Montara.');
+    setAuditionState(song,'ready');
     const cacheKey=id+':'+song.id+':'+state.media_revision;
     if(state.waveform?.peaks){
       savedMixWaves.set(savedMixWaveKey(song),state.waveform);
@@ -1107,12 +1195,13 @@ $('#mixAll').addEventListener('click',async()=>{
     const saved=await sessionRequest('/montara/session/'+fullSession.id+'/save-mix',
       {windows:songs.map(song=>({song:song.id,window:[song.start,song.end]})),mix:changes,mixer_job:mix.job});
     for(const song of songs){
-      forgetSavedMixWave(song);
+      if(JSON.stringify(fullSession.mixes[song.id])!==JSON.stringify(saved.saved_song_mixes[String(song.id)]))forgetSavedMixWave(song);
       fullSession.mixes[song.id]=saved.saved_song_mixes[String(song.id)];
     }
     fullSession.data.results=saved.results||[];
     show('sessionReview');drawSessionSongs();
-    toast('Mix settings saved for all '+songs.length+' songs.');
+    queueSavedAuditions(songs);
+    toast('Mix settings saved for all '+songs.length+' songs. Preparing selected previews in the background.');
   }catch(error){toast('Could not save every song: '+error.message,true);}
   finally{button.disabled=false;$('#useMix').disabled=false;$('#mixBack').disabled=false;nextMixSection.disabled=false;button.textContent=label;}
 });
@@ -1129,7 +1218,7 @@ async function saveSongMix(){
     // mixer. Neither Confirm nor Ready can silently revert to rough audio.
     const saved=await sessionRequest('/montara/session/'+fullSession.id+'/save-mix',
       {song:song.id,window:[song.start,song.end],mix:changes,mixer_job:job});
-    forgetSavedMixWave(song);
+    if(JSON.stringify(fullSession.mixes[song.id])!==JSON.stringify(saved.saved_song_mixes[String(song.id)]))forgetSavedMixWave(song);
     fullSession.mixes[song.id]=saved.saved_song_mixes[String(song.id)];
     fullSession.data.results=saved.results||[];
     if(fullSession.forVideo){
@@ -1138,11 +1227,10 @@ async function saveSongMix(){
     }
     show('sessionReview');
     drawSessionSongs();
-    // Saving never launches a lengthy full-song render. A render competes
-    // for the same compute.lock as preparing a Mixer excerpt and used to
-    // make immediate re-entry look permanently busy. Play prepares the
-    // exact saved DSP mix on demand; an existing finished preview is reused.
-    toast('Mix saved. Reopen the Mixer anytime; Play prepares the exact saved mix.');
+    // Persist first and leave the mixer; the private worker admits at most
+    // one deferred audition. Interactive preparation can stop that child.
+    queueSavedAuditions([song]);
+    toast('Mix saved. Preparing the exact listening preview in the background.');
   }catch(error){
     toast('Mix was not saved: '+error.message,true);
   }finally{button.disabled=false;$('#mixAll').disabled=false;$('#mixBack').disabled=false;nextMixSection.disabled=false;button.textContent=label;}
@@ -1525,6 +1613,7 @@ async function confirmSong(i) {
     // A compatible local mix must never queue speculative originals.
     if (!fullSession.data.uses_previews) await queueSongOriginals(song);
     song.confirmed = true;
+    if(fullSession.mixes?.[song.id])queueSavedAuditions([song]);
   } catch (error) { toast(error.message, true); }
   finally { song.confirming = false; paintConfirm(i); }
 }

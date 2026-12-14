@@ -584,3 +584,30 @@ def test_saved_mix_waveform_actual_mp3(tmp_path,monkeypatch):
     def unexpected(*a,**k):raise AssertionError('unchanged MP3 was decoded again')
     monkeypatch.setattr(subprocess,'run',unexpected)
     assert saved_mix_waveform(tmp_path,1,signature,output)==wave
+
+def test_background_audition_is_bounded_and_foreground_promotes(tmp_path,monkeypatch):
+    c=client(tmp_path);work,song=_new_saved_mix_fixture(tmp_path)
+    data=read(work)
+    song2=dict(song,id=2,start=8.,end=16.)
+    data['duration']=16.;data['songs']=[song,song2]
+    data['settings']={'per_song':{'1':{'faders':{}},'2':{'faders':{}}}}
+    save(work/'session.json',data)
+    uri='/montara/session/'+('d'*12)+'/mix-preview'
+    launched=[];stopped=[]
+    class Spawn:
+        def __init__(self,*args,**kwargs):
+            self.pid=50000+len(launched);self.code=None;launched.append(self)
+        def poll(self):return self.code
+        def wait(self,timeout):return self.code
+    def stop(pid,sig):
+        stopped.append(pid);next(p for p in launched if p.pid==pid).code=-15
+    monkeypatch.setattr(full_session.subprocess,'Popen',Spawn)
+    monkeypatch.setattr(full_session.os,'killpg',stop)
+    assert c.post(uri,json={'song':1,'background':True}).json['status']=='rendering'
+    assert c.post(uri,json={'song':2,'background':True}).json['status']=='busy'
+    assert len(launched)==1
+    assert c.post(uri,json={'song':2}).json['status']=='rendering'
+    assert stopped==[50000] and len(launched)==2
+    assert c.post(uri,json={'song':1,'background':True}).json['status']=='busy'
+    assert c.post(uri,json={'song':2}).json['status']=='rendering'
+    assert len(launched)==2

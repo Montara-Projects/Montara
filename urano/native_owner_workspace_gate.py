@@ -190,6 +190,7 @@ class NativeOwnerWorkspaceGate:
                     selected=None if product_job or (environ.get('REQUEST_METHOD')=='POST' and path=='/montara/mix') else self.current_project()
                     if selected:needed.append(selected)
                     metadata_save=False
+                    document=None
                     from urllib.parse import parse_qs
                     query=parse_qs(environ.get('QUERY_STRING',''))
                     needed.extend(v for values in query.values()for v in values if v.startswith(str(self.root)+'/'))
@@ -226,6 +227,14 @@ class NativeOwnerWorkspaceGate:
                         query=environ.get('QUERY_STRING','')
                         needed=self.private_media.read_operation_paths(path+('?'+query if
                             query=='format=wav' or (path.endswith('/mix-preview') and re.fullmatch(r'song=[1-9][0-9]{0,3}',query)) else ''))
+                    if (environ.get('REQUEST_METHOD')=='POST' and
+                            re.fullmatch(r'/montara/session/[a-f0-9]{12}/mix-preview',path)):
+                        if (not isinstance(document,dict) or set(document)-{'song','background'} or
+                                type(document.get('song')) is not int or not 1<=document['song']<=30 or
+                                type(document.get('background',False)) is not bool):
+                            yield from Response('Invalid listening preview request',status=400)(environ,start_response)
+                            return
+                        needed=self.private_media.read_operation_paths(path+'?prepare=1&song='+str(document['song']))
                     # Keep the workspace lock and the normal handler's
                     # exact song/window/track validation. No recovery of
                     # unrelated previews is necessary to save controls.

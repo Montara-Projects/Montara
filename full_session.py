@@ -8,6 +8,8 @@ import math
 import os
 import re
 import shutil
+import signal
+import threading
 import subprocess
 import sys
 import time
@@ -114,6 +116,43 @@ def mix_settings(body, names):
 def register_full_session(app, data_root, fixtures, *, mix_jobs=None):
     root = Path(data_root).resolve() / 'Sessions'
     allowed = (Path(data_root).resolve(), Path(fixtures).resolve())
+    # One audition child per private Owner worker. Never spawn a waiting
+    # process per song. Only a Popen created by THIS worker may be stopped.
+    audition_guard = threading.RLock()
+    audition_active = None
+
+    def active_audition():
+        nonlocal audition_active
+        if audition_active is not None and audition_active['process'].poll() is not None:
+            audition_active = None
+        return audition_active
+
+    def stop_audition(*, background_only=False, work=None):
+        nonlocal audition_active
+        with audition_guard:
+            current=active_audition()
+            if current is None or (background_only and not current['background']) or (work is not None and current['work']!=work):
+                return True
+            process=current['process']
+            try:
+                # Own child, isolated process group; no browser or persisted PID.
+                if process.poll() is None:
+                    os.killpg(process.pid,signal.SIGTERM)
+                    process.wait(timeout=.8)
+            except ProcessLookupError:
+                pass
+            except subprocess.TimeoutExpired:
+                return False
+            from mixer_adapter.session import audition_folder
+            record=audition_folder(current['work'],current['song'],current['signature'])/'status.json'
+            try:
+                state=json.loads(record.read_text())
+                if state.get('status')=='rendering' and state.get('signature')==current['signature'] and state.get('pid')==process.pid:
+                    save(record,dict(status='not-started',song=current['song'],signature=current['signature']))
+            except (OSError,ValueError):
+                pass
+            audition_active=None
+            return True
 
     def folder(job_id):
         if not re.fullmatch('[a-f0-9]{12}', job_id):
@@ -144,6 +183,8 @@ def register_full_session(app, data_root, fixtures, *, mix_jobs=None):
             files.append(path)
         if len(set(files)) != len(files) or len({p.stem.casefold() for p in files}) != len(files):
             return error('Use a different name for each audio track.')
+        if not stop_audition():
+            return error('Stopping the listening preview. Retry opening the session.',409)
         job_id = uuid.uuid4().hex[:12]
         work = root / job_id
         (work / 'tracks').mkdir(parents=True)
@@ -251,6 +292,7 @@ def register_full_session(app, data_root, fixtures, *, mix_jobs=None):
                 fcntl.flock(lock, fcntl.LOCK_EX)
                 data = read(work)
                 if action == 'cancel':
+                    stop_audition(work=work)
                     if data['status'] in BUSY:
                         (work / 'cancel').touch()
                     return jsonify(public(data)), 202
@@ -398,6 +440,10 @@ def register_full_session(app, data_root, fixtures, *, mix_jobs=None):
                     save(work / 'session.json', data)
                     return jsonify(public(data))
                 if action == 'prepare':
+                    # Interactive Mixer preparation must never wait minutes
+                    # behind a speculative full-song audition.
+                    if not stop_audition():
+                        return error('Stopping the listening preview. Retry opening the Mixer.',409)
                     data['preview_song'] = body.get('song') if isinstance(body.get('song'), int) else None
                     data['preview_at'] = None
                     if body.get('preview_at') is not None:
@@ -422,6 +468,8 @@ def register_full_session(app, data_root, fixtures, *, mix_jobs=None):
                     # index merely because the user wants another section.
                     data['status'] = 'preparing'
                 elif action == 'render':
+                    if not stop_audition():
+                        return error('Stopping the listening preview. Retry export.',409)
                     if not data.get('songs') or not data.get('tracks'):
                         return error('Review the song boundaries first.', 409)
                     # The long-song confirmation is intentional, not a max
@@ -536,6 +584,9 @@ def register_full_session(app, data_root, fixtures, *, mix_jobs=None):
                 and path.stat().st_size > 4096):
             return dict(status='ready',source='session-preview',song=song_id,
                         elapsed_seconds=status.get('elapsed_seconds'),signature=signature),path
+        # A receipt without its actual media is not playable. Exact R2
+        # recovery runs before this handler; if no media exists, retry DSP.
+        if status.get('status')=='ready':status={'status':'not-started'}
         return dict(status=status.get('status','not-started'),song=song_id,
                     error=status.get('error')),None
 
@@ -547,9 +598,13 @@ def register_full_session(app, data_root, fixtures, *, mix_jobs=None):
 
     @app.route('/montara/session/<job_id>/mix-preview',methods=['GET','POST'])
     def session_mix_preview(job_id):
+        nonlocal audition_active
         try:
             work=folder(job_id)
-            song_id=(request.get_json(silent=True) or {}).get('song') if request.method=='POST' else request.args.get('song',type=int)
+            body=(request.get_json(silent=True) or {}) if request.method=='POST' else {}
+            if not isinstance(body,dict) or set(body)-{'song','background'} or type(body.get('background',False)) is not bool:
+                raise ValueError('Invalid listening preview request.')
+            song_id=body.get('song') if request.method=='POST' else request.args.get('song',type=int)
             if isinstance(song_id,bool) or not isinstance(song_id,int):
                 raise ValueError('Choose a saved song to preview.')
             if request.method=='GET':
@@ -578,17 +633,27 @@ def register_full_session(app, data_root, fixtures, *, mix_jobs=None):
                 destination=audition_folder(work,song_id,signature)
                 destination.mkdir(parents=True,exist_ok=True)
                 record=destination/'status.json'
-                previous=json.loads(record.read_text()) if record.is_file() else {}
-                if previous.get('status')=='rendering' and previous.get('signature')==signature:
-                    if preview_worker_alive(previous.get('pid')):
-                        return jsonify(result),202
-                with (work/'mix-preview-worker.log').open('ab') as log:
-                    process=subprocess.Popen([sys.executable,'-P','-m','mixer_adapter.session',
-                                             str(work),'preview-mix-song',str(song_id),signature],
-                                             cwd=ROOT,stdout=log,stderr=log,start_new_session=True)
-                save(record,dict(status='rendering',song=song_id,
-                                 signature=signature,pid=process.pid,started_at=time.time()))
-                return jsonify(status='rendering',song=song_id),202
+                background=body.get('background',False)
+                with audition_guard:
+                    current=active_audition()
+                    if current is not None:
+                        if (current['work'],current['song'],current['signature'])==(work,song_id,signature):
+                            if not background:current['background']=False
+                            return jsonify(status='rendering',song=song_id),202
+                        if background or not current['background'] or not stop_audition(background_only=True):
+                            return jsonify(status='busy',song=song_id),202
+                    previous=json.loads(record.read_text()) if record.is_file() else {}
+                    if previous.get('status')=='rendering' and previous.get('signature')==signature:
+                        if preview_worker_alive(previous.get('pid')):
+                            return jsonify(result),202
+                    with (work/'mix-preview-worker.log').open('ab') as log:
+                        process=subprocess.Popen([sys.executable,'-P','-m','mixer_adapter.session',
+                                                 str(work),'preview-mix-song',str(song_id),signature],
+                                                 cwd=ROOT,stdout=log,stderr=log,start_new_session=True)
+                    audition_active=dict(work=work,song=song_id,signature=signature,process=process,background=background)
+                    save(record,dict(status='rendering',song=song_id,
+                                     signature=signature,pid=process.pid,started_at=time.time()))
+                    return jsonify(status='rendering',song=song_id),202
         except ValueError as exc:
             return error(exc,409)
 

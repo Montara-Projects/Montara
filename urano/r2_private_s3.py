@@ -333,14 +333,16 @@ class PrivateR2S3Storage:
             return [self._media_path(str(source.relative_to(self._root)))]
         audition=re.fullmatch(r'/montara/session/([a-f0-9]{12})/mix-preview(?:/result/([1-9][0-9]{0,3}))?',path)
         if audition:
-            from mixer_adapter.session import render_signature,audition_folder
+            from mixer_adapter.session import render_signature,audition_folder,used_tracks
+            preparing=False
             if audition[2]:
                 if sep:raise R2StorageConfigurationError('invalid saved mix query')
                 song_id=int(audition[2])
             else:
-                selected=re.fullmatch(r'song=([1-9][0-9]{0,3})',query)
+                selected=re.fullmatch(r'(prepare=1&)?song=([1-9][0-9]{0,3})',query)
                 if not sep or not selected:raise R2StorageConfigurationError('invalid saved mix query')
-                song_id=int(selected[1])
+                preparing=bool(selected[1])
+                song_id=int(selected[2])
             relative='Sessions/'+audition[1];work=self._media_path(relative)
             manifest=self._media_path(relative+'/session.json')
             if not 0<manifest.stat().st_size<=8*1024**2:
@@ -349,7 +351,30 @@ class PrivateR2S3Storage:
             if state.get('id')!=audition[1]:raise R2StorageConfigurationError('Session identity mismatch')
             song=next((item for item in state.get('songs',[]) if item.get('id')==song_id),None)
             if song is None or not 1<=song_id<=30:return []
-            if str(song_id) not in ((state.get('settings')or{}).get('per_song')or{}):return []
+            settings=state.get('settings')or{}
+            mine=(settings.get('per_song')or{}).get(str(song_id))
+            if mine is None:return []
+            def sources():
+                if not preparing:return []
+                # Derived ONLY from the verified Owner's session manifest.
+                paths=[]
+                for track in used_tracks(state):
+                    source=Path(track['path'])
+                    if not source.is_absolute() or not source.is_relative_to(self._root) or '..'in source.parts:
+                        raise R2StorageConfigurationError('foreign Session source')
+                    paths.append(self.referenced_media_path(str(source.relative_to(self._root))))
+                reference=mine.get('reference') or settings.get('reference')
+                if reference:
+                    source=Path(reference)
+                    if not source.is_absolute() or not source.is_relative_to(self._root) or '..'in source.parts:
+                        raise R2StorageConfigurationError('foreign Session reference')
+                    paths.append(self.referenced_media_path(str(source.relative_to(self._root))))
+                return list(dict.fromkeys(paths))
+            def result_or_sources(source):
+                if source.is_file() or not preparing:return [source]
+                relative=str(source.relative_to(self._root))
+                if relative in self._catalogue()['files']:return [source]
+                return sources()
             signature=render_signature(state,song)
             final=next((item for item in state.get('results',[]) if item.get('id')==song_id
                         and item.get('signature')==signature and item.get('start')==song['start']
@@ -358,17 +383,17 @@ class PrivateR2S3Storage:
                 source=Path(final['path'])
                 if not source.is_absolute() or not source.is_relative_to(work) or '..'in source.parts or source.suffix.lower()!='.mp3':
                     raise R2StorageConfigurationError('invalid saved mix result')
-                return [self._media_path(str(source.relative_to(self._root)))]
+                return result_or_sources(self._media_path(str(source.relative_to(self._root))))
             folder=audition_folder(work,song_id,signature)
             record=self._media_path(str((folder/'status.json').relative_to(self._root)))
-            if not record.is_file():return []
+            if not record.is_file():return sources()
             if not 0<record.stat().st_size<=256*1024:
                 raise R2StorageConfigurationError('invalid saved mix status')
             status=json.loads(record.read_text())
             source=self._media_path(str((folder/'preview-mix.mp3').relative_to(self._root)))
             if (status.get('signature')==signature and status.get('status')=='ready'
-                    and status.get('path')==str(source)):return [source]
-            return []
+                    and status.get('path')==str(source)):return result_or_sources(source)
+            return sources()
         if target in ('/montara/logo','/montara/branding'):return [self._media_path('Branding')]
         raise R2StorageConfigurationError('unsupported private read selection')
 
@@ -532,6 +557,28 @@ class PrivateR2S3Storage:
                     job=json.loads(record.read_text())
                     if job.get('status') in ('detecting','preparing','rendering','running','queued','cancelling'):
                         raise R2StorageConfigurationError('persisted job remains active')
+            # The optional audition DSP memo is private disposable scratch,
+            # not a saved project or media receipt. Release it only on the
+            # existing verified idle/evict path, never during an active mix.
+            audition_cache=self._root/'Sessions'/'.audition-dsp-cache'
+            audition_source=self._root/'Sessions'/'.audition-source-cache'
+            if evict and (audition_cache.exists() or audition_source.exists()):
+                self._media_path('Sessions/.audition-dsp-cache')
+                self._media_path('Sessions/.audition-source-cache')
+                compute_path=self._media_path('Sessions/compute.lock')
+                compute=barriers.enter_context(compute_path.open('a'))
+                try:fcntl.flock(compute,fcntl.LOCK_EX|fcntl.LOCK_NB)
+                except BlockingIOError as exc:raise R2StorageConfigurationError('active audition processing lock')from exc
+                if not idle():raise R2StorageConfigurationError('workspace became busy')
+                if audition_cache.is_dir():
+                    for item in audition_cache.iterdir():
+                        if (not item.is_symlink() and item.is_file() and
+                                (re.fullmatch(r'[a-f0-9]{64}\.npz',item.name) or item.name.startswith('.dsp-'))):
+                            item.unlink()
+                if audition_source.is_dir():
+                    for item in audition_source.iterdir():
+                        if not item.is_symlink() and item.is_dir() and re.fullmatch('[a-f0-9]{64}',item.name):
+                            shutil.rmtree(item)
             data=self._catalogue();candidates=[]
             config=self._root/'config.json'
             if config.is_symlink():raise R2StorageConfigurationError('linked project configuration')
@@ -544,7 +591,8 @@ class PrivateR2S3Storage:
                 if folder.is_symlink():raise R2StorageConfigurationError('linked media root')
                 if not folder.exists():continue
                 for directory,dirs,files in os.walk(folder,followlinks=False):
-                    dirs[:]=[d for d in dirs if not (Path(directory)/d).is_symlink()]
+                    dirs[:]=[d for d in dirs if not (Path(directory)/d).is_symlink()
+                             and Path(directory)/d not in (audition_cache,audition_source)]
                     for name in files:
                         path=Path(directory)/name
                         if path.is_symlink() or path.suffix.lower() not in self._MEDIA_SUFFIXES or not path.stat().st_size:continue

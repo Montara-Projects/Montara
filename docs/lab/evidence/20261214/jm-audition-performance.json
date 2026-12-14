@@ -1,0 +1,31 @@
+{
+  "scope": "isolated Mac synthetic audio; real pinned vendor f15ff91c1b80fc5f157099dcd9451d958d553ae6; not production",
+  "song_seconds": 24,
+  "tracks": 15,
+  "changed_control": "Voice.wav EQ mid +3 dB",
+  "baseline_seconds": 23.03,
+  "cold_cached_seconds": 26.82,
+  "incremental_seconds": 12.8,
+  "changed_full_seconds": 32.44,
+  "identical_decoded_pcm": true,
+  "changed_pcm_sha256": "f6d98a54bb6c4726cb05c54ae44a5cb3391865d94684375b9fc4be0898e51f6e",
+  "baseline_pcm_sha256": "d22d251df519413b220f814e977516bb24cb88ff6f84bc9bd757e487e0ea7126",
+  "decoded_pcm_bytes": 8467200,
+  "incremental_dsp_hits": 14,
+  "incremental_dsp_misses": 1,
+  "component_test": {
+    "tracks": 15,
+    "seconds": 12,
+    "blocks": 60,
+    "changed_eq_hits": 56,
+    "misses": 4,
+    "exact_pcm": true
+  },
+  "limits": {
+    "channel_cache_bytes": 1073741824,
+    "one_source_window_bytes": 805306368,
+    "free_disk_reserve_bytes": 4294967296,
+    "browser_audio_cache_bytes": 100663296
+  },
+  "status": "candidate; live Brave/Linux not certified; VM observed TERMINATED; final DSP untouched"
+}

@@ -546,3 +546,35 @@ def test_saved_mix_cold_read_recovers_only_matching_revision(tmp_path):
  (work/'session.json').write_text(json.dumps(doc))
  assert s.read_operation_paths(endpoint+'?song=1')==[]
  with pytest.raises(R2StorageConfigurationError):s.read_operation_paths(endpoint+'?song=1&song=2')
+
+def test_disposable_audition_cache_is_cleaned_only_on_idle_eviction(tmp_path):
+ root=tmp_path/'owner';s=setup(root)
+ folder=root/'Sessions'/'.audition-dsp-cache';folder.mkdir(parents=True)
+ cache=folder/('a'*64+'.npz');cache.write_bytes(b'disposable')
+ sentinel=folder/'original.txt';sentinel.write_text('not cache')
+ with pytest.raises(R2StorageConfigurationError):s.checkpoint_workspace(idle=lambda:False)
+ assert cache.exists()
+ s.checkpoint_workspace(idle=lambda:True,evict=False);assert cache.exists()
+ s.checkpoint_workspace(idle=lambda:True)
+ assert not cache.exists() and sentinel.read_text()=='not cache'
+
+def test_audition_prepare_recovers_sources_not_historical_media(tmp_path):
+ from mixer_adapter.session import render_signature,audition_folder
+ root=tmp_path/'owner';s=setup(root);sid='e'*12
+ work=root/'Sessions'/sid;work.mkdir(parents=True)
+ source=work/'tracks'/'voice.wav';source.parent.mkdir();source.write_bytes(b'current source')
+ old=work/'old.mp3';old.write_bytes(b'historical audio')
+ song={'id':1,'start':0.,'end':8.}
+ doc={'id':sid,'status':'done','songs':[song],
+      'tracks':[{'file':'voice.wav','offset':0.,'duration':8.,'path':str(source)}],
+      'settings':{'per_song':{'1':{'faders':{'voice.wav':-3}}}}}
+ (work/'session.json').write_text(json.dumps(doc))
+ s.checkpoint_workspace(idle=lambda:True)
+ endpoint='/montara/session/'+sid+'/mix-preview'
+ assert s.read_operation_paths(endpoint+'?song=1')==[]
+ paths=s.read_operation_paths(endpoint+'?prepare=1&song=1');assert paths==[source]
+ assert s.hydrate_workspace(paths)['files']==1
+ assert source.read_bytes()==b'current source' and not old.exists()
+ doc['tracks'][0]['path']=str(tmp_path/'other'/'voice.wav')
+ (work/'session.json').write_text(json.dumps(doc))
+ with pytest.raises(R2StorageConfigurationError):s.read_operation_paths(endpoint+'?prepare=1&song=1')

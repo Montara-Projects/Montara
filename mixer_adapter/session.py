@@ -724,7 +724,7 @@ def busiest_window(work, start, end, seconds):
     return best, best + seconds
 
 
-def prepare_tracks(work, song, preview=False, progress=None, preview_at=None, audition=False, audition_key=None):
+def prepare_tracks(work, song, preview=False, progress=None, preview_at=None, audition=False, audition_key=None, audition_destination=None):
     """Extract just this window; honor recorder offsets and pad missing regions."""
     work = Path(work)
     data = read(work)
@@ -744,6 +744,8 @@ def prepare_tracks(work, song, preview=False, progress=None, preview_at=None, au
             song['start'],song['end']=start,min(song['end'],start+seconds)
     destination = (audition_folder(work,song['id'],audition_key)/'tracks' if audition
                    else work / ('preview' if preview else 'songs') / str(song['id']) / 'tracks')
+    if audition and audition_destination is not None:
+        destination=Path(audition_destination)
     destination.mkdir(parents=True, exist_ok=True)
     duration = song['end'] - song['start']
     needed = sum(int(duration * t['samplerate'] * min(t['channels'], 2) * 4) for t in used_tracks(data))
@@ -893,8 +895,14 @@ def render_song(work, song_id, *, audition=False):
     progress = SongProgress(work / 'render_progress' / f'{song_id}.json', [t['file'] for t in used_tracks(data)])
     started_at=time.monotonic()
     mix_signature=render_signature(data,song) if audition else None
-    folder = prepare_tracks(work, song, progress=None if audition else progress,
-                            audition=audition, audition_key=mix_signature)
+    from mixer_adapter.audition_cache import audition_source_window, trim_audition_source
+    cached_source=None
+    if audition:
+        cached_source=audition_source_window(work,data,song,
+            lambda dest:prepare_tracks(work,song,audition=True,audition_key=mix_signature,
+                                       audition_destination=dest))
+    folder = cached_source or prepare_tracks(work, song, progress=None if audition else progress,
+                                             audition=audition, audition_key=mix_signature)
     present = {p.name for p in folder.glob('*.wav')}
     only = lambda values: None if values is None else {k: v for k, v in values.items() if k in present}  # empty tracks are not mixed
     mine = {k: only(v) if k in ('faders', 'mutes', 'effects', 'eq', 'pans','base_gains') and isinstance(v, dict) else v for k, v in mine.items()}
@@ -906,10 +914,16 @@ def render_song(work, song_id, *, audition=False):
     mixer.pipeline.PROGRESS_HOOK = None if audition else progress.callback
     target = (output_dir / 'preview-mix.mp3' if audition
               else work / 'exports' / f'song-{song_id:03d}.mp3')
-    out = mixer.render(mine.get('faders', settings.get('faders', {})), target,
-                       mine.get('mutes', settings.get('mutes', {})), mine.get('effects', settings.get('effects')),
-                       eq=mine.get('eq'), pans=mine.get('pans', settings.get('pans', {})),
-                       base_gains=mine.get('base_gains', settings.get('base_gains', {})))
+    from contextlib import nullcontext
+    from mixer_adapter.audition_cache import audition_dsp_cache
+    # The vendor's original DSP and common mastering path remain unchanged.
+    # Only the listening worker can reuse exact per-channel DSP chunks.
+    cache = audition_dsp_cache(mixer.pipeline,work.parent/'.audition-dsp-cache') if audition else nullcontext()
+    with cache:
+        out = mixer.render(mine.get('faders', settings.get('faders', {})), target,
+                           mine.get('mutes', settings.get('mutes', {})), mine.get('effects', settings.get('effects')),
+                           eq=mine.get('eq'), pans=mine.get('pans', settings.get('pans', {})),
+                           base_gains=mine.get('base_gains', settings.get('base_gains', {})))
     if audition:
         # The full master/output keeps its native export quality. This cached
         # listening MP3 only is compacted to half the previous 320k bitrate,
@@ -938,7 +952,8 @@ def render_song(work, song_id, *, audition=False):
                  source='session-preview'))
         # All prepared PCM and intermediates are disposable; original uploads
         # and finished master remain untouched, no unbounded disk growth.
-        shutil.rmtree(folder, ignore_errors=True)
+        if cached_source is None:shutil.rmtree(folder, ignore_errors=True)
+        else:trim_audition_source(work,cached_source)
         shutil.rmtree(output_dir / 'mix', ignore_errors=True)
     else:
         progress.finish()

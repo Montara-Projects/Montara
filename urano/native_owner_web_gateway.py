@@ -436,6 +436,12 @@ def native_owner_gateway_blueprint(
         # The real isolated worker has no S3 credentials or R2 client.
         worker_track_recovery=(upstream_method=='GET' and
             re.fullmatch(r'/montara/mix/[a-f0-9]{12}/track/[^/]+',upstream_path))
+        audition_prepare=(upstream_method=='POST' and
+            re.fullmatch(r'/montara/session/[a-f0-9]{12}/mix-preview',upstream_path))
+        if audition_prepare and (not isinstance(value,dict) or set(value)-{'song','background'} or
+                type(value.get('song')) is not int or not 1<=value['song']<=30 or
+                type(value.get('background',False)) is not bool):
+            return jsonify(error='Invalid listening preview request'),400
         worker_session_recovery=(upstream_method=='GET' and
             (re.fullmatch(r'/montara/session/[a-f0-9]{12}/(?:waveform|result/[1-9][0-9]{0,3}|mix-preview(?:/result/[1-9][0-9]{0,3})?)',upstream_path) or upstream_path in ('/montara/logo','/montara/branding')))
         metadata_only=session_status_metadata or save_mix_metadata or session_controls_metadata or session_plan_metadata or project_delete or (upstream_method=='GET' and
@@ -478,6 +484,8 @@ def native_owner_gateway_blueprint(
                     read_query=('?'+query if (worker_track_recovery and query=='format=wav') or
                                 (upstream_path.endswith('/mix-preview') and re.fullmatch(r'song=[1-9][0-9]{0,3}',query)) else '')
                     references=['@read:'+upstream_path+read_query]
+                elif audition_prepare:
+                    references=['@read:'+upstream_path+'?prepare=1&song='+str(value['song'])]
                 # Reject another Owner's absolute path before any cloud I/O.
                 # The root resolver is operator-supplied, never browser input.
                 if private_media_root is not None:

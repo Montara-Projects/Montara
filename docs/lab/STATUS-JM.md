@@ -37,3 +37,13 @@ Actualizado: 13/12/2026. Rama `fix/jm-companion-permission-timeout-20261211`.
 - [Informe y recuperación](JM_MIXER_FINAL_20261213.md), [evidencias](evidence/20261213/jm-mixer-final-20261213.json).
 - Siguiente fase separada: gate Linux/ancestralidad retime plano y contratos360/VFR/velocidad; no se cambiaron pins.
 - Consulta remota cd7bc764…ab348e8:404, ancestralidad no confirmada; recuperar referencia antes del gate Linux.
+
+## 14/12/2026 — P0 preescucha (candidato aislado, NO activo)
+- Base local ec95538; interacción 2c34617. Registro real de la sesión de 24 canciones/15 pistas: preescuchas 90–192 s.
+- Reutilización exacta por revisión del MP3 y su waveform; recuperación R2 del resultado exacto o fuentes registradas, sin hidratar históricos.
+- DSP incremental sólo para escucha: entrada PCM/estado de filtros/parámetros efectivos + código vendor; buses y master originales, export final/Companion intactos.
+- Una ventana PCM/análisis reutilizable por Owner (768 MiB), memo DSP 1 GiB, reserva disco 4 GiB, exclusión de scratch de R2 y limpieza con barrera idle/compute.lock.
+- Cola de navegador de canciones seleccionadas con mix guardado; máximo un hijo por Owner, Play prioritario, abrir Mixer/exportar interrumpe la preparación; estados honestos por canción.
+- Fixture Mac 15 pistas/24 s: EQ de una voz, recalcular todo 32,44 s vs incremental 12,80 s; 14/15 bloques reutilizados; PCM decodificado SHA idéntico. Frío 26,82 s vs base 23,03 s (coste de crear caché).
+- Evidencia: [mediciones](evidence/20261214/jm-audition-performance.json), [fixture reproducible](evidence/20261214/jm-audition-exact.py).
+- 105 Python +4 subtests/10 JS dirigidos PASS; falta certificación en VM Linux/Brave, sesión real larga y cierre con cola. VM encontrada TERMINATED, sin modificar configuración/servicios/proyectos.
