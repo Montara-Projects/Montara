@@ -24,6 +24,14 @@ function mountFlatCamera(host,initial={},options={}){
   const zoom=amount=>{value.zoom=Math.round(Math.max(1,Math.min(6,value.zoom+amount))*100)/100;draw();};
   host.querySelector('.flat-out').onclick=()=>zoom(-.1);host.querySelector('.flat-in').onclick=()=>zoom(.1);slider.oninput=()=>{value.zoom=Number(slider.value);draw();};host.querySelector('.flat-reset').onclick=()=>{value={zoom:1,x:.5,y:.5};draw();};
   frame.onpointerdown=event=>{if(event.button!==0||!image.naturalWidth)return;event.preventDefault();frame.setPointerCapture(event.pointerId);const rect=frame.getBoundingClientRect();if(event.target!==box){value.x=Math.max(0,Math.min(1,(event.clientX-rect.left)/rect.width));value.y=Math.max(0,Math.min(1,(event.clientY-rect.top)/rect.height));draw();}const start={px:event.clientX,py:event.clientY,...value};frame.onpointermove=move=>{value.x=Math.max(0,Math.min(1,start.x+(move.clientX-start.px)/rect.width));value.y=Math.max(0,Math.min(1,start.y+(move.clientY-start.py)/rect.height));draw();};frame.onpointerup=frame.onpointercancel=()=>{frame.onpointermove=null;frame.onpointerup=null;frame.onpointercancel=null;};};
+  if(options.compactControls){
+    frame.tabIndex=0;frame.setAttribute('aria-label','Camera framing: drag or use arrow keys to move, plus or minus to zoom');
+    frame.onkeydown=event=>{
+      const directions={ArrowLeft:['x',-.02],ArrowRight:['x',.02],ArrowUp:['y',-.02],ArrowDown:['y',.02]};
+      if(directions[event.key]){event.preventDefault();const [axis,amount]=directions[event.key];value[axis]=Math.max(0,Math.min(1,value[axis]+amount));draw();}
+      else if(['+','=','-'].includes(event.key)){event.preventDefault();zoom(event.key==='-'?-.1:.1);}
+    };
+  }
   image.onload=()=>{loading.hidden=true;draw();};image.onerror=()=>{loading.hidden=false;loading.textContent='Could not load this frame. You can still adjust the zoom.';};draw();
   return {destroy:()=>{image.onload=image.onerror=null;image.removeAttribute('src');},get:()=>({...value}),set:next=>{value={zoom:1,x:.5,y:.5,...next};draw();},setImage:url=>{loading.hidden=false;loading.textContent='Loading camera frame…';image.src=url;}};
 }

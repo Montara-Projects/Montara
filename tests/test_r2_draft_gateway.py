@@ -186,3 +186,10 @@ def test_music_upload_setup_does_not_recover_active_video(tmp_path):
     c,h,calls=gateway(tmp_path,{'chunk_bytes':4*1024**2})
     assert c.get('/urano/v1/native/rpc/montara/uploads',base_url='https://montara.test',headers=h).status_code==200
     assert calls==[('hydrate',[])]
+
+def test_stage_thumbnail_hydrates_only_exact_cache_file(tmp_path):
+    client,headers,calls=gateway(tmp_path,{'ok':True})
+    target='/api/v1/wizard/review/thumbnail/assets-v2/shot-0001-5da7a78e8dbd5b07894e.jpg'
+    response=client.get('/urano/v1/native/rpc'+target,base_url='https://montara.test',headers=headers)
+    assert response.status_code==200
+    assert calls==[('hydrate',['@read:'+target])]

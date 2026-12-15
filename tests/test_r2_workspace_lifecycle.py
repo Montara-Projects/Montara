@@ -578,3 +578,20 @@ def test_audition_prepare_recovers_sources_not_historical_media(tmp_path):
  doc['tracks'][0]['path']=str(tmp_path/'other'/'voice.wav')
  (work/'session.json').write_text(json.dumps(doc))
  with pytest.raises(R2StorageConfigurationError):s.read_operation_paths(endpoint+'?prepare=1&song=1')
+
+def test_review_thumbnail_selection_preserves_exact_owner_and_never_hydrates_whole_project(tmp_path):
+ root=tmp_path/'owner';s=setup(root);project=root/'Projects/edit.zuckervid';project.mkdir(parents=True)
+ (project/'project.json').write_text('{}')
+ (root/'config.json').write_text(json.dumps({'last_project_path':str(project)}))
+ name='shot-0001-5da7a78e8dbd5b07894e.jpg'
+ thumbnail=project/'cache'/'shot_review'/'assets-v2'/name;thumbnail.parent.mkdir(parents=True);thumbnail.write_bytes(b'jpeg')
+ unrelated=project/'cache'/'other.mp4';unrelated.write_bytes(b'video')
+ s.checkpoint_workspace(idle=lambda:True)
+ target='/api/v1/wizard/review/thumbnail/assets-v2/'+name
+ paths=s.read_operation_paths(target);assert paths==[thumbnail]
+ assert s.hydrate_workspace(paths)['files']==1
+ assert thumbnail.read_bytes()==b'jpeg' and not unrelated.exists()
+ (root/'config.json').write_text(json.dumps({'last_project_path':str(tmp_path/'foreign.zuckervid')}))
+ with pytest.raises(R2StorageConfigurationError):s.read_operation_paths(target)
+ (root/'config.json').write_text(json.dumps({'last_project_path':str(project)}))
+ with pytest.raises(R2StorageConfigurationError):s.read_operation_paths('/api/v1/wizard/review/thumbnail/assets-v2/../'+name)

@@ -106,7 +106,8 @@ def test_stage_save_keeps_other_previews_and_offers_companion_recovery(tmp_path)
             # only the edited shot. Keep recording image requests until after
             # the first save; asserting unchanged DOM elements is not enough.
             thumbnail_requests.clear()
-            dialog.get_by_role("checkbox", name="Movement").uncheck()
+            if dialog.locator('[name=movement]').is_checked():
+                dialog.locator('.shot-toggle').filter(has_text='Camera Movement').click()
             with page.expect_response(lambda r: r.request.method == "PATCH" and r.url.endswith("/api/v1/edit/shot")) as saved:
                 dialog.get_by_role("button", name="Save shot").click()
             assert saved.value.ok
@@ -144,7 +145,7 @@ def test_stage_save_keeps_other_previews_and_offers_companion_recovery(tmp_path)
             assert current[0] == initial[0] and current[2] == initial[2]
             assert current[1]["motion_enabled"] is False
             middle.get_by_role("button", name="Edit").click()
-            assert not dialog.get_by_role("checkbox", name="Movement").is_checked()
+            assert not dialog.get_by_role("checkbox", name="Camera Movement").is_checked()
             dialog.get_by_role("button", name="Cancel").click()
             # Exercise the first switch from a sphere to a flat camera,
             # where its crop controls do not exist until update() mounts them.
@@ -170,10 +171,10 @@ def test_stage_save_keeps_other_previews_and_offers_companion_recovery(tmp_path)
             assert float(dialog.get_by_role('slider',name='Close or open the shot').input_value()) == 2
             camera_select.select_option('2')
             assert dialog.locator('[name=yaw]').input_value() == '100'
-            assert dialog.get_by_role('checkbox',name='Movement',exact=True).is_checked()
+            assert dialog.get_by_role('checkbox',name='Camera Movement',exact=True).is_checked()
             camera_select.select_option('3')
             assert dialog.locator('[name=yaw]').input_value() == '-160'
-            assert not dialog.get_by_role('checkbox',name='Movement',exact=True).is_checked()
+            assert not dialog.get_by_role('checkbox',name='Camera Movement',exact=True).is_checked()
             dialog.get_by_role('button',name='Guitar',exact=True).click()
             assert float(dialog.get_by_role('slider',name='Close or open the shot').input_value()) == 2
             assert dialog.locator('[name=camera]').input_value() == '1'

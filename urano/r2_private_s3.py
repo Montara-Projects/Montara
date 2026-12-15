@@ -293,6 +293,25 @@ class PrivateR2S3Storage:
         """
         from urllib.parse import unquote
         path,sep,query=target.partition('?')
+        thumbnail=re.fullmatch(r'/api/v1/wizard/review/thumbnail/(assets-v2|[a-f0-9]{16,128})/([A-Za-z0-9_.-]{1,180}\.jpg)',path)
+        if thumbnail:
+            if query and not re.fullmatch(r'v=[A-Za-z0-9_.-]{0,80}',query):
+                raise R2StorageConfigurationError('invalid review thumbnail query')
+            config=self._root/'config.json'
+            if config.is_symlink() or not config.is_file() or config.stat().st_size>1024*1024:
+                raise R2StorageConfigurationError('invalid active project configuration')
+            selected=Path(json.loads(config.read_text()).get('last_project_path') or '')
+            if not selected.is_absolute() or not selected.is_relative_to(self._root):
+                raise R2StorageConfigurationError('invalid active project')
+            relative=selected.relative_to(self._root)
+            if len(relative.parts)!=2 or relative.parts[0]!='Projects' or relative.suffix!='.zuckervid':
+                raise R2StorageConfigurationError('invalid active video project')
+            project=self._media_path(str(relative))
+            if not (project/'project.json').is_file() or (project/'project.json').is_symlink():
+                raise R2StorageConfigurationError('active project metadata unavailable')
+            # The Engine serves this exact cache path; do not hydrate an
+            # entire concert and scan all historical edits for each JPEG.
+            return [self._media_path(str(relative/'cache'/'shot_review'/thumbnail[1]/thumbnail[2]))]
         track=re.fullmatch(r'/montara/mix/([a-f0-9]{12})/track/([^/]+)',path)
         if track:
             name=unquote(track[2],encoding='utf-8',errors='strict')
