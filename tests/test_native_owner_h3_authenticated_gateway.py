@@ -675,10 +675,11 @@ class NativeOwnerH3AuthenticatedGatewayTests(unittest.TestCase):
         self.assertEqual(frame.mimetype,"image/jpeg")
         draft={"project_id":own_project,"revision":"a"*20,"index":3,"choice":0,
                "edit_component":"framing","movement":False,"apply_to_source":False,
-               "flat_framing":{"zoom":2,"x":.4,"y":.5}}
+               "stabilization":True,"flat_framing":{"zoom":2,"x":.4,"y":.5}}
         preview=self.rpc("POST","api/v1/edit/shot/preview",scope,json=draft)
         self.assertEqual(preview.status_code,200,preview.data)
         self.assertEqual(preview.data,b"draft-mp4")
+        self.assertEqual(self.rpc("POST","api/v1/edit/shot/preview",scope,json={**draft,"stabilization":"true"}).status_code,400)
         self.assertEqual(preview.mimetype,"video/mp4")
         self.assertEqual(self.rpc("POST","api/v1/edit/shot/preview",scope,json={**draft,"project_id":"/etc/passwd"}).status_code,403)
         self.assertEqual(self.rpc("POST","api/v1/edit/shot/preview",scope,json={**draft,"apply_to_source":True}).status_code,400)
