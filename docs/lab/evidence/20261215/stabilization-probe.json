@@ -1,0 +1,15 @@
+{
+  "synthetic_only": true,
+  "filter": "deshake=rx=16:ry=16:edge=mirror:blocksize=8:contrast=40:search=less",
+  "frames_in": 120,
+  "frames_out": 120,
+  "fps": 30,
+  "duration_sec": 4.0,
+  "elapsed_sec": 6.996,
+  "jitter_rms_px_before": 4.9486,
+  "jitter_rms_px_after": 0.8363,
+  "jitter_reduction_percent": 83.1,
+  "pan_px_per_frame_before": 0.116,
+  "pan_px_per_frame_after": 0.1273,
+  "prototype_pass": true
+}
