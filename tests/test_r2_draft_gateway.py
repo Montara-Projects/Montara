@@ -211,3 +211,9 @@ def test_ready_stage_preview_does_not_rehydrate_project(tmp_path):
     client,headers,calls=gateway(tmp_path,{'ok':True})
     client.get('/urano/v1/native/rpc'+target+'?v=abcdef12&ready=1',base_url='https://montara.test',headers=headers)
     assert not calls
+
+def test_edit_details_use_exact_active_shot_recovery(tmp_path):
+    c,h,calls=gateway(tmp_path,{'choices':[]})
+    uri='/api/v1/edit/shot?index=3'
+    assert c.get('/urano/v1/native/rpc'+uri,base_url='https://montara.test',headers=h).status_code==200
+    assert calls==[('hydrate',['@read:'+uri])]

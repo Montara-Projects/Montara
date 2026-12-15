@@ -36,3 +36,10 @@ test('Companion native recipe keeps the movement choice for each shot', () => {
   assert.match(recipe, /'motion_enabled','flat_framing'/);
   assert.match(recipe, /k=='motion_enabled' and not isinstance\(s\[k\],bool\)/);
 });
+
+ test('Edit opens before the metadata request, then uses the checked frame revision', () => {
+  const edit=source.slice(source.indexOf('async function openMusicShot('),source.indexOf('function previewMusicShot('));
+  assert.ok(edit.indexOf('dialog.showModal()')<edit.indexOf("api('/edit/shot?index='+index)"));
+  assert.match(edit,/revision:musicTimeline.revision/);
+  assert.match(edit,/revision:doc.revision/);
+});

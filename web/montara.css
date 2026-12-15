@@ -820,3 +820,7 @@ main:has(#sessionReview:not([hidden])){max-width:1560px;padding-inline:clamp(20p
 .music-inline-transport .music-preview-volume{flex:0 1 85px;min-width:65px;max-width:100px}
 
 #frameGrid .frame[hidden]{display:none!important}
+
+.music-shot-loading-picture{margin:10px 0;text-align:center}
+.music-shot-loading-picture[hidden]{display:none}
+.music-shot-loading-picture img{display:block;margin:auto;max-height:300px;max-width:100%;width:auto;border-radius:7px}

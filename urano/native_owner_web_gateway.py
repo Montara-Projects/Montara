@@ -448,6 +448,10 @@ def native_owner_gateway_blueprint(
                 type(value.get('song')) is not int or not 1<=value['song']<=30 or
                 type(value.get('background',False)) is not bool):
             return jsonify(error='Invalid listening preview request'),400
+        worker_shot_recovery=(upstream_method=='GET' and (
+            (upstream_path=='/api/v1/edit/shot' and re.fullmatch(r'index=[0-9]{1,4}',query)) or
+            (upstream_path=='/api/v1/edit/shot/frame' and re.fullmatch(
+                r'index=[0-9]{1,4}&choice=[0-9]{1,4}&revision=[a-f0-9]{20}',query))))
         worker_thumbnail_recovery=(upstream_method=='GET' and
             re.fullmatch(r'/api/v1/wizard/review/thumbnail/(?:assets-v2|[a-f0-9]{16,128})/[A-Za-z0-9_.-]{1,180}\.jpg',upstream_path))
         worker_session_recovery=(upstream_method=='GET' and
@@ -493,7 +497,7 @@ def native_owner_gateway_blueprint(
                 audio_project=re.fullmatch(r'/montara/mix/projects/([a-f0-9]{32})',upstream_path)
                 if audio_project:references.append('AudioProjects/'+audio_project[1]+'.json')
                 if upstream_path=='/montara/music' or upstream_path.startswith('/montara/music/'):references.append('library')
-                if worker_thumbnail_recovery:
+                if worker_shot_recovery or worker_thumbnail_recovery:
                     references=['@read:'+upstream_path+('?' + query if query else '')]
                 elif worker_track_recovery or worker_session_recovery:
                     read_query=('?'+query if (worker_track_recovery and query=='format=wav') or

@@ -53,3 +53,25 @@ def test_recipe_digest_preserves_approved_python312_schema_on_python311(monkeypa
 def test_recipe_digest_rejects_ambiguous_recipe():
     with pytest.raises(ValueError,match='ambiguous'):
         recipe_digest('def native_recipe(): pass\ndef native_recipe(): pass\n')
+
+def test_pinned_legacy_launcher_sha_is_corrected_only_by_verified_mount(tmp_path,monkeypatch):
+    import os
+    from renderer_compatibility import mounted_renderer_server_revision
+    jm=tmp_path/'jm';bundle=tmp_path/'bundle';engine=bundle/'engine'
+    jm.mkdir();engine.mkdir(parents=True);(engine/'core').mkdir();(engine/'server').mkdir()
+    (jm/'engine').symlink_to(engine)
+    core=engine/'core/export.py';core.write_text('renderer=1')
+    recipe=engine/'server/edit_timeline.py';recipe.write_text('def native_recipe(): return 1')
+    manifest=jm/'montara-jm-bundle.json'
+    manifest.write_text(json.dumps(dict(schema=1,editor_commit='d'*40,engine_commit='b'*40,
+        mixer_commit='e'*40,private_proxy_limit_mib=2048,patched_resumable_sha256='f'*64)))
+    proof=bundle/'native-renderer-compatibility.json'
+    proof.write_text(json.dumps(dict(server_revision='b'*40,renderer_revision='a'*40,
+        core_files={'core/export.py':hashlib.sha256(core.read_bytes()).hexdigest()},
+        recipe_sha256=recipe_digest(recipe.read_text()))))
+    for p in (jm,bundle,manifest,proof):p.chmod(0o755 if p.is_dir() else 0o444)
+    monkeypatch.setenv('MONTARA_ENGINE_SHA','c'*40)
+    monkeypatch.setenv('MONTARA_PRIVATE_PROXY_LIMIT_MIB','2048')
+    assert mounted_renderer_server_revision(jm,bundle,trusted_uid=os.getuid())=='b'*40
+    proof.chmod(0o666)
+    with pytest.raises(ValueError,match='Untrusted mounted'):mounted_renderer_server_revision(jm,bundle,trusted_uid=os.getuid())

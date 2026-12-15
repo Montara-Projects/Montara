@@ -262,10 +262,35 @@ function renderMusicCuts(){
 }
 async function openMusicShot(index){
   if(typeof musicShotOpening!=='undefined'){if(musicShotOpening)return;musicShotOpening=true;}
-  try{let doc=await api('/edit/shot?index='+index);const dialog=document.createElement('dialog');dialog.className='cut-dialog music-shot-editor';dialog.innerHTML='<form><h3>Camera / viewpoint</h3><label>Shot<select name="camera"></select></label><div class="music-flat" hidden></div><div class="music-performers" hidden></div><canvas class="music-spherical" role="img" aria-label="Drag the 360 picture to aim this shot" hidden style="max-width:100%;max-height:420px;width:auto;margin:auto;border:1px solid #f5f3ef;cursor:grab;touch-action:none"></canvas><label>Look left / right<input name="yaw" type="range" min="-180" max="180" step="0.1"></label><label>Look up / down<input name="pitch" type="range" min="-45" max="45" step="0.1"></label><label>Zoom / field of view<input name="fov" type="range" min="30" max="300" step="0.1"></label><label class="shot-toggle"><input type="checkbox" name="movement"><span>Camera Movement</span></label><label>Shot speed <output class="music-shot-speed-value">1×</output><input name="playback_speed" type="range" min="0.5" max="2" step="0.05" value="1"></label><p class="hint">Speed changes only this camera shot; the master song stays in time. Faster motion requires enough source footage.</p><p class="hint music-sphere-hint">360 controls affect this shot only. Preview or render after saving.</p><p class="cut-error" role="status" aria-live="polite"></p><div class="actions"><button type="button">Cancel</button><button class="btn primary">Save shot</button></div></form>';
+  const dialog=document.createElement('dialog');dialog.className='cut-dialog music-shot-editor';
+  const project=state.projectId, generation=work.generation;
+  const card=document.querySelector('#frameGrid [data-index="'+index+'"] .thumb img');
+  const placeholder=document.createElement('div');placeholder.className='music-shot-loading-picture';
+  if(card?.complete&&card.naturalWidth&&card.currentSrc){
+    const photo=document.createElement('img');photo.src=card.currentSrc;photo.alt='Saved shot preview';placeholder.append(photo);
+  }
+  const loading=document.createElement('p');loading.className='hint';loading.setAttribute('role','status');loading.textContent='Opening Edit…';placeholder.append(loading);
+  dialog.innerHTML='<h3>Camera / viewpoint</h3><button type="button" class="btn ghost">Cancel</button>';
+  dialog.querySelector('button').before(placeholder);
+  dialog.querySelector('button').onclick=()=>dialog.close();dialog.onclose=()=>dialog.remove();
+  document.body.append(dialog);dialog.showModal();
+  try{const details=api('/edit/shot?index='+index);
+    // The saved timeline already knows the exact edit revision. The Owner
+    // bridge deduplicates this URL with the actual image request. If an
+    // edit changed meanwhile, the old revision is rejected, never displayed.
+    let warmFrame=null;
+    if(globalThis.MONTARA_STAGE_CONTINUOUS_REVIEW===true&&musicTimeline?.project_id===project&&/^[a-f0-9]{20}$/.test(musicTimeline.revision)){
+      warmFrame=new Image();warmFrame.src='/api/v1/edit/shot/frame?'+new URLSearchParams({index,choice:0,revision:musicTimeline.revision});
+    }
+    let doc=await details;
+    if(!dialog.open||project!==state.projectId||generation!==work.generation||doc.project_id!==project){if(dialog.open)dialog.close();return;}
+    loading.textContent='Loading full-resolution camera frame…';
+    dialog.innerHTML='<form><h3>Camera / viewpoint</h3><label>Shot<select name="camera"></select></label><div class="music-flat" hidden></div><div class="music-performers" hidden></div><canvas class="music-spherical" role="img" aria-label="Drag the 360 picture to aim this shot" hidden style="max-width:100%;max-height:420px;width:auto;margin:auto;border:1px solid #f5f3ef;cursor:grab;touch-action:none"></canvas><label>Look left / right<input name="yaw" type="range" min="-180" max="180" step="0.1"></label><label>Look up / down<input name="pitch" type="range" min="-45" max="45" step="0.1"></label><label>Zoom / field of view<input name="fov" type="range" min="30" max="300" step="0.1"></label><label class="shot-toggle"><input type="checkbox" name="movement"><span>Camera Movement</span></label><label>Shot speed <output class="music-shot-speed-value">1×</output><input name="playback_speed" type="range" min="0.5" max="2" step="0.05" value="1"></label><p class="hint">Speed changes only this camera shot; the master song stays in time. Faster motion requires enough source footage.</p><p class="hint music-sphere-hint">360 controls affect this shot only. Preview or render after saving.</p><p class="cut-error" role="status" aria-live="polite"></p><div class="actions"><button type="button">Cancel</button><button class="btn primary">Save shot</button></div></form>';
     const field=n=>dialog.querySelector(`[name="${n}"]`);doc.choices.forEach((c,i)=>field('camera').add(new Option(c.label,i)));field('yaw').value=(((Number(doc.pose.yaw)||0)+180)%360+360)%360-180;field('pitch').value=doc.pose.pitch||0;field('fov').value=doc.pose.fov||95;field('movement').checked=doc.movement===true;field('playback_speed').value=doc.playback_speed ?? 1;field('playback_speed').oninput=()=>{dialog.querySelector('.music-shot-speed-value').textContent=Number(field('playback_speed').value).toFixed(2).replace(/0+$/,'').replace(/\.$/,'')+'×';};field('playback_speed').oninput();let flatUI=null;const sphericalImage=new Image(),sphereTarget=dialog.querySelector('.music-spherical');
-    let sphereDrawRequest=0;const drawSphere=()=>{if(sphereDrawRequest)return;sphereDrawRequest=requestAnimationFrame(()=>{sphereDrawRequest=0;if(!doc.choices[Number(field('camera').value)].spherical || !sphericalImage.naturalWidth)return;try{const picture=sphereRenderer().draw(sphericalImage,{hd:true,yaw:Number(field('yaw').value),pitch:Number(field('pitch').value),fov:Number(field('fov').value),aspect:doc.platform==='reel'&&!doc.reel_contain?9/16:16/9,projection:['megaview','ultrawide','crystal_ball','tiny_planet'].includes(doc.choices[Number(field('camera').value)].pose?.projection_preset)?'sg':'flat'});if(sphereTarget.width!==picture.width||sphereTarget.height!==picture.height){sphereTarget.width=picture.width;sphereTarget.height=picture.height;}sphereTarget.getContext('2d').drawImage(picture,0,0);sphereTarget.dataset.ready='1';}catch(error){dialog.querySelector('.cut-error').textContent=error.message;}});};
-    sphericalImage.onload=drawSphere;['yaw','pitch','fov'].forEach(n=>field(n).oninput=drawSphere);
+    let sphereDrawRequest=0;const drawSphere=()=>{if(sphereDrawRequest)return;sphereDrawRequest=requestAnimationFrame(()=>{sphereDrawRequest=0;if(!doc.choices[Number(field('camera').value)].spherical || !sphericalImage.naturalWidth)return;try{const picture=sphereRenderer().draw(sphericalImage,{hd:true,yaw:Number(field('yaw').value),pitch:Number(field('pitch').value),fov:Number(field('fov').value),aspect:doc.platform==='reel'&&!doc.reel_contain?9/16:16/9,projection:['megaview','ultrawide','crystal_ball','tiny_planet'].includes(doc.choices[Number(field('camera').value)].pose?.projection_preset)?'sg':'flat'});if(sphereTarget.width!==picture.width||sphereTarget.height!==picture.height){sphereTarget.width=picture.width;sphereTarget.height=picture.height;}sphereTarget.getContext('2d').drawImage(picture,0,0);sphereTarget.dataset.ready='1';placeholder.hidden=true;}catch(error){dialog.querySelector('.cut-error').textContent=error.message;}});};
+    sphericalImage.onload=drawSphere;
+    sphericalImage.onerror=()=>{if(Number(field('camera').value)===0){placeholder.hidden=false;loading.textContent='Could not load the 360 camera frame. Select a camera to retry.';}else dialog.querySelector('.cut-error').textContent='Could not load this 360 camera frame.';};
+    ['yaw','pitch','fov'].forEach(n=>field(n).oninput=drawSphere);
     sphereTarget.onpointerdown=e=>{if(e.button!==0)return;e.preventDefault();sphereTarget.setPointerCapture(e.pointerId);const start={x:e.clientX,y:e.clientY,yaw:Number(field('yaw').value),pitch:Number(field('pitch').value)};sphereTarget.onpointermove=move=>{field('yaw').value=((start.yaw-(move.clientX-start.x)*.35+540)%360)-180;field('pitch').value=Math.max(-45,Math.min(45,start.pitch+(move.clientY-start.y)*.25));drawSphere();};sphereTarget.onpointerup=sphereTarget.onpointercancel=()=>{sphereTarget.onpointermove=null;};};sphereTarget.onwheel=e=>{e.preventDefault();field('fov').value=Math.max(30,Math.min(Number(field('fov').max),Number(field('fov').value)+(e.deltaY>0?3:-3)));drawSphere();};
     sphereTarget.tabIndex=0;sphereTarget.setAttribute('aria-label','360 framing: drag or use arrow keys to aim, plus or minus to zoom');
     sphereTarget.onkeydown=event=>{
@@ -338,8 +363,11 @@ async function openMusicShot(index){
       field('fov').max=preset==='tiny_planet'?300:preset==='dewarp'?100:wide?170:110;
     };
     const frameUrl=choice=>'/api/v1/edit/shot/frame?'+new URLSearchParams({index,choice,revision:doc.revision});
-    const update=()=>{configureProjection();const choice=Number(field('camera').value),sphere=doc.choices[choice].spherical;['yaw','pitch','fov'].forEach(n=>field(n).closest('label').hidden=!sphere||n!=='fov');dialog.querySelector('.music-flat').hidden=sphere;musicians.hidden=doc.platform!=='youtube';sphereTarget.hidden=!sphere;if(sphere){delete sphereTarget.dataset.ready;sphericalImage.src=frameUrl(choice);}dialog.querySelector('.music-sphere-hint').hidden=!sphere;
-      if(!sphere){flatUI ||= mountFlatCamera(dialog.querySelector('.music-flat'),choice===0?doc.framing:{},{aspect:doc.platform==='reel'?9/16:null,contain:doc.reel_contain,compactControls:true});flatUI.setImage(frameUrl(choice));}
+    const update=()=>{placeholder.hidden=Number(field('camera').value)!==0;loading.textContent='Loading full-resolution camera frame…';configureProjection();const choice=Number(field('camera').value),sphere=doc.choices[choice].spherical;['yaw','pitch','fov'].forEach(n=>field(n).closest('label').hidden=!sphere||n!=='fov');dialog.querySelector('.music-flat').hidden=sphere;musicians.hidden=doc.platform!=='youtube';sphereTarget.hidden=!sphere;if(sphere){delete sphereTarget.dataset.ready;sphericalImage.src=frameUrl(choice);}dialog.querySelector('.music-sphere-hint').hidden=!sphere;
+      if(!sphere){flatUI ||= mountFlatCamera(dialog.querySelector('.music-flat'),choice===0?doc.framing:{},{aspect:doc.platform==='reel'?9/16:null,contain:doc.reel_contain,compactControls:true});flatUI.setImage(frameUrl(choice));
+        const img=dialog.querySelector('.music-flat .flat-frame img');
+        img.addEventListener('load',()=>{if(Number(field('camera').value)===choice)placeholder.hidden=true;},{once:true});
+      }
     };
     field('camera').onchange=()=>{selectedViewName='';
       const selected=choices[Number(field('camera').value)] || {};
@@ -523,6 +551,7 @@ async function openMusicShot(index){
     const fullPreview=url=>{const value=new URL(url,location.href);value.searchParams.delete('ready');value.searchParams.set('full','1');return value.pathname+value.search;};
     previewSource=reviewThumb?.dataset.preview?fullPreview(reviewThumb.dataset.preview):null;
     positionReview();
+    activeFraming().before(placeholder);
     const zoomControl=zoomArea.querySelector('input');
     const zoomContents=zoomArea.querySelector('.music-cut-zoom-content');
     const zoomOutput=zoomArea.querySelector('output');
@@ -730,8 +759,8 @@ async function openMusicShot(index){
       try{await refreshEditedStageShot(index);await loadMusicCuts();}
       catch(error){toast('Shot saved. Could not refresh the review: '+error.message,true);}
     };
-    document.body.append(dialog);dialog.showModal();
-  }catch(error){$('#musicCutStatus').textContent=error.message;}finally{if(typeof musicShotOpening!=='undefined')musicShotOpening=false;}
+    // The modal is already visible. Only the real camera frame is awaited.
+  }catch(error){if(dialog.open){dialog.close();dialog.remove();}$('#musicCutStatus').textContent=error.message;toast('Could not open Edit: '+error.message,true);}finally{if(typeof musicShotOpening!=='undefined')musicShotOpening=false;}
 }
 document.addEventListener('montara:show-scene',renderCutTimelines);
 

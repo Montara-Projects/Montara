@@ -293,6 +293,28 @@ class PrivateR2S3Storage:
         """
         from urllib.parse import unquote
         path,sep,query=target.partition('?')
+        if path in ('/api/v1/edit/shot','/api/v1/edit/shot/frame'):
+            valid=(re.fullmatch(r'index=[0-9]{1,4}',query) if path.endswith('/shot') else
+                   re.fullmatch(r'index=[0-9]{1,4}&choice=[0-9]{1,4}&revision=[a-f0-9]{20}',query))
+            if not valid or (path.endswith('/frame') and int(query.split('&')[1].split('=')[1])>4095):
+                raise R2StorageConfigurationError('invalid shot read query')
+            config=self._root/'config.json'
+            if config.is_symlink() or not config.is_file() or config.stat().st_size>1024*1024:
+                raise R2StorageConfigurationError('invalid active project configuration')
+            selected=Path(json.loads(config.read_text()).get('last_project_path') or '')
+            if not selected.is_absolute() or not selected.is_relative_to(self._root):
+                raise R2StorageConfigurationError('invalid active project')
+            relative=selected.relative_to(self._root)
+            if len(relative.parts)!=2 or relative.parts[0]!='Projects' or relative.suffix!='.zuckervid':
+                raise R2StorageConfigurationError('invalid active video project')
+            # hydrate_workspace follows the registered references and verifies
+            # mandatory primary sources from project.json, even for this file-
+            # scoped selection. No unrelated previews/exports/cache metadata.
+            paths=[self._media_path(str(relative/name)) for name in (
+                'project.json','artifacts/edit_plan.json','artifacts/coverage.json')]
+            if not paths[0].is_file() or not paths[1].is_file():
+                raise R2StorageConfigurationError('active edit metadata unavailable')
+            return paths
         thumbnail=re.fullmatch(r'/api/v1/wizard/review/thumbnail/(assets-v2|[a-f0-9]{16,128})/([A-Za-z0-9_.-]{1,180}\.jpg)',path)
         if thumbnail:
             if query and not re.fullmatch(r'v=[A-Za-z0-9_.-]{0,80}',query):

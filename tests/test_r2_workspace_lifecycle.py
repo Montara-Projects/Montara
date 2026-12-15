@@ -595,3 +595,19 @@ def test_review_thumbnail_selection_preserves_exact_owner_and_never_hydrates_who
  with pytest.raises(R2StorageConfigurationError):s.read_operation_paths(target)
  (root/'config.json').write_text(json.dumps({'last_project_path':str(project)}))
  with pytest.raises(R2StorageConfigurationError):s.read_operation_paths('/api/v1/wizard/review/thumbnail/assets-v2/../'+name)
+
+def test_shot_editor_recovers_registered_sources_without_historical_cache(tmp_path):
+ root=tmp_path/'owner';s=setup(root);p=root/'Projects/edit.zuckervid';(p/'artifacts').mkdir(parents=True)
+ source=root/'Uploads'/('a'*32)/'camera.mp4';source.parent.mkdir(parents=True);source.write_bytes(b'camera')
+ (p/'project.json').write_text(json.dumps({'inputs':{'videos':[{'path':str(source)}]}}))
+ plan=p/'artifacts/edit_plan.json';plan.write_text(json.dumps({'segments':[{'clip_path':str(source)}]}))
+ coverage=p/'artifacts/coverage.json';coverage.write_text('{}')
+ unrelated=p/'cache'/'unrelated.mp4';unrelated.parent.mkdir();unrelated.write_bytes(b'old')
+ (root/'config.json').write_text(json.dumps({'last_project_path':str(p)}))
+ s.checkpoint_workspace(idle=lambda:True)
+ for uri in ('/api/v1/edit/shot?index=0','/api/v1/edit/shot/frame?index=0&choice=0&revision='+'a'*20):
+  paths=s.read_operation_paths(uri);assert paths==[p/'project.json',plan,coverage]
+  s.hydrate_workspace(paths);assert source.read_bytes()==b'camera' and not unrelated.exists()
+ with pytest.raises(R2StorageConfigurationError):s.read_operation_paths('/api/v1/edit/shot?index=0&path=/etc/passwd')
+ (root/'config.json').write_text(json.dumps({'last_project_path':str(tmp_path/'foreign.zuckervid')}))
+ with pytest.raises(R2StorageConfigurationError):s.read_operation_paths('/api/v1/edit/shot?index=0')

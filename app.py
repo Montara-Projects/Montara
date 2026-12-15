@@ -112,6 +112,14 @@ def create_montara_app(data_root: Path = DEFAULT_DATA, samples: bool = True):
     desktop_data = (Path.home() / 'ZuckerVideos').resolve()
     if data_root == desktop_data or data_root.is_relative_to(desktop_data):
         raise ValueError('Choose a separate Montara data folder.')
+    # The production JM launcher is independently pinned and can still set its
+    # historical Engine SHA. The mounted app must verify the actual release
+    # before the Engine creates a recipe; never weaken the Companion proof.
+    if ROOT == Path('/opt/montara-jm') and os.environ.get('MONTARA_JM_DEFER_VIDEO_RECOVERY')=='1':
+        bundle=Path('/opt/montara-engine')
+        if (bundle/'native-renderer-compatibility.json').is_file():
+            from renderer_compatibility import mounted_renderer_server_revision
+            os.environ['MONTARA_ENGINE_SHA']=mounted_renderer_server_revision(ROOT,bundle)
     _prepare_environment(data_root)
     from flask import jsonify, request, send_from_directory
     from server.api import create_app

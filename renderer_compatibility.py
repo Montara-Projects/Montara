@@ -38,3 +38,24 @@ def native_renderer_revision(engine_root,server_revision,*,proof_path=None):
     if actual!=data['core_files'] or recipe_digest((root/'server/edit_timeline.py').read_text())!=data['recipe_sha256']:
         raise ValueError('Native renderer differs from the approved Companion')
     return data['renderer_revision']
+
+def mounted_renderer_server_revision(jm_root, bundle_root, *, trusted_uid=0):
+    """The legacy systemd bootstrap can set a stale SHA. Read the same
+    root-owned immutable release manifest the broker verified; check the
+    actual engine inode and the full compatibility proof before accepting it.
+    """
+    jm, bundle = Path(jm_root), Path(bundle_root)
+    manifest = jm/'montara-jm-bundle.json'
+    proof = bundle/'native-renderer-compatibility.json'
+    for path in (jm, bundle, manifest, proof):
+        if path.is_symlink() or path.stat().st_uid != trusted_uid or path.stat().st_mode & 0o022:
+            raise ValueError('Untrusted mounted renderer release')
+    if not manifest.is_file() or manifest.stat().st_size > 8192 or not (jm/'engine').samefile(bundle/'engine'):
+        raise ValueError('Untrusted mounted Engine identity')
+    doc=json.loads(manifest.read_text())
+    from urano.jm_bundle_manifest import verify_pinned_chema_manifest
+    verify_pinned_chema_manifest(doc, expected_editor_commit=doc.get('editor_commit'),
+        expected_engine_commit=doc.get('engine_commit'),
+        expected_private_preview_limit_mib=int(os.environ.get('MONTARA_PRIVATE_PROXY_LIMIT_MIB','256')))
+    native_renderer_revision(jm/'engine',doc['engine_commit'],proof_path=proof)
+    return doc['engine_commit']
