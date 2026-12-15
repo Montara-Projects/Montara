@@ -200,3 +200,46 @@ def test_neutral_interval_needs_no_original_and_retains_diagnostic():
     assert validate(clean)==clean
     r['diagnostics'][0]['replacement']=0
     with pytest.raises(ValueError):validate(r)
+
+
+def test_stabilization_native_recipe_and_real_render(tmp_path):
+    import cv2
+    home=tmp_path/'companion';target,sha=install_layout(home,os.environ.get('MONTARA_TEST_EDITOR'))
+    folder=tmp_path/'project';folder.mkdir()
+    source=tmp_path/'moving.mp4';master=folder/f'montara-render-audio-{uuid.uuid4().hex}.audio'
+    # Deliberate smooth pan and high-frequency shake; not an ordinary
+    # moving test pattern masquerading as camera vibration.
+    rng=np.random.default_rng(17);base=cv2.GaussianBlur(rng.integers(0,256,(360,640,3),dtype=np.uint8),(3,3),.7)
+    frames=np.stack([cv2.warpAffine(base,np.float32([[1,0,.12*i+5*np.sin(2*np.pi*i/5)],[0,1,4*np.cos(2*np.pi*i/6)]]),(640,360),borderMode=cv2.BORDER_REFLECT) for i in range(120)])
+    subprocess.run(['ffmpeg','-v','error','-f','rawvideo','-pix_fmt','bgr24','-s','640x360','-r','30','-i','pipe:0','-c:v','libx264','-crf','14','-threads','1','-pix_fmt','yuv420p',str(source)],input=frames.tobytes(),check=True)
+    subprocess.run(['ffmpeg','-v','error','-f','lavfi','-i','sine=duration=4','-f','wav',str(master)],check=True)
+    digest=hashlib.sha256(source.read_bytes()).hexdigest()
+    manager=VideoJobs(home);project='b'*16
+    data=recipe(sha);shot=data['segments'][0];shot['motion_enabled']=False;shot['stabilization']=True
+    assert validate(data)['segments'][0]['stabilization'] is True
+    for invalid in ('true',1,None):
+        with pytest.raises(ValueError):validate({**data,'segments':[{**shot,'stabilization':invalid}]})
+    with pytest.raises(ValueError):validate({**data,'segments':[{**shot,'spherical_shot':{'yaw':0,'pitch':0,'fov':95}}]})
+    original={'name':source.name,'size':source.stat().st_size,'fingerprint':fingerprint(source)}
+    outputs=[]
+    for enabled in (False,True):
+        token=manager.start({'project':project,'master':master.name,'recipe':{**data,'segments':[{**shot,'stabilization':enabled}]},'originals':[{'source':0,'original':original}],'branding':'none','name':'Stable' if enabled else 'Unstable'},{project:folder},lambda _:source)
+        deadline=time.monotonic()+180
+        while manager.status(token)['status'] not in ('ready','failed') and time.monotonic()<deadline:time.sleep(.2)
+        assert manager.status(token)['status']=='ready',(manager.status(token),(folder/'.montara-renders'/token/'render.log').read_text()[-3000:])
+        output=manager.output(token)
+        info=json.loads(subprocess.check_output(['ffprobe','-v','error','-show_streams','-of','json',str(output)]))
+        video=next(s for s in info['streams'] if s['codec_type']=='video')
+        assert video['nb_frames']=='120' and (video['width'],video['height'])==(1920,1080)
+        assert any(s['codec_type']=='audio' for s in info['streams'])
+        raw=subprocess.check_output(['ffmpeg','-v','error','-i',str(output),'-vf','scale=640:360','-f','rawvideo','-pix_fmt','gray','-'])
+        outputs.append(np.frombuffer(raw,np.uint8).reshape(-1,360,640))
+    ref=cv2.cvtColor(base,cv2.COLOR_BGR2GRAY).astype(np.float32)[32:-32,32:-32]
+    win=cv2.createHanningWindow((ref.shape[1],ref.shape[0]),cv2.CV_32F)
+    def rms(rows):
+        positions=np.array([cv2.phaseCorrelate(ref,f[32:-32,32:-32].astype(np.float32),win)[0] for f in rows[18:100]])
+        return float(np.sqrt(np.mean(np.diff(positions,n=2,axis=0)**2)))
+    before,after=map(rms,outputs)
+    print('NATIVE_STABILIZATION_RMS',before,after)
+    assert after<.8*before
+    assert hashlib.sha256(source.read_bytes()).hexdigest()==digest

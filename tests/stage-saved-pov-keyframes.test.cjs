@@ -10,7 +10,7 @@ test('recalling a saved POV restores its independent curve and clears stale moti
     choices:[{source_path:'camera-a',spherical:true},{source_path:'camera-b',spherical:false}],
     field:key=>fields.get(key),dialog:{querySelector:()=>error},
     selectedViewName:'',curve:[{t:0,yaw:99}],keyframeEnabled:{checked:true},
-    update(){},drawSphere(){},flatUI:{set(){}},structuredClone,
+    update(){},updateStabilization(){},drawSphere(){},flatUI:{set(){}},structuredClone,
     renderKeyframes(){refreshes++;},refreshKeyframeVisibility(){}
   };
   vm.createContext(context);
