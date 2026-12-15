@@ -280,7 +280,7 @@ function returnToFootage(target = state.platform === 'show' ? 'showSetup' : 'foo
 
 const AUDIO_TASKS = {
   song: ['Mix a song', 'Add one track per instrument or microphone from the same song. You can adjust the mix before downloading.'],
-  session: ['Mix a full session', 'Add the instrument or microphone tracks for the whole session. Montara finds the songs first. Several hours of audio take longer to prepare; progress is shown per track.'],
+  session: ['Full session', 'Add a finished mix to cut into songs without changing the sound, or instrument and microphone tracks to mix each song.'],
   master: ['Master a mix', 'Add one finished mix. Montara measures loudness and peaks, then checks the final master. The instrument balance stays yours.'],
 };
 let modeQuestion='root';
@@ -1141,7 +1141,7 @@ function renderFiles() {
   $('#stageAudioOptions').hidden=!!state.audioTask;
   $('#taskHelp').textContent=state.audioTask ? AUDIO_TASKS[state.audioTask][1] : state.platform==='youtube' ? 'Add the cameras and a finished mix of the same performance. A 360 video lets you turn the view inside the picture; use a stitched MP4.' : 'Choose your clips, then the part you want to turn into a reel.';
   $('#footage .branding').hidden=!!state.audioTask;$('#footage .small-note').hidden=!!state.audioTask;
-  $('#audioSub').textContent=state.audioTask==='master'?'One finished mix, in full quality.':state.audioTask?'One track per instrument or microphone.':state.platform==='youtube'?'A finished song master, or separate tracks for an automatic mix.':'Optional: the song for your reel.';
+  $('#audioSub').textContent=state.audioTask==='master'?'One finished mix, in full quality.':state.audioTask==='session'?'One finished mix or separate instrument tracks.':state.audioTask?'One track per instrument or microphone.':state.platform==='youtube'?'A finished song master, or separate tracks for an automatic mix.':'Optional: the song for your reel.';
   $('[data-drop=audio] strong').textContent=state.audioTask==='master'?'Drop your finished mix':'Drop your audio tracks';
   $('[data-drop=audio] input').multiple=state.audioTask!=='master';
   $('#footage .boxes').classList.toggle('audio-only',!!state.audioTask);
@@ -1164,7 +1164,7 @@ function renderFiles() {
   if (state.platform === "reel" && master) hint = "The reel uses your song master. Camera sound is muted.";
   if (state.platform === "reel" && state.files.some(f=>f.sample) && !master) { hint = "The example song master is missing. Reopen the example."; ready = false; }
   if (state.uploads) hint = state.platform === "youtube" && !state.audioTask ? "Files are preparing in the background. You can name the project and choose camera types now." : "Uploading…";
-  if (state.platform === 'youtube' && $('#fullSessionOn').checked && !state.uploads && audioTracks().length) hint = 'Find and review the songs, then export their mixes. This session step exports audio.';
+  if (state.platform === 'youtube' && $('#fullSessionOn').checked && !state.uploads && audioTracks().length) hint = audioTracks().length===1?'Find and review the cuts. Export each song without mixing or mastering.':'Find and review the songs, then export their mixes.';
   const longest = Math.max(0, ...state.files.filter(isAudioEntry).map(f => f.duration || 0));
   if (state.platform === 'youtube' && !$('#fullSessionOn').checked && !state.uploads && longest > 20 * 60) hint = `Your audio is ${Math.round(longest / 60)} min long. If it is a whole session and you want one song, tick Full session to find the songs first, or trim the tracks to that song.`;
   // Long sessions: everything scales with how much audio comes in.

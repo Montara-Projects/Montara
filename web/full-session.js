@@ -299,14 +299,14 @@ function drawSessionSongs(songs) {
       <button class="song-play" type="button" data-song-play="${i}" aria-label="Listen to song ${i + 1}">▶</button>
       ${(fullSession.data.results || []).some(r=>r.id===song.id &&
         Math.abs(r.start-song.start)<.01 && Math.abs(r.end-song.end)<.01) ?
-        `<button class="btn ghost small" type="button" data-song-master="${i}" title="Listen to the entire mastered song (not the raw boundary guide)">Play final mix</button>` : ''}
+        `<button class="btn ghost small" type="button" data-song-master="${i}" title="Listen to the entire mastered song (not the raw boundary guide)">${fullSession.data.cut_only?'Play final cut':'Play final mix'}</button>` : ''}
       <span class="song-num">${String(i + 1).padStart(2, '0')}</span>
       <input aria-label="Song name" data-song-field="name" value="${escapeHtml(song.name)}" maxlength="80">
       ${fullSession.mixes[song.id] ? '<span class="song-tag">Own mix</span>' : ''}
       <span class="song-tag" data-audition-state="${i}" hidden></span>
       ${fullSession.data.uses_previews ? `<span class="song-tag confirm-state" data-confirm-state="${i}"></span>
       <button class="btn ghost small" data-song-confirm="${i}" type="button" ${song.confirmed ? 'hidden' : ''} title="These cuts are final: start sending this song's original audio now">Confirm</button>` : ''}
-      <button class="btn ghost small" data-song-mixer="${i}" type="button">Mixer</button>
+      ${fullSession.data.cut_only ? '' : `<button class="btn ghost small" data-song-mixer="${i}" type="button">Mixer</button>`}
       ${song.end - song.start >= LONG_SONG_REVIEW_SECONDS ? '<span class="song-tag" title="Check this cut: listen and split by concert timestamp before export">Review long cut</span>' : ''}
       <button class="btn ghost small" data-song-split="${i}" type="button">Split</button>
       <button class="btn ghost small" data-song-remove="${i}" type="button" ${list.length === 1 ? 'disabled' : ''}>Remove</button>
@@ -359,7 +359,7 @@ function drawSessionSongs(songs) {
       }
     });
   }
-  reanalyze.hidden = !list.some(song => song.end - song.start > 600);
+  reanalyze.hidden = fullSession.data.cut_only || !list.some(song => song.end - song.start > 600);
   list.forEach((_, i) => paintSong(i));
   const empty = fullSession.data.empty_tracks || [];
   $('#sessionEmpty').hidden = !empty.length;
@@ -369,7 +369,7 @@ function drawSessionSongs(songs) {
   paintSessionOpusPolicy();
   warmSessionAudio();
   $('#sessionMix').hidden = false;
-  $('#sessionMix').textContent = fullSession.forVideo ? 'Review this song’s mix' : 'Export selected songs';
+  $('#sessionMix').textContent = fullSession.forVideo ? 'Review this song’s mix' : fullSession.data.cut_only ? 'Export selected cuts' : 'Export selected songs';
   list.forEach((song,i)=>paintAuditionState(song,i));
   if(!fullSession.busy&&!$('#sessionReview').hidden)queueSavedAuditions(list);
 }
@@ -520,7 +520,7 @@ function paintAuditionSummary(){
     (!active&&ready<songs.length&&!failures?(fullSession.busy?' · Preview queue paused during session work':' · Preparing in order'):'');
 }
 function queueSavedAuditions(songs,priority=false){
-  if(fullSession.forVideo)return;
+  if(fullSession.forVideo||fullSession.data?.cut_only)return;
   // Export checkboxes do not define listening eligibility. Every saved mix
   // gets a listening preview, including songs not selected for export.
   const validKeys=new Set((fullSession.data?.songs||[]).filter(s=>fullSession.mixes?.[s.id]).map(savedMixWaveKey));
@@ -809,7 +809,7 @@ async function playSong(i, from = null) {
   // After a user mix exists, never silently fall back to the rough equal-
   // level boundary guide. The backend uses the same per-song DSP renderer
   // and effects as export, from already uploaded session audio.
-  if(fullSession.mixes?.[song.id])return playSavedSongMix(i,from);
+  if(!fullSession.data.cut_only&&fullSession.mixes?.[song.id])return playSavedSongMix(i,from);
   const generation = sessionPlayer.generation;
   sessionPlayer.index = i;
   const button = document.querySelector(`[data-song-play="${i}"]`);
@@ -1302,7 +1302,7 @@ async function renderFullSession(forVideo = false) {
         toast('Companion is not accessible from this browser. Allow local network access and retry export. No original audio was transferred.',true);
         return;
       }
-      const needsMixer=songs.some(song=>song.selected&&
+      const needsMixer=!fullSession.data.cut_only&&songs.some(song=>song.selected&&
         !(fullSession.mixes?.[song.id]?.reference||fullSession.mixes?.[song.id]?.has_reference));
       if(needsMixer&&!montaraCompanion.localMixer()){
         toast('The local Mixer is not available. Reconnect Companion and retry. No original audio was transferred.',true);
@@ -1326,7 +1326,7 @@ async function renderFullSession(forVideo = false) {
     const saved = await sessionRequest(`/montara/session/${fullSession.id}/songs`, { songs });
     fullSession.data.songs = saved.songs.map((s, j) => ({ ...s, confirmed: songs[j]?.confirmed }));
     const ids = new Set(saved.songs.map(s => String(s.id)));
-    const per_song = Object.fromEntries(Object.entries(fullSession.mixes).filter(([id]) => ids.has(String(id))));
+    const per_song = fullSession.data.cut_only ? {} : Object.fromEntries(Object.entries(fullSession.mixes).filter(([id]) => ids.has(String(id))));
     // Mixing starts at once: each song begins on the server as soon as its original ranges
     // arrive, while this computer keeps sending the next ones.
     // With the companion's local mixer, songs are mixed on this computer and only the MP3
@@ -1376,7 +1376,7 @@ async function renderFullSession(forVideo = false) {
 // ---------- songs mixed on this computer (companion local mixer) ----------
 // Returns the songs the server still has to mix.
 async function mixSongsLocally(songs, perSong) {
-  if (!fullSession.data.uses_previews) return songs;
+  if (fullSession.data.cut_only || !fullSession.data.uses_previews) return songs;
   const first=songs[0];
   if(first && fullSession.localProgress[first.id]){
     fullSession.localProgress[first.id].phase='locating';paintSessionRender(fullSession.data);

@@ -65,7 +65,7 @@ def prepared_preview(data):
 
 
 def public(data):
-    result = {k: data[k] for k in ('id', 'status', 'duration', 'songs', 'progress', 'error', 'preview_tracks', 'detection', 'ai_review', 'video_excerpt') if k in data}
+    result = {k: data[k] for k in ('id', 'status', 'duration', 'songs', 'progress', 'error', 'preview_tracks', 'detection', 'ai_review', 'video_excerpt', 'cut_only') if k in data}
     result['results'] = [{k: v for k, v in r.items() if k != 'path'} for r in data.get('results', [])]
     # Recover private faders/mutes across refreshes without exposing paths for
     # reference masters or leaking source directories to the browser.
@@ -73,7 +73,7 @@ def public(data):
     result['saved_song_mixes'] = {
         song: {**{k: v for k, v in config.items() if k in ('faders','mutes','effects','eq','pans','base_gains')},
                **({'has_reference': True} if config.get('reference') else {})}
-        for song, config in (settings.get('per_song') or {}).items()
+        for song, config in ({} if data.get('cut_only') else settings.get('per_song') or {}).items()
         if isinstance(config, dict)}
     if data.get('render_errors'):
         result['render_errors'] = data['render_errors']
@@ -194,6 +194,7 @@ def register_full_session(app, data_root, fixtures, *, mix_jobs=None):
                 (work / 'tracks' / path.name).symlink_to(path)
             data = dict(id=job_id, ai_data_root=str(Path(data_root).resolve()), status='detecting', started_at=time.time(), progress={'current_stage': 'Inspecting session', 'progress': 0})
             data['video_excerpt'] = body.get('for_video', False)
+            data['cut_only'] = len(files) == 1 and not data['video_excerpt']
             # Light previews from the companion: the export asks for the original song ranges.
             previews = {p.stem + '.wav': o for p in files if (o := preview_original(p))}
             if previews:
@@ -507,7 +508,7 @@ def register_full_session(app, data_root, fixtures, *, mix_jobs=None):
                         if not any(reference.is_relative_to(a) for a in allowed) or not reference.is_file():
                             raise ValueError('Choose a reference from this session.')
                         settings['reference'] = str(reference)
-                    data['settings'] = settings
+                    data['settings'] = {} if data.get('cut_only') else settings
                     data['status'] = 'rendering'
                 else:
                     return error('Unknown session action.', 404)
@@ -734,6 +735,8 @@ def register_full_session(app, data_root, fixtures, *, mix_jobs=None):
             data = read(work)
             song = window_song(data, [request.args.get('start', type=float), request.args.get('end', type=float)],
                                request.args.get('song', type=int), request.args.get('name', ''))
+            if data.get('cut_only'):
+                return error('This session only cuts the original audio; no Mixer is needed.', 409)
             plan = local_plan(data, song)
             if plan is None:
                 return error('These tracks were uploaded whole: this song is mixed on the server.', 409)
@@ -755,6 +758,8 @@ def register_full_session(app, data_root, fixtures, *, mix_jobs=None):
         try:
             work = folder(job_id)
             data = read(work)
+            if data.get('cut_only'):
+                return error('This session only cuts the original audio; no mixed result is accepted.', 409)
             body = request.get_json(silent=True) or {}
             song = window_song(data, body.get('window'), body.get('song'))
             # The accepted window must belong to a saved song; take its chosen name

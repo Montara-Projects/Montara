@@ -233,13 +233,24 @@ class DemoBroker:
         # lock before any R2 read. Do not perform the same full scan twice.
         return storage.bind_workspace(root,project_id,validate_catalogue=False)
 
+    def verify_owner_storage_before_start(self,owner_id,project_id):
+        # systemd provisions the first Owner's private StateDirectory only
+        # when it launches the worker. Existing owners still require the
+        # original namespace and verified R2 catalogue before spawning.
+        media=self.owner_media(owner_id,project_id)
+        if media is not None:return
+        if self.ledger.latest_for_owner(owner_id) is not None:
+            raise RuntimeError('Previously used private Owner storage unavailable')
+        # owner_media already validated the namespace parent and rejected
+        # symlinks/read-only mounts. systemd alone creates the 0700 root.
+        # demo_start rechecks owner_media after real worker readiness.
+
     @guarded_owner_start
     @serialized_owner_operation
     def demo_start(self, owner_id=OWNER, project_id=PROJECT):
         if getattr(self,'private_media_factory',None) is not None:
             if self.ledger.unverified_for_owner(owner_id):raise BusyOwner('Owner has unfinished work')
-            media=self.owner_media(owner_id,project_id)
-            if media is None:raise RuntimeError('Private Owner storage unavailable')
+            self.verify_owner_storage_before_start(owner_id,project_id)
             # Admission verifies the Owner catalogue, not the last video. Music
             # and Stage share this worker; recover inputs for the authenticated
             # operation in media_owner, after its context is actually known.

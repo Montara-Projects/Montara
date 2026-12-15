@@ -300,6 +300,8 @@ def mixer_adapter_revision(root=None):
 def local_results(work, data=None):
     """Songs mixed on the person's computer, by window: {window key: {path, window}}."""
     result = {}
+    if data is not None and data.get('cut_only'):
+        return result
     if data is not None:
         version = deployed_mixer_revision()
         root = Path(__file__).resolve().parents[1]
@@ -431,6 +433,16 @@ def session_listen(work):
         return target
     data = read(work)
     duration = float(data.get('duration') or 0)
+    if data.get('cut_only'):
+        # Do not change stereo or dynamics even in the listening guide.
+        pending = target.with_name(f'listen-all.{os.getpid()}-{threading.get_ident()}.part.webm')
+        try:
+            subprocess.run(['ffmpeg','-v','error','-nostdin','-y','-i',data['tracks'][0]['path'],
+                            '-map','0:a:0','-c:a','libopus','-b:a','96k','-f','webm',str(pending)],check=True)
+            pending.replace(target)
+            return target
+        finally:
+            pending.unlink(missing_ok=True)
     # A video needs a searchable guide, never full-rate PCM for the entire jam.
     # Final mixing still uses original ranges at their native sample rates.
     video_excerpt = data.get('video_excerpt', False)
@@ -534,6 +546,17 @@ def listen_range(work, start, end):
         return target
     with _listen_lock(str(target)):
         if target.is_file():return target
+        if data.get('cut_only'):
+            pending=target.with_name(f'{target.stem}.{os.getpid()}-{threading.get_ident()}.part.ogg')
+            try:
+                subprocess.run(['ffmpeg','-v','error','-nostdin','-y','-ss',str(start),
+                                '-i',data['tracks'][0]['path'],'-t',str(end-start),
+                                '-map','0:a:0','-c:a','libopus','-b:a','96k',str(pending)],
+                               check=True,capture_output=True,timeout=900)
+                pending.replace(target)
+                return target
+            finally:
+                pending.unlink(missing_ok=True)
         inputs, labels = [], []
         for track in data['tracks']:
             source_start, overlap = track_window(track, dict(start=start, end=end))
@@ -556,7 +579,7 @@ def listen_range(work, start, end):
             pending.unlink(missing_ok=True)
 
 
-def silence_candidates(stems, timelines, duration, frame_seconds):
+def silence_candidates(stems, timelines, duration, frame_seconds, *, minimum_rest=8, minimum_song=60):
     """Reviewable fallback for sessions with clear collective instrument rests.
 
     Uses the vendor's cached RMS grid, never full-length decoded PCM. Speech on
@@ -581,7 +604,7 @@ def silence_candidates(stems, timelines, duration, frame_seconds):
     cuts = [0.0]
     for start, end in rests:
         middle = (start + end) * frame_seconds / 2
-        if (end - start) * frame_seconds >= 8 and middle - cuts[-1] >= 60 and duration - middle >= 60:
+        if (end - start) * frame_seconds >= minimum_rest and middle - cuts[-1] >= minimum_song and duration - middle >= minimum_song:
             cuts.append(middle)
     cuts.append(duration)
     return [dict(start=a, end=b, name=f'Song {i:02d}') for i, (a, b) in enumerate(zip(cuts, cuts[1:]), 1)]
@@ -791,6 +814,11 @@ def parallel_songs():
 
 def render_signature(data, song):
     """Only reuse an MP3 if its mix, source set and exact window still match."""
+    if data.get('cut_only'):
+        payload=dict(window=[song['start'],song['end']],
+                     sources=[(t['file'],t.get('offset'),t.get('duration')) for t in used_tracks(data)],
+                     version='cut-only-mp3-v1')
+        return hashlib.sha256(json.dumps(payload,sort_keys=True).encode()).hexdigest()
     settings=data.get('settings') or {}
     yours=(settings.get('per_song') or {}).get(str(song['id'])) or {}
     effective={key:yours.get(key,settings.get(key)) for key in
@@ -876,6 +904,49 @@ def completed_render(work,data,song):
     return dict(entry,name=song['name'])
 
 
+def render_cut_only(work, data, song, *, audition=False):
+    # A single finished mix is already mastered. Encode only the reviewed
+    # window from the original source, with no normalization, EQ or DSP.
+    from mixer_adapter.render_progress import SongProgress
+    track, = used_tracks(data)
+    started = time.monotonic()
+    source_start, overlap = track_window(track, song)
+    if overlap < song['end']-song['start']-.02:
+        raise ValueError('The cut is outside the source audio.')
+    source = track['path']
+    if not audition and track['file'] in (data.get('previews') or {}):
+        original = received_originals(work).get(original_key(track['file'], [round(song['start'],6),round(song['end'],6)]))
+        if not original or not Path(original['path']).is_file():
+            raise ValueError('The original range has not arrived. Retry export.')
+        source, source_start = original['path'], max(0,source_start-float(original['start']))
+    signature = render_signature(data,song)
+    song_id = song['id']
+    directory = audition_folder(work,song_id,signature) if audition else work/'exports'
+    directory.mkdir(parents=True,exist_ok=True)
+    target = directory/('preview-mix.mp3' if audition else f'song-{song_id:03d}.mp3')
+    pending = target.with_suffix('.part.mp3')
+    progress = SongProgress(work/'render_progress'/f'{song_id}.json',[track['file']])
+    if not audition:
+        progress.prepare(track['file'])
+    try:
+        subprocess.run(['ffmpeg','-v','error','-nostdin','-y','-ss',str(source_start),'-i',str(source),
+                        '-t',str(song['end']-song['start']),'-map','0:a:0','-map_metadata','-1',
+                        '-c:a','libmp3lame','-b:a','160k' if audition else '320k',str(pending)],check=True)
+        pending.replace(target)
+    finally:
+        pending.unlink(missing_ok=True)
+    elapsed=round(time.monotonic()-started,3)
+    if audition:
+        saved_mix_waveform(work,song_id,signature,target)
+        save(directory/'status.json',dict(status='ready',song=song_id,signature=signature,path=str(target),
+                                         elapsed_seconds=elapsed,source='session-preview'))
+    else:
+        progress.finish()
+        (work/'results').mkdir(exist_ok=True)
+        save(work/'results'/f'{song_id}.json',dict(id=song_id,name=song['name'],start=song['start'],
+             end=song['end'],path=str(target),signature=signature,elapsed_seconds=elapsed))
+
+
 def render_song(work, song_id, *, audition=False):
     """Identical DSP rendering for final MP3 and saved-mix listening preview.
 
@@ -884,6 +955,8 @@ def render_song(work, song_id, *, audition=False):
     """
     work = Path(work).resolve()
     data = read(work)
+    if data.get('cut_only'):
+        return render_cut_only(work,data,next(s for s in data['songs'] if s['id']==song_id),audition=audition)
     os.environ['ZUCKER_MIXER_STATE_ROOT'] = str(
         work / ('vendor-state-audition' if audition else 'vendor-state') / f'song-{song_id}')
     from mixer_adapter.single_song import SingleSongMix
@@ -969,7 +1042,7 @@ def execute(work, action):
     # Set before importing the vendor; one independent state root per process/job.
     os.environ['ZUCKER_MIXER_STATE_ROOT'] = str(work / 'vendor-state')
     from mixer_adapter.single_song import SingleSongMix, _load_mixer, clean_song_export
-    _, pipeline = _load_mixer(work)
+    pipeline = None if action=='render' and data.get('cut_only') else _load_mixer(work)[1]
 
     def progress(update):
         if (work / 'cancel').exists():
@@ -979,7 +1052,8 @@ def execute(work, action):
             data['progress']['progress'] = min(data['progress']['progress'], listen_percent(work))
         save(work / 'session.json', data)
 
-    pipeline.PROGRESS_HOOK = progress
+    if pipeline is not None:
+        pipeline.PROGRESS_HOOK = progress
     if action == 'detect':
         pipeline.SOURCE_DIR = work / 'tracks'
         pipeline.configure_detection_cache(work / 'tracks', work / 'cache')
@@ -1038,6 +1112,25 @@ def execute(work, action):
             waveform_from_timelines(work, timelines, data['duration'], pipeline.DETECTION_FRAME_SECONDS)
         except Exception as exc:
             print('waveform from envelopes failed:', exc, flush=True)
+        if data.get('cut_only'):
+            from types import SimpleNamespace
+            # An existing stereo mix may have any inferred track role. Use
+            # the whole recording's RMS instead of excluding room/vocals.
+            proposals = silence_candidates([SimpleNamespace(role='mix',path=stems[0].path)],
+                                            timelines,data['duration'],pipeline.DETECTION_FRAME_SECONDS,
+                                            minimum_rest=2.5,minimum_song=30)
+            data['songs'] = validate_songs(proposals,data['duration'])
+            data['detection'] = dict(id='finished-mix-rests',needs_review=True,
+                                     label='Suggested pauses in your mix — listen and review the cuts')
+            while extras.poll() is None:
+                progress(dict(current_stage='Preparing the listening copy',progress=100))
+                time.sleep(.5)
+            if extras.returncode != 0 or not (work/'listen-all.webm').is_file():
+                raise ValueError('Could not prepare the listening copy.')
+            data['status']='review'
+            data['progress']=dict(progress=100,current_stage='review')
+            save(work/'session.json',data)
+            return
         segments, _ = pipeline.detect_segments(stems)
         proposals = [dict(start=max(0, s.start), end=min(data['duration'], s.end), name=f'Song {i:02d}')
                      for i, s in enumerate(segments, 1) if s.end - s.start >= .5]
@@ -1184,7 +1277,7 @@ def execute(work, action):
                             shutil.rmtree(work / 'songs' / str(song_id), ignore_errors=True)
                     names = ', '.join(song['name'] for song, _ in running.values())
                     waiting = '' if running or not pending else ' · waiting for the original audio of the next song'
-                    progress(dict(current_stage='mixing songs', stage_detail=f'{finished} of {len(selected)} done' + (f' · now: {names}' if names else '') + waiting,
+                    progress(dict(current_stage='cutting songs' if data.get('cut_only') else 'mixing songs', stage_detail=f'{finished} of {len(selected)} done' + (f' · now: {names}' if names else '') + waiting,
                                   progress=100 * finished / len(selected)))
                     time.sleep(.5)
             finally:
@@ -1195,7 +1288,7 @@ def execute(work, action):
             data['status']='partial' if data['results'] else 'ready'
             messages=[]
             if failures:
-                messages.append(f'{len(failures)} songs failed to mix')
+                messages.append(f'{len(failures)} songs failed to export')
             if missing_originals:
                 data['missing_originals']=missing_originals
                 messages.append(f'{len(missing_originals)} songs are waiting for original audio from Companion')

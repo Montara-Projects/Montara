@@ -101,3 +101,19 @@ def test_queued_old_stop_cannot_stop_new_generation():
  b.ledger.unverified_for_owner('owner')[0].generation=2
  with pytest.raises(StaleJob):b.stop_owner('owner','workspace',1)
  assert events==[]
+
+
+def test_first_owner_without_state_directory_can_reach_systemd_but_missing_existing_owner_cannot():
+ b=DemoBroker.__new__(DemoBroker)
+ b.owner_media=lambda *_:None
+ b.ledger=SimpleNamespace(latest_for_owner=lambda owner:None)
+ b.verify_owner_storage_before_start('brand-new','workspace')
+ b.ledger=SimpleNamespace(latest_for_owner=lambda owner:SimpleNamespace(state='stopped'))
+ with pytest.raises(RuntimeError,match='Previously used'):
+  b.verify_owner_storage_before_start('existing','workspace')
+ b.owner_media=lambda *_:object()
+ b.verify_owner_storage_before_start('existing','workspace')
+ def bad_namespace(*_):raise RuntimeError('Read-only namespace')
+ b.owner_media=bad_namespace
+ with pytest.raises(RuntimeError,match='Read-only'):
+  b.verify_owner_storage_before_start('brand-new','workspace')

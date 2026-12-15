@@ -207,6 +207,11 @@ def native_owner_gateway_blueprint(
                 result.get("state") != "ready" or
                 type(result.get("generation")) is not int or
                 not 1 <= result["generation"] < 2**31):
+            # Broker returns only the exception class, not messages or IDs.
+            # Keep the diagnostic server-side and constrain it to a class label.
+            category=result.get('error') if isinstance(result,dict) else None
+            category=category if isinstance(category,str) and category.isascii() and category.isidentifier() and len(category)<80 else 'InvalidReadiness'
+            current_app.logger.warning('private_owner_ensure_rejected category=%s',category)
             return jsonify(error="Private Engine not ready"),503
         response = jsonify(state="ready",generation=result["generation"])
         response.headers["Cache-Control"] = "no-store"
