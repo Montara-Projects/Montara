@@ -332,7 +332,7 @@ def native_owner_gateway_blueprint(
             request.max_content_length=_MAX_CHUNK
             body=request.stream
         else:
-            limit=8192 if kind=="upload-init" else _MAX_BODY
+            limit=8192 if kind in ("upload-init","shot-preview") else _MAX_BODY
             if (type(length) is not int or length < 2 or
                     length > limit or request.mimetype != "application/json"):
                 return jsonify(error="Expected bounded JSON body"),400
@@ -374,7 +374,7 @@ def native_owner_gateway_blueprint(
                         not math.isfinite(value["at"]) or
                         not 0<=value["at"]<=86400):
                     return jsonify(error="Invalid private timeline edit"),400
-            if kind=="shot-patch":
+            if kind in ("shot-patch","shot-preview"):
                 keys=set(value)
                 allowed={"project_id","revision","index","choice",
                          "edit_component","apply_to_source","movement",
@@ -624,6 +624,7 @@ def native_owner_gateway_blueprint(
                     (upstream_method=="GET" and upstream_path=="/api/v1/edit/shot/frame" and
                      re.fullmatch(r"index=[0-9]{1,4}&choice=[0-9]{1,4}&revision=[a-f0-9]{20}",query)) or
                     (upstream_method=="POST" and upstream_path=="/api/v1/wizard/review/replace" and not query) or
+                    (upstream_method=="POST" and kind=="shot-preview" and not query) or
                     (upstream_method=="PATCH" and upstream_path in ("/api/v1/edit/shot","/api/v1/edit/timeline") and not query) or
                     (upstream_method=="GET" and upstream_path=="/api/v1/wizard/review" and
                      re.fullmatch(r"render=[01](?:&shot=[0-9]{1,5})?",query))):
@@ -642,7 +643,7 @@ def native_owner_gateway_blueprint(
                 failure_phase="response_headers"
                 upstream=conn.getresponse()
                 read_limit=(_MAX_PREVIEW if kind in (
-                    "render-media","review-media","audio-media","shot-frame","native-master",
+                    "render-media","review-media","shot-preview","audio-media","shot-frame","native-master",
                     "native-source","session-media","mix-media") else
                     _MAX_SESSION_JSON if kind=="session-json" else _MAX_REPLY)
                 failure_phase="response_body"
@@ -822,13 +823,13 @@ def native_owner_gateway_blueprint(
             request.method=="DELETE" and 200<=code<300 and not reply)
         media_type=content_type.split(";",1)[0].lower().strip()
         binary_media=(
-            kind in ("render-media","review-media","audio-media","shot-frame","native-master",
+            kind in ("render-media","review-media","shot-preview","audio-media","shot-frame","native-master",
                      "native-source","session-media","mix-media") and 200<=code<300 and
             media_type in (("audio/webm","audio/ogg","audio/mpeg",
                             "application/zip","audio/wav","audio/x-wav",
                             "audio/wave") if kind in ("session-media","mix-media") else
                            ("image/jpeg",) if kind=="shot-frame" else
-                           ("video/mp4","application/octet-stream") if kind in ("native-source","render-media") else
+                           ("video/mp4","application/octet-stream") if kind in ("native-source","render-media","shot-preview") else
                            ("audio/mpeg","audio/mp4","audio/wav","audio/x-wav",
                             "audio/wave","audio/aiff","audio/x-aiff",
                             "audio/flac","audio/ogg","audio/opus",
@@ -838,7 +839,7 @@ def native_owner_gateway_blueprint(
                            else ("audio/wav","audio/x-wav","audio/wave","audio/mpeg",
                                  "audio/mp4","audio/aiff","audio/x-aiff","audio/flac",
                                  "audio/ogg","audio/opus","application/octet-stream")))
-        limit=(_MAX_PREVIEW if kind in ("render-media","review-media","audio-media",
+        limit=(_MAX_PREVIEW if kind in ("render-media","review-media","shot-preview","audio-media",
                 "shot-frame","native-master","native-source","session-media",
                 "mix-media") else
                _MAX_SESSION_JSON if kind=="session-json" else _MAX_REPLY)

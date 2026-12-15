@@ -401,7 +401,7 @@ async function openMusicShot(index){
     reviewVideo.playsInline=true;
     reviewVideo.preload='none';
     reviewVideo.className='music-inline-video';
-    reviewVideo.setAttribute('aria-label','Playback of the saved edit shot');
+    reviewVideo.setAttribute('aria-label','Playback of the current edit shot');
     const playButton=document.createElement('button');
     playButton.type='button';
     playButton.className='btn ghost small music-shot-play-toggle';
@@ -413,9 +413,22 @@ async function openMusicShot(index){
     reviewTime.className='music-shot-playback-time';reviewTime.textContent='00:00.00';
     const reviewHint=document.createElement('p');
     reviewHint.className='hint';
-    const savedHint='Preview plays the saved shot with master audio. Drag the image to edit framing; save before previewing changes.';
+    const savedHint=doc.draft_preview?'Preview shows your current unsaved changes with master audio. Drag the image to adjust the framing.':'Preview plays the saved shot with master audio. Drag the image to edit framing; save before previewing changes.';
     reviewHint.textContent=savedHint;
-    let previewMode=false,previewSource=null,playToken=0,cancelPreviewLoad=null;
+    let previewMode=false,previewSource=null,playToken=0,cancelPreviewLoad=null,draftBlob=null,draftKey=null;
+    const clearDraftBlob=()=>{if(draftBlob)URL.revokeObjectURL(draftBlob);draftBlob=null;draftKey=null;};
+    const draftPayload=()=>{
+      const crop=framing(), performers=performerSettings();
+      if(selectedViewName)performers.selected_musician_view=selectedViewName;
+      const keyframeChange=keyframeEnabled.checked || !!doc.pose?.curve;
+      const choice=Number(field('camera').value);
+      const movementOnly=!keyframeChange && doc.platform==='youtube' && choice===0 &&
+        !Object.keys(performers).length && JSON.stringify(crop)===initialFraming;
+      return {project_id:doc.project_id,revision:doc.revision,index,choice,apply_to_source:false,
+        edit_component:movementOnly?'movement':'framing',movement:field('movement').checked,
+        playback_speed:Number(field('playback_speed').value),
+        ...(movementOnly?{}:{...crop,...performers,...(keyframeChange&&!keyframes.hidden?{motion_keyframes:keyframeEnabled.checked?curve:[]}:{} )})};
+    };
     const sphereViewport=document.createElement('div');sphereViewport.className='music-edit-viewport sphere-viewport';
     sphereTarget.before(sphereViewport);sphereViewport.append(sphereTarget);
     const activeFraming=()=>doc.choices[Number(field('camera').value)]?.spherical
@@ -427,10 +440,27 @@ async function openMusicShot(index){
     playButton.onclick=async()=>{
       if(cancelPreviewLoad){showFraming();return;}
       if(previewMode&&!reviewVideo.paused){reviewVideo.pause();return;}
-      if(!previewSource||Number(field('camera').value)!==0)return;
+      if(!doc.draft_preview&&(!previewSource||Number(field('camera').value)!==0))return;
       const token=++playToken;previewMode=true;playButton.textContent='Preparing preview…';
       try{
-        if(!reviewVideo.getAttribute('src')){
+        if(doc.draft_preview){
+          const payload=draftPayload(),key=JSON.stringify(payload);
+          if(key!==draftKey||!draftBlob){
+            const controller=new AbortController();
+            cancelPreviewLoad=()=>{controller.abort();cancelPreviewLoad=null;};
+            reviewHint.textContent='Rendering current shot settings…';
+            const response=await fetch('/api/v1/edit/shot/preview',{method:'POST',headers:{'Content-Type':'application/json'},body:key,signal:controller.signal});
+            if(!response.ok){const data=await response.json().catch(()=>({}));throw new Error(data.error?.message||data.error||'Preview could not be prepared ('+response.status+').');}
+            if(!(response.headers.get('Content-Type')||'').startsWith('video/mp4'))throw new Error('Preview did not return video.');
+            const blob=await response.blob();
+            if(token!==playToken||!dialog.open)return;
+            cancelPreviewLoad=null;
+            clearDraftBlob();draftBlob=URL.createObjectURL(blob);draftKey=key;
+            reviewVideo.preload='auto';reviewVideo.src=draftBlob;
+          }
+          if(token!==playToken||!dialog.open)return;
+          reviewHint.textContent=savedHint;
+        } else if(!reviewVideo.getAttribute('src')){
           await new Promise((resolve,reject)=>{
             const cleanup=()=>{reviewVideo.removeEventListener('loadedmetadata',ready);reviewVideo.removeEventListener('error',failed);cancelPreviewLoad=null;};
             const ready=()=>{cleanup();resolve();};const failed=()=>{cleanup();reject(new Error('Preview unavailable.'));};
@@ -462,15 +492,15 @@ async function openMusicShot(index){
       const host=sphere?sphereViewport:dialog.querySelector('.music-flat .flat-frame');
       if(host){host.classList.add('music-edit-viewport');host.append(reviewVideo);}
       activeFraming().after(review,zoomArea);
-      playButton.disabled=!previewSource||Number(field('camera').value)!==0;
-      reviewHint.textContent=Number(field('camera').value)===0?savedHint:'Save the selected camera to preview it.';
+      playButton.disabled=!doc.draft_preview&&(!previewSource||Number(field('camera').value)!==0);
+      reviewHint.textContent=doc.draft_preview||Number(field('camera').value)===0?savedHint:'Save the selected camera to preview it.';
     };
     dialog.addEventListener('pointerdown',event=>{
       if(previewMode&&event.target.closest('.music-edit-viewport,.flat-zoom-row'))showFraming();
     },true);
     dialog.addEventListener('keydown',event=>{if(previewMode&&event.target.closest('.music-edit-viewport')&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','+','=','-'].includes(event.key))showFraming();},true);
     dialog.addEventListener('input',event=>{
-      if(previewMode&&(event.target.closest('.flat-camera')||['yaw','pitch','fov','movement','playback_speed'].includes(event.target.name)))showFraming();
+      if(previewMode&&(event.target.closest('.flat-camera')||['yaw','pitch','fov','movement','playback_speed','markMusician','rememberMusician','useKeyframes'].includes(event.target.name)))showFraming();
     },true);
     const previousCameraChange=field('camera').onchange;
     field('camera').onchange=()=>{
@@ -501,6 +531,18 @@ async function openMusicShot(index){
           reviewVideo.removeAttribute('src');
           reviewVideo.load();
           reviewHint.textContent='Cut saved. Refreshing the updated motion preview…';
+          if(doc.draft_preview){
+            clearDraftBlob();
+            api('/edit/shot?index='+index).then(latest=>{
+              if(!dialog.open)return;
+              const current=doc.choices[Number(field('camera').value)];
+              const match=latest.choices.map((c,i)=>({c,i})).filter(({c})=>c.source_path===current.source_path&&c.label===current.label&&JSON.stringify(c.pose||{})===JSON.stringify(current.pose||{})&&JSON.stringify(c.framing||{})===JSON.stringify(current.framing||{}));
+              if(latest.project_id!==doc.project_id||match.length!==1)throw new Error('Camera selection changed with the cut. Reopen Edit.');
+              doc=latest;field('camera').value=String(match[0].i);positionReview();
+              reviewHint.textContent='Cut saved. Play preview to see the current edit.';
+            }).catch(error=>{reviewHint.textContent=error.message;});
+            return;
+          }
           refreshMusicReview(index).then(()=>{
             const thumb=document.querySelector('#frameGrid [data-index="'+index+'"] .thumb');
             if(thumb?.dataset.preview && dialog.open){
@@ -594,7 +636,7 @@ async function openMusicShot(index){
       dialog.querySelector('.cut-error').textContent='';
     };
     dialog.querySelector('.actions button[type=button]').onclick=()=>dialog.close();
-    dialog.onclose=()=>{showFraming();reviewVideo.src='';reviewVideo.removeAttribute('src');reviewVideo.load();sphericalImage.src='';flatUI?.destroy();dialog.remove();};
+    dialog.onclose=()=>{showFraming();clearDraftBlob();reviewVideo.src='';reviewVideo.removeAttribute('src');reviewVideo.load();sphericalImage.src='';flatUI?.destroy();dialog.remove();};
     dialog.querySelector('form').onsubmit=async e=>{
       e.preventDefault();
       const choice=Number(field('camera').value);

@@ -16,7 +16,7 @@ def test_one_viewport_one_transport_and_explicit_saved_view(tmp_path):
     doc={'choices':[{'label':'Moving camera','source_path':'camera-a','spherical':False,'framing':{'zoom':2,'x':.5,'y':.5}},
                     {'label':'Fixed camera','source_path':'camera-b','spherical':False,'framing':{'zoom':1,'x':.5,'y':.5}}],
          'pose':{},'framing':{'zoom':2,'x':.5,'y':.5},'platform':'youtube','movement':False,
-         'project_id':'synthetic','revision':'a'*20,'saved_views':[]}
+         'draft_preview':True,'project_id':'synthetic','revision':'a'*20,'saved_views':[]}
     bootstrap="""
       const $=s=>document.querySelector(s);
       const musicTimeline={fps:30,shots:[{index:0,start:0,end:2}]};
@@ -34,8 +34,8 @@ def test_one_viewport_one_transport_and_explicit_saved_view(tmp_path):
         page.route('https://editor.test/',lambda route:route.fulfill(body=html,content_type='text/html'))
         page.route('**/api/v1/edit/shot/frame?*',lambda route:route.fulfill(path=frame,content_type='image/jpeg'))
         def serve_video(route):
-            requests.append(route.request.url);route.fulfill(path=video,content_type='video/mp4')
-        page.route('**/api/v1/wizard/review/preview/0?*',serve_video)
+            requests.append(route.request.post_data_json);route.fulfill(path=video,content_type='video/mp4')
+        page.route('**/api/v1/edit/shot/preview',serve_video)
         page.goto('https://editor.test/')
         page.add_script_tag(content=bootstrap+flat+'\n'+editor)
         page.evaluate('openMusicShot(0)')
@@ -58,11 +58,13 @@ def test_one_viewport_one_transport_and_explicit_saved_view(tmp_path):
         play.click()
         player.wait_for(state='visible',timeout=10000)
         page.wait_for_function("document.querySelector('.music-inline-video').currentTime>0.15")
-        assert len(requests)==1
+        assert len(requests)==1 and requests[0]['movement'] is True
         dialog.locator('.flat-frame').click(position={'x':20,'y':20})
         assert player.is_hidden() and player.evaluate('v=>v.paused')
         dialog.locator('[name=camera]').select_option('1')
-        assert play.is_disabled()
+        assert play.is_enabled()
+        play.click();player.wait_for(state='visible',timeout=10000)
+        assert len(requests)==2 and requests[1]['choice']==1
         dialog.locator('[name=camera]').select_option('0')
         assert play.is_enabled()
         dialog.get_by_role('button',name='Cancel').click()

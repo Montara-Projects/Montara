@@ -25,7 +25,7 @@
     'api/v1/wizard/review', 'api/v1/wizard/review/replace',
     'api/v1/wizard/review/render',
     'api/v1/wizard/upload','montara/uploads','montara/branding','montara/logo',
-    'api/v1/edit/shot', 'api/v1/edit/shot/frame',
+    'api/v1/edit/shot', 'api/v1/edit/shot/frame', 'api/v1/edit/shot/preview',
     'api/v1/edit/native-recipe','api/v1/edit/native-master',
     'api/v1/edit/timeline',
     'api/v1/settings/fillers','api/v1/settings/video-light',

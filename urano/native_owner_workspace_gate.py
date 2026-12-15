@@ -299,7 +299,7 @@ class NativeOwnerWorkspaceGate:
                      and not self._safe_project(ids[0]))):
                 return self._deny(environ, start_response)
             return self.app(environ, start_response)
-        if method=="PATCH" and path=="/api/v1/edit/shot":
+        if (method=="PATCH" and path=="/api/v1/edit/shot") or (method=="POST" and path=="/api/v1/edit/shot/preview"):
             try:
                 length=int(environ.get("CONTENT_LENGTH") or "")
                 if not 2<=length<=8192:

@@ -84,6 +84,11 @@ async function main() {
       return new Response(JSON.stringify({index:3,revision:'a'.repeat(20)}),
         {status:200,headers:{'Content-Type':'application/json'}});
     }
+    if(url==='/urano/v1/native/rpc/api/v1/edit/shot/preview') {
+      assert.equal(options.method,'POST');
+      assert.equal(options.headers.get('X-Urano-CSRF'),csrf);
+      return new Response('draft-mp4',{headers:{'Content-Type':'video/mp4'}});
+    }
     if(url==='/urano/v1/native/rpc/api/v1/edit/shot/save') {
       return new Response(JSON.stringify({ok:true}),
         {status:200,headers:{'Content-Type':'application/json'}});

@@ -245,6 +245,11 @@ class NativeOwnerH3AuthenticatedGatewayTests(unittest.TestCase):
             self.native_calls.append((owner,"shot-patch",payload["index"]))
             return jsonify(ok=True,index=payload["index"])
 
+        @worker.post("/api/v1/edit/shot/preview")
+        def draft_preview():
+            self.native_calls.append((owner,"shot-preview",request.get_json()["index"]))
+            return b"draft-mp4",200,{"Content-Type":"video/mp4"}
+
         @worker.get("/api/v1/edit/shot/frame")
         def shot_frame():
             self.native_calls.append((owner,"shot-frame",request.args.get("index")))
@@ -668,6 +673,16 @@ class NativeOwnerH3AuthenticatedGatewayTests(unittest.TestCase):
                                      "revision":"a"*20})
         self.assertEqual(frame.status_code,200,frame.data)
         self.assertEqual(frame.mimetype,"image/jpeg")
+        draft={"project_id":own_project,"revision":"a"*20,"index":3,"choice":0,
+               "edit_component":"framing","movement":False,"apply_to_source":False,
+               "flat_framing":{"zoom":2,"x":.4,"y":.5}}
+        preview=self.rpc("POST","api/v1/edit/shot/preview",scope,json=draft)
+        self.assertEqual(preview.status_code,200,preview.data)
+        self.assertEqual(preview.data,b"draft-mp4")
+        self.assertEqual(preview.mimetype,"video/mp4")
+        self.assertEqual(self.rpc("POST","api/v1/edit/shot/preview",scope,json={**draft,"project_id":"/etc/passwd"}).status_code,403)
+        self.assertEqual(self.rpc("POST","api/v1/edit/shot/preview",scope,json={**draft,"apply_to_source":True}).status_code,400)
+        self.assertEqual(self.rpc("POST","api/v1/edit/shot/preview",scope,query_string={"path":"/etc/passwd"},json=draft).status_code,404)
         changed=self.rpc("PATCH","api/v1/edit/shot",scope,json={
             "project_id":own_project,"revision":"a"*20,"index":3,
             "choice":0,"edit_component":"movement","movement":True,

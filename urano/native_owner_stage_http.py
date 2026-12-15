@@ -188,6 +188,8 @@ def native_stage_route(method: str, path: str, query: str = "") -> NativeStageTa
             "native-source")
     # Original Chema Stage shot editor: bounded index, generation-checked
     # edit revision and explicit camera choice. No arbitrary project query.
+    if path=="/api/v1/edit/shot/preview" and method=="POST" and not query:
+        return NativeStageTarget(path,"shot-preview")
     if path=="/api/v1/edit/shot":
         if method=="PATCH" and not query:
             return NativeStageTarget(path,"shot-patch")
