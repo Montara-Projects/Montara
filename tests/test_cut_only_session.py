@@ -90,3 +90,14 @@ def test_real_detection_two_songs_in_one_finished_stereo_mix(tmp_path):
     assert data['status']=='review' and data['cut_only']
     assert len(data['songs'])==2 and 40<=data['songs'][0]['end']<=45
     assert (work/'listen-all.webm').is_file()
+
+
+def test_many_pauses_keep_entire_recording_reviewable():
+    from types import SimpleNamespace
+    env=np.tile(np.r_[np.full(35,.1),np.zeros(4)],80)
+    duration=len(env)
+    proposals=session.silence_candidates([SimpleNamespace(role='mix',path=Path('mix.wav'))],{'mix.wav':env},duration,1,minimum_rest=2.5,minimum_song=30)
+    assert len(proposals)==30
+    songs=session.validate_songs(proposals,duration)
+    assert songs[0]['start']==0 and songs[-1]['end']==duration
+    assert all(a['end']==b['start'] for a,b in zip(songs,songs[1:]))

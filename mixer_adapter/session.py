@@ -602,10 +602,16 @@ def silence_candidates(stems, timelines, duration, frame_seconds, *, minimum_res
     changes = np.diff(np.r_[True, active, True].astype('int8'))
     rests = zip(np.where(changes == -1)[0], np.where(changes == 1)[0])
     cuts = [0.0]
+    candidates = []
     for start, end in rests:
         middle = (start + end) * frame_seconds / 2
         if (end - start) * frame_seconds >= minimum_rest and middle - cuts[-1] >= minimum_song and duration - middle >= minimum_song:
             cuts.append(middle)
+            candidates.append(((end-start)*frame_seconds,middle))
+    if len(cuts)>30:
+        # Keep the strongest pauses, not merely the first 29. Preserve the
+        # entire recording, including the tail, for manual boundary review.
+        cuts=[0.0]+sorted(t for _,t in sorted(candidates,reverse=True)[:29])
     cuts.append(duration)
     return [dict(start=a, end=b, name=f'Song {i:02d}') for i, (a, b) in enumerate(zip(cuts, cuts[1:]), 1)]
 
