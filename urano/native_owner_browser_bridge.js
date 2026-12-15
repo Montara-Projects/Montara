@@ -927,25 +927,10 @@
     }
     return reviewBlobs.get(nativeUrl);
   };
-  const decorateReview = async response => {
-    if (!response.ok) return response;
-    const result=await response.clone().json();
-    if (!Array.isArray(result.items) || result.items.length>200)
-      return response;
-    await Promise.all(result.items.map(async item => {
-      if (typeof item.thumbnail === 'string' &&
-          /^\/api\/v1\/wizard\/review\/thumbnail\//.test(item.thumbnail)) {
-        try {item.thumbnail=await reviewBlob(item.thumbnail);}
-        catch {item.thumbnail=null;}
-      }
-    }));
-    const headers=new Headers(response.headers);
-    headers.delete('Content-Length');
-    headers.delete('Content-Encoding');
-    return new Response(JSON.stringify(result),{
-      status:response.status,headers
-    });
-  };
+  // Return review metadata immediately. The existing HTMLImageElement
+  // bridge authenticates each private thumbnail only when IntersectionObserver
+  // assigns its src. Eager blob conversion previously held the entire
+  // review response behind every image (up to 200 requests at once).
 
   // The browser may restore older upload path strings after a private worker
   // restart/migration. The authenticated /finish endpoint is idempotent for
@@ -1077,11 +1062,6 @@
     });
     const next = Number(response.headers.get('X-Montara-Engine-Generation'));
     if (Number.isSafeInteger(next) && next > 0) generation = next;
-    if (method==='GET' && selected.path.startsWith(
-        nativePrefix + 'api/v1/wizard/review') &&
-        selected.path.split('?')[0] === nativePrefix + 'api/v1/wizard/review') {
-      return decorateReview(response);
-    }
     return response;
   };
 

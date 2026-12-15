@@ -174,11 +174,19 @@ async function main() {
   const review=await window.fetch('/api/v1/wizard/review?render=0');
   assert.equal(review.status,200);
   const reviewResult=await review.json();
-  assert.ok(reviewResult.items[0].thumbnail.startsWith('blob:'));
+  assert.equal(reviewResult.items[0].thumbnail,'/api/v1/wizard/review/thumbnail/assets-v2/frame-0.jpg');
   assert.equal(calls[4].url,
     '/urano/v1/native/rpc/api/v1/wizard/review?render=0');
+  assert.equal(calls.length,5,'Review metadata must not await any image download');
+  const thumbnail=new FakeImageElement();
+  thumbnail.src=reviewResult.items[0].thumbnail;
+  for(let i=0;i<20&&!thumbnail._src.startsWith('blob:');i++)
+    await new Promise(resolve=>setImmediate(resolve));
+  assert.ok(thumbnail._src.startsWith('blob:'));
   assert.equal(calls[5].url,
     '/urano/v1/native/rpc/api/v1/wizard/review/thumbnail/assets-v2/frame-0.jpg');
+  assert.equal(calls[5].options.headers.get('X-Urano-CSRF'),csrf);
+  assert.equal(calls[5].options.headers.get('X-Montara-Engine-Generation'),'4');
   const project='/private/Projects/test.zuckervid';
   const recipeUrl='/api/v1/edit/native-recipe?project_id='+encodeURIComponent(project);
   const mediaQuery=new URLSearchParams({project_id:project,revision:'a'.repeat(20)});
