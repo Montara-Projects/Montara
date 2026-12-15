@@ -404,6 +404,10 @@ def native_owner_gateway_blueprint(
                 if set(value) != {"mode"} or value["mode"] not in ("montara","mine","none") or type(value["mode"]) is not str:
                     return jsonify(error="Unsupported branding mode"),400
             if kind=="upload-init":
+                # Only the trusted gateway can request replacement of a cold
+                # registration, after exact Owner-scoped recovery has failed.
+                if "recover_unavailable" in value:
+                    return jsonify(error="Unsupported private upload recovery field"),400
                 validation={
                     "PATH_INFO":"/montara/uploads","REQUEST_METHOD":"POST",
                     "CONTENT_LENGTH":str(length),
@@ -506,14 +510,14 @@ def native_owner_gateway_blueprint(
                     recovered=media_worker(token,csrf,workspace.workspace_id,int(generation),'hydrate',list(dict.fromkeys(references)))
                     if isinstance(recovered,dict):recovered_active=recovered.get('active_project')
             failure_phase="worker_preflight"
-            def private_json(method,url,payload=None):
+            def private_json(method,url,payload=None,*,with_status=False):
                 with closing(connect_worker(token,csrf,workspace.workspace_id,int(generation)))as proof:
                     proof.request(method,url,body=json.dumps(payload or {}).encode()if method=="POST"else None,headers={"Content-Type":"application/json"})
                     response=proof.getresponse();data=response.read(_MAX_REPLY+1)
-                    if response.status!=200 or len(data)>_MAX_REPLY:raise ValueError("Upload unavailable")
+                    if (not with_status and response.status!=200) or len(data)>_MAX_REPLY:raise ValueError("Upload unavailable")
                     document=json.loads(data)
                     if not isinstance(document,dict):raise ValueError("Unexpected private response")
-                    return document
+                    return (response.status,document) if with_status else document
             if project_delete:
                 for status_path in ('/api/v1/wizard/status','/api/v1/captions/auto-read/status'):
                     state=private_json('GET',status_path)
@@ -663,6 +667,30 @@ def native_owner_gateway_blueprint(
                 accept_ranges=upstream.getheader("Accept-Ranges")
                 mix_media_revision=upstream.getheader("X-Montara-Mix-Media")
                 g._montara_stage_worker_done=time.monotonic()
+            if media_worker is not None and kind=='upload-init' and 200<=code<300:
+                registration=json.loads(reply)
+                if (registration.get('registered') is True and
+                        registration.get('media_available') is False):
+                    uid=registration.get('id')
+                    if not isinstance(uid,str) or not re.fullmatch('[a-f0-9]{32}',uid):
+                        raise ValueError('Invalid completed upload identity')
+                    # A cold record is not an orphan. First restore ONLY its
+                    # verified Owner catalogue entry. A cloud error must stop
+                    # here, not trigger a duplicate allocation.
+                    failure_phase='upload_recovery'
+                    media_worker(token,csrf,workspace.workspace_id,int(generation),'hydrate',['Uploads/'+uid])
+                    registration=private_json('GET','/montara/uploads/'+uid)
+                    if registration.get('id')!=uid or registration.get('registered') is not True:
+                        raise ValueError('Upload recovery identity changed')
+                    if registration.get('media_available') is False:
+                        # No usable bytes after exact recovery. Allocate a new
+                        # upload with the SAME browser-held proxy metadata.
+                        # No deletion, repointing or mutation of the old ID.
+                        code,registration=private_json('POST','/montara/uploads',
+                            {**value,'recover_unavailable':uid},with_status=True)
+                    elif registration.get('media_available') is not True:
+                        raise ValueError('Unknown upload recovery state')
+                    reply=json.dumps(registration,separators=(',',':')).encode()
             if (recovered_active and upstream_method=='GET' and not query and
                     upstream_path=='/api/v1/wizard/status' and code==200):
                 current=json.loads(reply)

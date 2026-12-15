@@ -288,10 +288,18 @@ const montaraCompanion = (() => {
       signal?.addEventListener('abort',cancel,{once:true});
       if(signal?.aborted){signal.removeEventListener('abort',cancel);throw new DOMException('Mix cancelled','AbortError');}
       const polling = (async () => {
+        // Let the POST begin before the first progress request. The new
+        // capability represents not-yet-registered honestly while originals
+        // are located; an ordinary unknown-ID lookup still returns 404.
+        await new Promise(resolve => setTimeout(resolve, 500));
         while (!finished && info?.mix_progress) {
           try {
-            const response = await call(`/mix-progress/${progressId}`, {}, 3000);
-            if (response.ok && !finished) onProgress(await response.json());
+            const suffix=info.mix_progress_pending?'?pending=1':'';
+            const response = await call(`/mix-progress/${progressId}${suffix}`, {}, 3000);
+            if (response.ok && !finished) {
+              const snapshot=await response.json();
+              if(snapshot.status!=='not-registered'&&!finished)onProgress(snapshot);
+            }
           } catch { /* the result request reports a lost connection */ }
           if (!finished) await new Promise(resolve => setTimeout(resolve, 500));
         }

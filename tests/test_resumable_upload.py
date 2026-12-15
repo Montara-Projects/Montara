@@ -275,3 +275,33 @@ def test_concurrent_delete_is_idempotent_after_the_lock_is_acquired(tmp_path, mo
     assert response.status_code == 200 and response.json['deleted']
     assert c.delete(url).json['deleted']
     assert c.get(url).status_code == 404
+
+def test_unavailable_registration_can_be_replaced_without_mutating_old_id(tmp_path):
+    c=make_client(tmp_path);payload=b'old-proxy'*200
+    job=create(c,payload).json;uid=job['id'];url='/montara/uploads/'+uid
+    assert c.put(url,data=payload,headers={'Upload-Offset':'0'}).status_code==200
+    assert c.post(url+'/finish',json={}).status_code==200
+    old=tmp_path/'Uploads'/uid
+    (old/'camera.mp4').unlink()
+    previous=(old/'upload.json').read_bytes()
+    assert create(c,payload).json['id']==uid
+    assert create(c,b'different',recover_unavailable=uid).status_code==409
+    assert create(c,payload,recover_unavailable='f'*32).status_code==404
+    recovered=create(c,payload,recover_unavailable=uid)
+    assert recovered.status_code==201
+    new=recovered.json['id'];assert new!=uid and recovered.json['received']==0
+    assert create(c,payload).json['id']==new
+    assert c.put('/montara/uploads/'+new,data=payload,headers={'Upload-Offset':'0'}).status_code==200
+    assert c.post('/montara/uploads/'+new+'/finish',json={}).status_code==200
+    assert (old/'upload.json').read_bytes()==previous
+    assert not (old/'camera.mp4').exists()
+    assert c.delete(url).status_code==409
+    assert create(c,payload).json['id']==new
+
+def test_recovery_does_not_replace_a_restored_completed_file(tmp_path):
+    c=make_client(tmp_path);payload=b'warm-proxy'
+    uid=create(c,payload).json['id'];url='/montara/uploads/'+uid
+    assert c.put(url,data=payload,headers={'Upload-Offset':'0'}).status_code==200
+    assert c.post(url+'/finish',json={}).status_code==200
+    result=create(c,payload,recover_unavailable=uid)
+    assert result.status_code==200 and result.json['id']==uid and result.json['media_available']

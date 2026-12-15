@@ -232,7 +232,9 @@ def register_resumable_upload(app, data_root, classify):
                     break
                 except FileNotFoundError:
                     continue
-        return dict(id=work.name, received=received, size=data['size'], complete=bool(data.get('complete') and (data.get('storage_backend') != 'r2' or data.get('r2'))), chunk_size=chunk_size(data))
+        target = work / data.get('restored', data['name'])
+        return dict(id=work.name, received=received, size=data['size'], complete=bool(data.get('complete') and (data.get('storage_backend') != 'r2' or data.get('r2'))), chunk_size=chunk_size(data),
+                    registered=bool(data.get('complete')), media_available=bool(data.get('complete') and target.is_file() and not target.is_symlink()))
 
     @app.get('/montara/uploads')
     def upload_limits():
@@ -295,22 +297,52 @@ def register_resumable_upload(app, data_root, classify):
                 if not isinstance(body.get('compact_preview', False), bool):
                     return failure('Invalid preview mode.')
                 record['compact_preview'] = body.get('compact_preview', False)
+        # The private gateway may request a new allocation only AFTER an
+        # exact completed upload could not be hydrated from its Owner store.
+        # Never rewrite/delete the historical upload: projects may reference it.
+        recover = body.get('recover_unavailable')
+        if recover is not None and (not isinstance(recover, str) or not re.fullmatch('[a-f0-9]{32}', recover)):
+            return failure('Invalid unavailable upload identity.')
+        def same_upload(item):
+            return (item['name'] == name and item['size'] == size and item['fingerprint'] == fingerprint
+                    and item.get('preview_of') == record.get('preview_of')
+                    and item.get('video_preview', False) == record.get('video_preview', False)
+                    and item.get('compact_preview', False) == record.get('compact_preview', False))
         root.mkdir(parents=True, exist_ok=True)
         with (root / 'allocation.lock').open('a') as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
+            if recover:
+                try:
+                    old = lookup(recover)
+                    previous = load(old)
+                except (ValueError, OSError):
+                    return failure('Unavailable upload identity not found.', 404)
+                if not previous.get('complete') or not same_upload(previous):
+                    return failure('Unavailable upload identity differs.', 409)
+                if public(old, previous)['media_available']:
+                    # A concurrent authorized recovery may have succeeded.
+                    return jsonify(public(old, previous))
             reserved = 0
+            candidates = []
             for path in root.glob('*/upload.json'):
                 try:
                     item = load(path.parent)
+                    stamp = path.stat().st_mtime_ns
                 except FileNotFoundError:
                     continue  # An unfinished upload was cancelled during allocation.
-                if (item['name'] == name and item['size'] == size and item['fingerprint'] == fingerprint
-                        and item.get('preview_of') == record.get('preview_of')
-                        and item.get('video_preview', False) == record.get('video_preview', False)
-                        and item.get('compact_preview', False) == record.get('compact_preview', False)):
-                    return jsonify(public(path.parent, item))
+                state = public(path.parent, item)
+                if same_upload(item):
+                    if not recover or not state['registered'] or state['media_available']:
+                        # Prefer available media, then a resumable transfer,
+                        # then the newest cold registration. After a proved
+                        # unavailable match, skip all cold duplicates rather
+                        # than repeatedly trying the same stale records.
+                        rank = 2 if state['media_available'] else 1 if not state['registered'] else 0
+                        candidates.append((rank, stamp, state['id'], state))
                 if not item.get('complete'):
-                    reserved += max(0, item['size'] - public(path.parent, item)['received'])
+                    reserved += max(0, item['size'] - state['received'])
+            if candidates:
+                return jsonify(max(candidates, key=lambda item: item[:3])[3])
             if shutil.disk_usage(root).free < size + reserved + (COMPACT_RESERVE if record.get('compact_preview') else RESERVE):
                 return failure('Not enough storage for this file. Remove an unfinished upload or use a smaller file.', 507)
             work = root / uuid.uuid4().hex

@@ -745,7 +745,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, {"app": "montara-companion", "version": VERSION, "ffmpeg": bool(FFMPEG and FFPROBE),
                                     "hardware_encoder": HW_H264, "tonemap": TONEMAP, "lossless_audio": True,
                                     "audio_preview": OPUS, "segment_formats": ["lossless"] + (["opus"] if OPUS else []),
-                                    "local_mix": local_mixer(self.origin_ok()), "mix_progress": True, "local_video": video_jobs.runtime(origin=self.origin_ok()),
+                                    "local_mix": local_mixer(self.origin_ok()), "mix_progress": True, "mix_progress_pending": True, "local_video": video_jobs.runtime(origin=self.origin_ok()),
                                     "video_diagnostics": True, "repair_remux": True,
                                     "busy": any(
                                         row.get("status") not in {"ready", "done", "failed", "cancelled", "skipped", "recovered"}
@@ -766,11 +766,16 @@ class Handler(BaseHTTPRequestHandler):
             with repair_lock:
                 result = repair_jobs.get(recover.group(1))
             return self.reply(200, result) if result else self.reply(404, {'error':'Unknown recovery task'})
-        match = re.fullmatch(r"/mix-progress/([a-f0-9]{32})", self.path)
+        match = re.fullmatch(r"/mix-progress/([a-f0-9]{32})(\?pending=1)?", self.path)
         if match:
             with mix_jobs_lock:
                 job = mix_jobs.get(match.group(1))
                 if not job:
+                    # The POST /mix-song locates and verifies original files
+                    # before registration. An explicitly pending poll is not
+                    # a missing resource; no job is fabricated or allocated.
+                    if match.group(2):
+                        return self.reply(200, {"status": "not-registered", "progress": 0, "tracks": []})
                     return self.reply(404, {"error": "unknown mix"})
                 if job.get('cancelled'):
                     return self.reply(200, {'status':'cancelled','progress':0,'tracks':[]})

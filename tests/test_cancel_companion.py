@@ -27,7 +27,8 @@ time.sleep(120)
     original=tmp_path/'original.wav';original.write_bytes(b'original')
     monkeypatch.setattr(helper,'MIXER_HOME',layout)
     monkeypatch.setattr(helper,'CACHE',tmp_path/'cache')
-    monkeypatch.setattr(helper,'local_mixer',lambda:{'mixer':'a'*40})
+    monkeypatch.setattr(helper,'local_mixer',lambda origin=None:{'mixer':'a'*40})
+    monkeypatch.setattr(helper,'mixer_runtime_home',lambda origin=None:layout)
     monkeypatch.setattr(helper,'find_original',lambda _:original)
     server=helper.ThreadingHTTPServer(('127.0.0.1',0),helper.Handler)
     thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
@@ -98,3 +99,13 @@ def test_cancel_queued_mix_never_starts_when_slot_opens(companion_server):
         with pytest.raises(HTTPError) as error:result.result(timeout=5)
         assert error.value.code==409
     assert 'process' not in helper.mix_jobs[token]
+
+def test_pending_progress_lookup_is_not_a_missing_resource(companion_server):
+    helper,request,plan=companion_server;token='4'*32
+    pending=request(f'/mix-progress/{token}?pending=1')
+    assert pending=={'status':'not-registered','progress':0,'tracks':[]}
+    assert token not in helper.mix_jobs
+    with pytest.raises(HTTPError) as error:request(f'/mix-progress/{token}')
+    assert error.value.code==404
+    assert request(f'/mix-progress/{token}/cancel',{})['cancelled']
+    assert request(f'/mix-progress/{token}?pending=1')['status']=='cancelled'

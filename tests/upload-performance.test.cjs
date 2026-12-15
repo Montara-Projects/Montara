@@ -39,3 +39,33 @@ test('a dropped response body retries only the ready proxy read', async () => {
   assert.equal(await context.readProxy('ready', () => true), null);
   assert.equal(reads, 2);
 });
+
+test('pending local mix polls do not fabricate progress or request unknown jobs',async()=>{
+  const source=fs.readFileSync(path.join(__dirname,'..','web','companion.js'),'utf8');
+  const calls=[],snapshots=[];
+  let finish;
+  const result=new Promise(resolve=>{finish=resolve;});
+  let polls=0;
+  const context=vm.createContext({
+    navigator:{permissions:{query:async()=>({state:'granted'})}},crypto:{randomUUID:()=> '12345678-1234-1234-1234-123456789abc'},
+    AbortController,Blob,Headers,setTimeout,clearTimeout,console,
+    fetch:async(url,options)=>{
+      calls.push(url);
+      if(url.endsWith('/health'))return {ok:true,json:async()=>({app:'montara-companion',ffmpeg:true,mix_progress:true,mix_progress_pending:true})};
+      if(url.endsWith('/mix-song'))return result;
+      assert.match(url,/\/mix-progress\/[a-f0-9]{32}\?pending=1$/);
+      polls++;
+      if(polls===1)return {ok:true,json:async()=>({status:'not-registered',progress:0,tracks:[]})};
+      return {ok:true,json:async()=>({status:'working',progress:0.25,tracks:[]})};
+    }
+  });
+  vm.runInContext(source+';globalThis.client=montaraCompanion',context);
+  await context.client.detect();
+  const received=await context.client.mixSong({}, {}, snapshot=>{
+    snapshots.push(snapshot);
+    finish({ok:true,blob:async()=>new Blob(['mp3']),headers:new Headers({'X-Mix-Seconds':'1'})});
+  });
+  assert.equal(calls[1],'http://127.0.0.1:47820/mix-song');
+  assert.equal(polls,2);assert.equal(snapshots.length,1);
+  assert.equal(snapshots[0].progress,0.25);assert.equal(received.blob.size,3);
+});
