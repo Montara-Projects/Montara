@@ -239,10 +239,11 @@ def native_stage_route(method: str, path: str, query: str = "") -> NativeStageTa
                 params=parse_qs(query,keep_blank_values=True,strict_parsing=True,max_num_fields=2)
             except ValueError:
                 return None
-            allowed={"v","full"} if _PREVIEW.fullmatch(path) else {"v"}
+            allowed={"v","full","ready"} if _PREVIEW.fullmatch(path) else {"v"}
             if (not params or set(params)-allowed or any(len(v)!=1 for v in params.values()) or
                     ("v" in params and not re.fullmatch(r"[A-Za-z0-9_.-]{0,80}",params["v"][0])) or
-                    ("full" in params and params["full"]!=["1"])):
+                    ("full" in params and params["full"]!=["1"]) or
+                    ("ready" in params and (params["ready"]!=["1"] or set(params)!={"v","ready"} or not re.fullmatch(r"[a-f0-9]{8}",params["v"][0])))):
                 return None
             return NativeStageTarget(path+"?"+urlencode({k:v[0] for k,v in params.items()}),"review-media")
         return NativeStageTarget(path,"review-media")

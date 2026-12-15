@@ -806,6 +806,7 @@
     const versionQuery = (reviewedPreview || reviewedThumbnail) &&
       params.size === 1 && params.has('v') &&
       /^[A-Za-z0-9_.-]{0,80}$/.test(params.get('v')||'');
+    const readyPreviewQuery=reviewedPreview && params.size===2 && params.get("ready")==="1" && /^[a-f0-9]{8}$/.test(params.get("v")||"");
     const fullShotQuery = reviewedPreview && params.has('full') && params.get('full')==='1' &&
       [...params.keys()].every(k=>['v','full'].includes(k)) &&
       (!params.has('v') || /^[A-Za-z0-9_.-]{0,80}$/.test(params.get('v')||''));
@@ -849,7 +850,7 @@
       params.has('path') && !!params.get('path') &&
       params.get('path').startsWith('/') && params.get('path').length <= 1800;
     if (audioRoute && !audioQuery) return {kind:'blocked'};
-    if (address.search && !renderQuery && !logoQuery && !isStatus && !review && !versionQuery && !fullShotQuery && !audioQuery && !shotQuery && !shotFrame && !nativeExportQuery && !timelineQuery && !sessionRoute && !mixerRoute && !sphericalQuery && !spherePreview)
+    if (address.search && !renderQuery && !logoQuery && !isStatus && !review && !versionQuery && !readyPreviewQuery && !fullShotQuery && !audioQuery && !shotQuery && !shotFrame && !nativeExportQuery && !timelineQuery && !sessionRoute && !mixerRoute && !sphericalQuery && !spherePreview)
       return {kind:'blocked'};
     return {kind:'worker', path:nativePrefix + operation + address.search};
   };

@@ -2780,7 +2780,8 @@ function stopFrameHover() {
 }
 function resetFrameVideo(thumb) {
   const video = thumb.querySelector("video");
-  video.pause(); video.removeAttribute("src"); video.load(); video.hidden = true;
+  video.pause(); video.src=""; video.removeAttribute("src"); video.load(); video.hidden = true;
+  delete video.dataset.loadedPreview;
   delete thumb.dataset.warm;
 }
 let previewWarmer = 0;
@@ -2806,7 +2807,7 @@ function startFrameHover(thumb) {
   if (thumb.closest(".frame").classList.contains("busy")) return;
   const video = thumb.querySelector("video"), label = thumb.querySelector(".hover-status");
   const entry = { thumb, video, timer: null }; frameHover = entry;
-  if (video.getAttribute("src") === thumb.dataset.preview && video.readyState >= 2) {
+  if (video.dataset.loadedPreview === thumb.dataset.preview && video.readyState >= 2) {
     video.hidden = false; label.hidden = true;
     playFrameHover(entry);
     return;
@@ -2815,6 +2816,7 @@ function startFrameHover(thumb) {
     if (frameHover !== entry || $("#frames").hidden) return;
     label.textContent = "Preparing preview…"; label.hidden = false;
     video.oncanplay = () => {
+      video.dataset.loadedPreview=thumb.dataset.preview;
       if (frameHover !== entry) return;
       video.hidden = false; label.hidden = true;
       playFrameHover(entry);
@@ -2834,7 +2836,7 @@ function pollFrames() {
     if(state.frameMutationBusy || editedShotRefreshes)return;
     // The dialog must remain interactive; review polling over hundreds of
     // shots previously competed with the edit/shot request and its FFmpeg.
-    if(document.querySelector('dialog.cut-dialog[open]')) {pollFrames();return;}
+    if(musicShotOpening || document.querySelector('dialog.cut-dialog[open]')) {pollFrames();return;}
     try {
       await refreshFrames(false);
       state.reviewTransientFailures=0;
@@ -2878,6 +2880,53 @@ const frameThumbObserver = typeof IntersectionObserver === 'function'
         if (img.dataset.reviewThumbnail) img.src=img.dataset.reviewThumbnail;
       }
     },{rootMargin:'250px 0px'}) : null;
+let musicShotOpening=false;
+const stageMediaReady=(item)=>item.thumbnail_status==='failed' || Boolean(item.thumbnail && (item.preview_ready||item.preview_error));
+function stageReadyPrefix(items){
+  let count=0;
+  for(let i=0;i<items.length;i+=3){
+    const batch=items.slice(i,i+3);
+    if(!batch.every(stageMediaReady))break;
+    count+=batch.length;
+  }
+  return count;
+}
+function waitCardMedia(element,source,isVideo){
+  return new Promise(resolve=>{
+    const event=isVideo?'loadeddata':'load';
+    let done=false;
+    const finish=ok=>{
+      if(done)return;done=true;clearTimeout(timer);
+      element.removeEventListener(event,loaded);element.removeEventListener('error',failed);
+      resolve(ok);
+    };
+    const loaded=()=>finish(true),failed=()=>finish(false);
+    const timer=setTimeout(failed,25000);
+    element.addEventListener(event,loaded);element.addEventListener('error',failed);
+    if(isVideo){element.preload='auto';element.muted=true;}
+    element.src=source;
+    if(isVideo?element.readyState>=2:element.complete&&element.naturalWidth>0)loaded();
+  });
+}
+async function prepareStageCard(fig,item){
+  const thumb=fig.querySelector('.thumb'),img=thumb.querySelector('img'),video=thumb.querySelector('video');
+  if(item.thumbnail_status==='failed'||item.preview_error){fig.dataset.prepared='error';return;}
+  if(fig.dataset.prepared===thumb.dataset.preview)return;
+  // Both files must actually reach the browser before the card is published.
+  const [photo,motion]=await Promise.all([
+    img.complete&&img.naturalWidth>0&&img.dataset.loadedThumbnail===item.thumbnail
+      ? true : waitCardMedia(img,item.thumbnail,false),
+    video.dataset.loadedPreview===thumb.dataset.preview&&video.readyState>=2
+      ? true : waitCardMedia(video,thumb.dataset.preview,true)
+  ]);
+  if(photo)img.dataset.loadedThumbnail=item.thumbnail;
+  if(motion)video.dataset.loadedPreview=thumb.dataset.preview;
+  fig.dataset.prepared=photo&&motion?thumb.dataset.preview:'error';
+  if(!photo||!motion){
+    const status=thumb.querySelector('.hover-status');
+    status.textContent='Preview unavailable · Edit to retry';status.hidden=false;
+  }
+}
 let framesRequest=null;
 let editedShotRefreshes=0;
 async function refreshFrames(first, index) {
@@ -2910,7 +2959,14 @@ async function updateFrames(first,index) {
   const settled = item => item.thumbnail_status === 'failed' ||
     Boolean(item.thumbnail && (item.preview_ready || item.preview_error));
   let pending = all.filter(item => !settled(item)).length;
-  if (!stage && !partial) {
+  if (stage && !partial) {
+    const prefix=stageReadyPrefix(all);
+    const existing=$("#frameGrid").children.length;
+    const hasHidden=[...$("#frameGrid").children].some(fig=>fig.hidden);
+    // One group at a time, even if every preview was recovered from cache.
+    items=all.slice(0,Math.max(existing,Math.min(prefix,existing+(hasHidden?0:3))));
+    pending=all.length-items.length;
+  } else if (!stage && !partial) {
     let ready = 0;
     for (let start=0;start<all.length;start+=3) {
       const batch = all.slice(start,start+3);
@@ -2923,7 +2979,7 @@ async function updateFrames(first,index) {
   const ready = all.length-pending;
   const waitingPhotos = all.filter(item => !item.thumbnail && item.thumbnail_status !== "failed").length;
   if(!partial)state.framesPending=Boolean(pending);
-  if(!partial && state.waitingFrames && (stage || ready || !all.length)){
+  if(!partial && state.waitingFrames && !stage && (ready || !all.length)){
     state.waitingFrames=false;
     show('frames');
   }
@@ -2932,7 +2988,7 @@ async function updateFrames(first,index) {
   if(!partial)for(const figure of grid.children)if(Number(figure.dataset.index)>=all.length)figure.remove();
   if (!partial && grid.children.length !== items.length) {
     grid.insertAdjacentHTML("beforeend", items.filter(item=>!grid.querySelector(`[data-index="${item.index}"]`)).map((item) => `
-      <figure class="frame" data-index="${item.index}">
+      <figure class="frame" ${stage?"hidden":""} data-index="${item.index}">
         <div class="thumb" tabindex="0" aria-label="Preview shot ${item.index + 1}"><img alt="" hidden><video muted playsinline loop preload="none" hidden></video><span class="spin"></span><span class="hover-status" role="status" hidden></span></div><div class="frame-actions"><button class="btn ghost small swap">Swap</button><button class="btn ghost small shot-edit">Edit</button></div>
         <figcaption><b>${String(item.index + 1).padStart(2, "0")}</b> <span class="src"></span> <span class="dur"></span></figcaption>
       </figure>`).join(""));
@@ -2958,8 +3014,9 @@ async function updateFrames(first,index) {
     const thumb = fig.querySelector(".thumb");
     fig.classList.toggle("reel-frame",state.platform==='reel');
     // The thumbnail changes when a shot is swapped: use it to version the preview URL.
-    const preview = item.preview || `/api/v1/wizard/review/preview/${item.index}?v=${encodeURIComponent(item.thumbnail || "")}`;
-    if (thumb.dataset.preview && thumb.dataset.preview !== preview) { if (frameHover?.thumb === thumb) stopFrameHover(); resetFrameVideo(thumb); }
+    let preview = item.preview || `/api/v1/wizard/review/preview/${item.index}?v=${encodeURIComponent(item.thumbnail || "")}`;
+    if(stage&&item.preview_ready&&/\?v=[a-f0-9]{8}$/.test(preview))preview+="&ready=1";
+    if (thumb.dataset.preview && thumb.dataset.preview !== preview) { if (frameHover?.thumb === thumb) stopFrameHover(); resetFrameVideo(thumb);delete fig.dataset.prepared; }
     thumb.dataset.preview = preview;
     const unavailable = item.thumbnail_status === 'failed' || item.preview_error;
     const status = thumb.querySelector(".hover-status");
@@ -2976,8 +3033,8 @@ async function updateFrames(first,index) {
       img.src=''; // Cancel prior Owner blob resolution before changing shot.
       img.dataset.reviewThumbnail=item.thumbnail;
       img.hidden = false;
-      if(frameThumbObserver) frameThumbObserver.observe(img);
-      else img.src=item.thumbnail;
+      if(!stage||!fig.hidden){if(frameThumbObserver&&!stage) frameThumbObserver.observe(img);
+      else {img.src=item.thumbnail;img.dataset.loadedThumbnail=item.thumbnail;}}
       swapping.delete(item.index);
       fig.querySelector(".src").textContent = label;
     } else if (!fig.querySelector(".src").textContent) {
@@ -2992,7 +3049,41 @@ async function updateFrames(first,index) {
     fig.querySelector(".dur").textContent = `${Number(item.duration_sec).toFixed(1)} s`;
     fig.querySelector(".swap").disabled = item.candidate_count !== undefined && item.candidate_count < 2;
   }
-  if (!partial && !pending) { clearTimeout(state.framesPoll); state.framesPoll = null; }
+  if(stage && !partial){
+    // Previously published cards remain interactive while the next group
+    // loads. Stop admitting more downloads while the user is editing.
+    const changed=items.find(item=>{
+      const fig=grid.querySelector('[data-index="'+item.index+'"]');
+      return fig&&!fig.hidden&&!fig.dataset.prepared&&stageMediaReady(item);
+    });
+    if(changed&&!musicShotOpening&&!document.querySelector('dialog.cut-dialog[open]'))
+      await prepareStageCard(grid.querySelector('[data-index="'+changed.index+'"]'),changed);
+    const group=items.filter(item=>grid.querySelector('[data-index="'+item.index+'"]')?.hidden).slice(0,3);
+    for(const item of group){
+      if(generation!==work.generation||project!==state.projectId)return;
+      if(musicShotOpening||document.querySelector('dialog.cut-dialog[open]'))break;
+      const fig=grid.querySelector('[data-index="'+item.index+'"]');
+      await prepareStageCard(fig,item);
+    }
+    if(generation!==work.generation||project!==state.projectId)return;
+    if(group.every(item=>grid.querySelector('[data-index="'+item.index+'"]')?.dataset.prepared)){
+      for(const item of group)grid.querySelector('[data-index="'+item.index+'"]').hidden=false;
+    }
+    if(state.waitingFrames&&(!all.length||[...grid.children].some(fig=>!fig.hidden))){
+      state.waitingFrames=false;show('frames');
+    }
+    const published=[...grid.children].filter(fig=>!fig.hidden).length;
+    state.framesPending=published<all.length||Boolean(pending)||all.some(item=>!stageMediaReady(item))||
+      items.some(item=>!grid.querySelector('[data-index="'+item.index+'"]')?.dataset.prepared);
+    $("#framesHint").textContent=published<all.length?`Preparing next shots… ${published} of ${all.length}`:`${published} shots`;
+  }else if(stage&&partial){
+    const item=all[0],fig=item&&grid.querySelector('[data-index="'+item.index+'"]');
+    if(fig&&!stageMediaReady(item))state.framesPending=true;
+    if(fig&&stageMediaReady(item)&&!musicShotOpening&&!document.querySelector('dialog.cut-dialog[open]')){
+      await prepareStageCard(fig,item);
+    }
+  }
+  if (!partial && !state.framesPending) { clearTimeout(state.framesPoll); state.framesPoll = null; }
   return data;
 }
 
@@ -3014,7 +3105,9 @@ async function refreshEditedStageShot(index) {
     const data=await refreshFrames(true,index);
     if(!current())return;
     const item=data?.items?.find(row=>row.index===index);
-    if(!item || item.thumbnail || item.thumbnail_status==='failed')return;
+    if(!item || stageMediaReady(item))return;
+    // A photo alone is no longer a complete Stage card: keep polling until
+    // its new motion preview is available, including after an edit.
     // Rendering has already been queued. This read only checks its result.
     state.framesPending=true;
     await new Promise(resolve=>setTimeout(resolve,300));

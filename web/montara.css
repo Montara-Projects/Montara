@@ -818,3 +818,5 @@ main:has(#sessionReview:not([hidden])){max-width:1560px;padding-inline:clamp(20p
 .music-shot-editor .music-spherical[hidden]{display:none}
 .music-shot-editor label[hidden]{display:none!important}
 .music-inline-transport .music-preview-volume{flex:0 1 85px;min-width:65px;max-width:100px}
+
+#frameGrid .frame[hidden]{display:none!important}

@@ -14,8 +14,8 @@ function fixture({platform='youtube',ready=false,failed=false,cancel=false,busy=
  setTimeout:(fn,ms)=>{assert.equal(ms,300);if(cancel){work.generation++;state.framesPending=false;}if(busy)state.frameMutationBusy=true;fn();},
  pollFrames:()=>{assert.equal(ctx.editedShotRefreshes,0);polls++},
  refreshFrames:async(render,index)=>{calls.push([render,index]);if(!render&&readFails)throw new Error('503');
-  return {items:[{index:3,thumbnail:ready||!render?'new.jpg':null,thumbnail_status:failed?'failed':'missing'}]};}};
- vm.createContext(ctx);vm.runInContext(source.slice(from,to),ctx);
+  return {items:[{index:3,thumbnail:ready||!render?'new.jpg':null,thumbnail_status:failed?'failed':'missing',preview_ready:ready||!render}]};}};
+ vm.createContext(ctx);const readySource=source.slice(source.indexOf("const stageMediaReady="),source.indexOf("function stageReadyPrefix("));vm.runInContext(readySource+source.slice(from,to),ctx);
  return {ctx,calls,state,polls:()=>polls};
 }
 test('ready Stage shot needs one render-scoped request only',async()=>{

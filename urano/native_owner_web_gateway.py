@@ -452,7 +452,12 @@ def native_owner_gateway_blueprint(
             re.fullmatch(r'/api/v1/wizard/review/thumbnail/(?:assets-v2|[a-f0-9]{16,128})/[A-Za-z0-9_.-]{1,180}\.jpg',upstream_path))
         worker_session_recovery=(upstream_method=='GET' and
             (re.fullmatch(r'/montara/session/[a-f0-9]{12}/(?:waveform|result/[1-9][0-9]{0,3}|mix-preview(?:/result/[1-9][0-9]{0,3})?)',upstream_path) or upstream_path in ('/montara/logo','/montara/branding')))
-        metadata_only=session_status_metadata or save_mix_metadata or session_controls_metadata or session_plan_metadata or project_delete or (upstream_method=='GET' and
+        review_status_metadata=(upstream_method=='GET' and upstream_path=='/api/v1/wizard/review'
+            and re.fullmatch(r'render=0(?:&shot=[0-9]{1,5})?',query))
+        ready_review_media=(upstream_method=='GET' and kind=='review-media' and
+            re.fullmatch(r'/api/v1/wizard/review/preview/[0-9]{1,5}',upstream_path) and
+            re.fullmatch(r'v=[a-f0-9]{8}&ready=1',query))
+        metadata_only=ready_review_media or review_status_metadata or session_status_metadata or save_mix_metadata or session_controls_metadata or session_plan_metadata or project_delete or (upstream_method=='GET' and
             re.fullmatch(r'/montara/(?:session|mix)/[a-f0-9]{12}',upstream_path))
         recovered_active=None
         try:

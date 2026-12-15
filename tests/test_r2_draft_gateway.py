@@ -193,3 +193,21 @@ def test_stage_thumbnail_hydrates_only_exact_cache_file(tmp_path):
     response=client.get('/urano/v1/native/rpc'+target,base_url='https://montara.test',headers=headers)
     assert response.status_code==200
     assert calls==[('hydrate',['@read:'+target])]
+
+
+def test_stage_review_status_does_not_rehydrate_entire_project(tmp_path):
+    client,headers,calls=gateway(tmp_path,{'items':[]})
+    result=client.get('/urano/v1/native/rpc/api/v1/wizard/review?render=0',base_url='https://montara.test',headers=headers)
+    assert result.status_code==200
+    assert calls==[]
+
+
+def test_ready_stage_preview_does_not_rehydrate_project(tmp_path):
+    from urano.native_owner_stage_http import native_stage_route
+    target='/api/v1/wizard/review/preview/2'
+    assert native_stage_route('GET',target,'v=abcdef12&ready=1')
+    assert not native_stage_route('GET',target,'ready=1')
+    assert not native_stage_route('GET',target,'v=abcdef12&ready=1&full=1')
+    client,headers,calls=gateway(tmp_path,{'ok':True})
+    client.get('/urano/v1/native/rpc'+target+'?v=abcdef12&ready=1',base_url='https://montara.test',headers=headers)
+    assert not calls
