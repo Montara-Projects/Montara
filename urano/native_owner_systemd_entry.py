@@ -252,6 +252,23 @@ def install_effective_session_modules(unit: str, jm: Path) -> None:
             raise NativeSystemdOwnerError("Unexpected JM session module origin")
 
 
+def mounted_engine_revision(jm, bundle, quota, *, trusted_uid=0):
+    """Read the manifest already checked by the privileged broker, from the
+    same read-only mount used to import the Engine. Never trust request data."""
+    jm, bundle = Path(jm), Path(bundle)
+    manifest = jm / "montara-jm-bundle.json"
+    for path in (jm, bundle, manifest):
+        if path.is_symlink() or path.stat().st_uid != trusted_uid or path.stat().st_mode & 0o022:
+            raise NativeSystemdOwnerError("Untrusted mounted release")
+    if not manifest.is_file() or manifest.stat().st_size > 8192 or not (jm/"engine").samefile(bundle/"engine"):
+        raise NativeSystemdOwnerError("Untrusted mounted Engine identity")
+    doc = json.loads(manifest.read_text())
+    from urano.jm_bundle_manifest import verify_pinned_chema_manifest
+    verify_pinned_chema_manifest(doc, expected_editor_commit=doc.get("editor_commit"),
+        expected_engine_commit=doc.get("engine_commit"), expected_private_preview_limit_mib=quota)
+    return doc["engine_commit"]
+
+
 def main(argv: list[str] | None = None):
     # This entrypoint is a replacement script selected solely by the operator
     # in the existing root broker's fixed systemd launch, not a public flag.
@@ -280,7 +297,7 @@ def main(argv: list[str] | None = None):
     # The DynamicUser must not inspect a root-owned Git repository during a
     # user render. The immutable operator-pinned Engine identity is already
     # established by the H4 broker's exact BindReadOnlyPaths mount.
-    os.environ["MONTARA_ENGINE_SHA"] = _H4_ENGINE_REVISION
+    os.environ["MONTARA_ENGINE_SHA"] = mounted_engine_revision(jm, bundle, quota)
     # Server-only editor updates can retain an exact, proved native renderer.
     # The proof is part of this read-only bundle, never a worker credential.
     native_proof=bundle/'native-renderer-compatibility.json'

@@ -173,3 +173,18 @@ class NativeRuntimeBundleRelationshipTests(unittest.TestCase):
                 self.assertIn(str(engine/'engine'),sys.path)
             finally:
                 sys.path[:]=previous;os.environ.clear();os.environ.update(environment)
+
+
+def test_mounted_engine_revision_uses_trusted_release_not_stale_constant(tmp_path):
+    from urano.native_owner_systemd_entry import mounted_engine_revision
+    jm=tmp_path/'jm';bundle=tmp_path/'bundle'
+    jm.mkdir();bundle.mkdir();(bundle/'engine').mkdir()
+    (jm/'engine').symlink_to(bundle/'engine')
+    manifest=jm/'montara-jm-bundle.json'
+    doc={'schema':1,'editor_commit':'a'*40,'engine_commit':'b'*40,
+         'mixer_commit':'c'*40,'private_proxy_limit_mib':2048,'patched_resumable_sha256':'d'*64}
+    manifest.write_text(json.dumps(doc))
+    assert mounted_engine_revision(jm,bundle,2048,trusted_uid=os.getuid())=='b'*40
+    manifest.chmod(0o666)
+    import pytest
+    with pytest.raises(NativeSystemdOwnerError):mounted_engine_revision(jm,bundle,2048,trusted_uid=os.getuid())

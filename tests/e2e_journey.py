@@ -174,12 +174,12 @@ def journey(page, url: str, mode: str, media: Path, out: Path) -> dict:
             page.locator(".frame .shot-edit").first.click()
             dialog = page.locator("dialog.cut-dialog")
             dialog.wait_for(state="visible")
-            page.wait_for_function("[...document.querySelectorAll('dialog .music-flat img,dialog .music-spherical')].some(e=>!e.closest('[hidden]') && e.naturalWidth>0)",timeout=60000)
+            page.wait_for_function("[...document.querySelectorAll('dialog .music-flat img,dialog .music-spherical')].some(e=>!e.closest('[hidden]') && (e.naturalWidth>0 || e.dataset.ready==='1'))",timeout=60000)
             dialog.get_by_role('button',name='Cancel',exact=True).click()
             dialog.wait_for(state='detached')
             page.locator('.frame .shot-edit').first.click()
             dialog.wait_for(state='visible')
-            page.wait_for_function("[...document.querySelectorAll('dialog .music-flat img,dialog .music-spherical')].some(e=>!e.closest('[hidden]') && e.naturalWidth>0)",timeout=60000)
+            page.wait_for_function("[...document.querySelectorAll('dialog .music-flat img,dialog .music-spherical')].some(e=>!e.closest('[hidden]') && (e.naturalWidth>0 || e.dataset.ready==='1'))",timeout=60000)
             assert dialog.locator('.music-light').count()==0
             before_light=page.request.get(url+'/api/v1/edit/shot?index=0').json()['light']
             if mode!='push':assert before_light['auto'] is True
