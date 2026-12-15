@@ -378,7 +378,7 @@ def native_owner_gateway_blueprint(
                 keys=set(value)
                 allowed={"project_id","revision","index","choice",
                          "edit_component","apply_to_source","movement",
-                         "playback_speed","flat_framing","yaw","pitch","fov",
+                         "playback_speed","flat_framing","yaw","pitch","fov","stabilization",
                          "performer_roles","remember_musician","selected_musician_view","motion_keyframes"}
                 if (keys-allowed or
                         not isinstance(value.get("project_id"),str) or
@@ -392,6 +392,8 @@ def native_owner_gateway_blueprint(
                         value.get("edit_component") not in
                         ("framing","movement")):
                     return jsonify(error="Invalid private shot edit"),400
+                if 'stabilization' in value and type(value['stabilization']) is not bool:
+                    return jsonify(error='Invalid stabilization control'),400
                 frames=value.get('motion_keyframes')
                 if 'motion_keyframes' in value and (
                         not isinstance(frames,list) or len(frames)>32 or

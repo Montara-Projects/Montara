@@ -94,6 +94,8 @@ class VideoJobs:
         if not runtime:raise ValueError('Install the companion video renderer before exporting originals')
         recipe=validate(body.get('recipe'))
         if recipe['engine']!=runtime['engine']:raise ValueError('Update the companion to the editor version on this page')
+        if any(shot.get('stabilization') for shot in recipe['segments']) and not (renderer_home/'engine/core/stabilization.py').is_file():
+            raise ValueError('Install a stabilization-capable renderer for this editor')
         folder=projects.get(body.get('project'))
         if folder is None or not folder.is_dir():raise ValueError('Choose the project folder on this computer')
         master=body.get('master')

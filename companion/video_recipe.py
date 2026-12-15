@@ -76,10 +76,11 @@ def validate(recipe):
             continue
         if isinstance(s.get('source'),bool) or s.get('source') not in keys:raise ValueError('Unknown video source')
         item={'source':s['source'],'clip_start_sec':bounded(s.get('clip_start_sec',0),0,86400),'duration_sec':bounded(s.get('duration_sec'),1/60,21600),'master_start_sec':bounded(s.get('master_start_sec'),0,86400),'playback_speed':bounded(s.get('playback_speed',1.0),0.5,2.0)}
-        for k in ('spherical_shot','motion','motion_enabled','flat_framing','video_light','projection','manual_view','insv_fov','reel_framing'):
+        for k in ('spherical_shot','motion','motion_enabled','stabilization','flat_framing','video_light','projection','manual_view','insv_fov','reel_framing'):
             if k in s:
-                if k=='motion_enabled' and not isinstance(s[k],bool):raise ValueError('Movement must be enabled or disabled')
+                if k in ('motion_enabled','stabilization') and not isinstance(s[k],bool):raise ValueError('Camera adjustment must be enabled or disabled')
                 item[k]=controls(k,s[k])
+        if item.get('stabilization') and (item.get('spherical_shot') or item.get('projection') not in (None,'','flat')):raise ValueError('Stabilization requires a flat camera')
         result.append(item);total+=item['duration_sec']
     if total>21600:raise ValueError('The edit is longer than six hours')
     diagnostics=recipe.get('diagnostics',[])

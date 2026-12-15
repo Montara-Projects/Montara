@@ -280,6 +280,17 @@ async function openMusicShot(index){
     const musicians=dialog.querySelector('.music-performers');
     musicians.innerHTML='<label class="shot-toggle"><input type="checkbox" name="markMusician"><span>Save View</span></label><label class="music-name" hidden>View name<input name="rememberMusician" type="text" maxlength="40" placeholder="Guitar, piano, singer…"></label><div class="music-view-buttons"></div>';
     field('markMusician').onchange=()=>{musicians.querySelector('.music-name').hidden=!field('markMusician').checked;};
+    const stabilizationToggle=document.createElement('label');
+    stabilizationToggle.className='shot-toggle';
+    stabilizationToggle.innerHTML='<input type="checkbox" name="stabilization"><span>Stabilization</span>';
+    stabilizationToggle.title='Reduce physical camera shake in this shot';
+    field('movement').closest('label').after(stabilizationToggle);
+    const updateStabilization=()=>{
+      const selected=doc.choices[Number(field('camera').value)];
+      const available=doc.stabilization_supported===true && selected?.kind==='moving' && !selected.spherical;
+      stabilizationToggle.hidden=!available;field('stabilization').disabled=!available;
+      field('stabilization').checked=available&&selected.stabilization===true;
+    };
     const buttons=musicians.querySelector('.music-view-buttons');
     const choices=doc.choices || [];
     const viewNames=doc.saved_views || [];
@@ -290,7 +301,7 @@ async function openMusicShot(index){
       if(camera<0){dialog.querySelector('.cut-error').textContent='This musician view is not available at this shot time.';return;}
       selectedViewName=saved.name;
       field('camera').value=String(camera);
-      update();
+      update();updateStabilization();
       field('movement').checked=saved.motion_enabled===true;
       if(saved.spherical_shot){
         const pose=saved.spherical_shot;
@@ -338,11 +349,11 @@ async function openMusicShot(index){
       });
       field('movement').checked=selected.movement===true;
       // Mount the newly selected camera's controls before restoring its crop.
-      update();
+      update();updateStabilization();
       if(selected.spherical)drawSphere();
       else flatUI?.set(selected.framing || {zoom:1,x:.5,y:.5});
     };
-    update();
+    update();updateStabilization();
     const framing=()=>doc.choices[Number(field('camera').value)].spherical
       ? {yaw:Number(field('yaw').value),pitch:Number(field('pitch').value),fov:Number(field('fov').value)}
       : {flat_framing:flatUI?.get()};
@@ -426,6 +437,7 @@ async function openMusicShot(index){
         !Object.keys(performers).length && JSON.stringify(crop)===initialFraming;
       return {project_id:doc.project_id,revision:doc.revision,index,choice,apply_to_source:false,
         edit_component:movementOnly?'movement':'framing',movement:field('movement').checked,
+        ...(doc.stabilization_supported?{stabilization:!field('stabilization').disabled&&field('stabilization').checked}:{}),
         playback_speed:Number(field('playback_speed').value),
         ...(movementOnly?{}:{...crop,...performers,...(keyframeChange&&!keyframes.hidden?{motion_keyframes:keyframeEnabled.checked?curve:[]}:{} )})};
     };
@@ -500,7 +512,7 @@ async function openMusicShot(index){
     },true);
     dialog.addEventListener('keydown',event=>{if(previewMode&&event.target.closest('.music-edit-viewport')&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','+','=','-'].includes(event.key))showFraming();},true);
     dialog.addEventListener('input',event=>{
-      if(previewMode&&(event.target.closest('.flat-camera')||['yaw','pitch','fov','movement','playback_speed','markMusician','rememberMusician','useKeyframes'].includes(event.target.name)))showFraming();
+      if(previewMode&&(event.target.closest('.flat-camera')||['yaw','pitch','fov','movement','playback_speed','markMusician','rememberMusician','useKeyframes','stabilization'].includes(event.target.name)))showFraming();
     },true);
     const previousCameraChange=field('camera').onchange;
     field('camera').onchange=()=>{
@@ -667,6 +679,7 @@ async function openMusicShot(index){
           JSON.stringify(left?.pose||{})===JSON.stringify(right?.pose||{}) &&
           JSON.stringify(left?.framing||{})===JSON.stringify(right?.framing||{}) &&
           left?.movement===right?.movement &&
+          left?.stabilization===right?.stabilization &&
           Number(left?.playback_speed??1)===Number(right?.playback_speed??1);
         const persist=async(latest)=>{
           // Source path and visible name are not enough for two different
@@ -685,6 +698,7 @@ async function openMusicShot(index){
             ...(movementOnly?{}:{...crop,...performers,...(keyframeChange&&!keyframes.hidden?{motion_keyframes:keyframeEnabled.checked?curve:[]}:{} )}),
             edit_component:movementOnly?'movement':'framing',apply_to_source:false,
             movement:field('movement').checked,choice:mapped,
+            ...(doc.stabilization_supported?{stabilization:!field('stabilization').disabled&&field('stabilization').checked}:{}),
             playback_speed:Number(field('playback_speed').value)
           };
           return showPatch('/edit/shot',payload);
