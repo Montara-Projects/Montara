@@ -68,7 +68,7 @@ const state = {
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => [...document.querySelectorAll(sel)];
 
-async function api(path, body, extra = {}) {
+async function api(path, body, extra = {}, waitedForCancel = false) {
   const options = body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
   Object.assign(options,extra);
   const url = path.startsWith("/montara") ? path : `/api/v1${path}`;
@@ -84,6 +84,19 @@ async function api(path, body, extra = {}) {
   }
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
+    if (!waitedForCancel && data.error?.code === 'wizard_busy' &&
+        ['/wizard/projects/new','/wizard/prepare'].includes(path)) {
+      let previous = await api('/wizard/status');
+      if (previous.status === 'cancelling') {
+        toast('Stopping the previous preparation… Your saved project is safe.');
+        const deadline = Date.now() + 60000;
+        while (previous.status === 'cancelling' && Date.now() < deadline) {
+          await new Promise(resolve => setTimeout(resolve, 500));
+          previous = await api('/wizard/status');
+        }
+        if (!['running','cancelling'].includes(previous.status)) return api(path,body,extra,true);
+      }
+    }
     if(response.status===410 || location.hostname.endsWith('.vercel.run') && (response.status===401 || [502,503,504].includes(response.status) && !data.error)){
       showPausedPreview();throw new Error('Your preview paused. Reopen Montara to resume your saved project.');
     }
