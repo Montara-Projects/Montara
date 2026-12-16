@@ -1,52 +1,32 @@
 # STATUS — laboratorio Chema / JM
-Actualizado: 13/12/2026. Rama `fix/jm-companion-permission-timeout-20261211`.
-## Runtime público exclusivamente JM
-- Portal/broker/fuente: **6f94ea8bfe36adf1ea2a6ec7eac3b8654160d9ee**; bundle inmutable /3.091 entradas verificadas.
-- API Engine ab348e8; renderer2b02cab; Mixer f15ff91; Companion0.6.16 /adaptadorJM ad9169f73dca… intactos.
-- Broker512MiB/CPU200%/128 tareas; PrivateNetwork/DynamicUser; S3 sólo broker; política exacta de escritura intacta.
-- MAIN, FER, Core, Golden References y perfiles/instalaciones Companion sin cambios.
+Actualizado: 16/12/2026. Rama `fix/jmlab-large-edit-plan-20261216`.
 
-## Mixer / Full Session — aceptación real Brave
-- Copia aislada existente13 canciones/14 pistas; Google real ya autenticado; sin nueva importación/detección/render.
-- Frío R2: **16,24→9,2394s (−43,1%)**, n=1/versión;14 pistas listas;15HTTP /0errores.
-- Último cuerpo7,902s; preescuchas10.483.500B; hash331,2ms; análisis0ms/cachehit.
-- Codec limitado a2; comparación real2,816vs3,584s y PCM/SHA de todos los canales idénticos.
-- Caché: mediana264,2ms /6muestras; cinco228–314ms, primera606,9ms;0HTTP y ajustes idénticos.
-- **No certificar todas las reaperturas <500ms**: pico inicial607ms registrado; no SLA nuevo.
-- Feedback de apertura28,7ms. Feedback render58,3ms /Save0,82s /ApplyAll0,90s anteriores conservados, sin repetir.
-- Mezcla nativa14originales sin transferirlos y resultado SHAidéntico: PASS anterior conservado; DSP no modificado.
+## Runtime LAB-JM
+- Portal/broker/frontend activo: **96b7bf7b3026d8d72d991fc3b6ca07c45dae7abe**.
+- Engine API: **f7d130e05750a5b69cc72835af6ff9f30b7f6781**, rama `fix/silent-camera-sync-20261216`.
+- Renderer nativo aprobado **f79750d9836ab11874047361b720901620ff2dc2**: core byte a byte y receta verificados; sin nuevo instalador.
+- Cambios publicados en ramas y activados sólo en LAB-JM; no representan integración en main.
 
-## Contexto, R2 y recursos
-- demo_start verifica identidad/catálogo pero no hidrata vídeo; Stage lo recupera al solicitarlo por Owner.
-- Stage frío técnico HTTPS: admisión3,244s /status3,385s;2cámaras/SHAidénticos/15tomas/plan intacto; cerrado.
-- Validación completa de catálogo una vez bajo lock; sin cachear comprobaciones de symlinks/seguridad.
-- Lote actual:4lecturas hasta128MiB,2para mayores;2plazas R2 globales conservadas; no prefetch de otras canciones.
-- Readback SHA completo con buffer1MiB, sin segunda copia a disco; ninguna retirada antes de verificar R2.
-- Broker memory.peak179,84MiB; frío anon65,01/file106,5MiB; CPU103,25%;0max/0OOM; vuelve a69,82MiB.
-- Worker memory.peak114,64MiB /CPU35,3%; no ampliar recursos ni extrapolar capacidad multiusuario.
+## Preparación y cancelación
+- Dos POST prepare consecutivos reproducían 202→409: reset cancelaba el primer trabajo. Una repetición válida observa el mismo trabajo bajo lock.
+- Continue protegido frente a doble clic; un 409 durante cancelación espera hasta 60 s y sólo reintenta después de confirmar parada.
+- Trabajo de Stage ligado a página y proyecto; pagehide usa petición autenticada keepalive con generación ya conocida.
+- Heartbeat cada 30 s; tras 120 s sin contacto el servidor solicita cancelación, incluso si no recibió pagehide.
+- Comparación visual comprueba cancelación durante FFmpeg y termina/recoge su proceso antes de propagarla.
+- Cancelación cooperativa: los 120 s son plazo para solicitarla, no garantía de duración total de cada operación interna.
+- El trabajo del incidente confirmó cancelled y liberó el bloqueo; worker idle cerrado por control existente del broker para activar.
 
-## QA y cierre
-- **71Python +9subtests /18JS PASS Mac y Linux**; no nueva suite global e2e_journey ni aceptación humana.
-- Gen64stopped/cgroupausente;0reservas/medios locales gestionados/descargas R2 pendientes; HTTPS200.
-- Original, QA y configuración idénticos; MP3anterior con mismoSHA; Latest restaurado al original.
-- Backup consistente5SQLite/3configs/metadatos; rollback compatible31b3a18 preparado, sin restaurar DB/borrar R2.
-- InventarioSHA b3ccc16dc85c…; referencias privadas/artifactos preservados; disco15,24GiB libre.
+## Cámara sin audio / cámaras fijas
+- Proxy de la cámara sin sonido recuperado como tercera cámara registrada; no se volvió a subir el original.
+- Reloj del original inválido y coincidencia visual insuficiente: sincronización real pendiente de confirmar un instante común.
+- Detección geométrica de cámaras fijas; ajustes existentes de movimientos y rotación de intérpretes activados.
+- Planes y proyectos guardados mantienen sus SHA durante ambas activaciones. Sin reconstrucción ni render nuevo.
+- Los proxies permiten continuar sin el disco; exportación con originales requiere recuperarlos.
 
-## Referencia acotada y continuación
-- Referencia funcional Mixer/Full Session6f94ea8; objetivo frío PASS; pico cache607ms documentado.
-- [Informe y recuperación](JM_MIXER_FINAL_20261213.md), [evidencias](evidence/20261213/jm-mixer-final-20261213.json).
-- Siguiente fase separada: gate Linux/ancestralidad retime plano y contratos360/VFR/velocidad; no se cambiaron pins.
-- Consulta remota cd7bc764…ab348e8:404, ancestralidad no confirmada; recuperar referencia antes del gate Linux.
-
-## 14/12/2026 — P0 preescucha (candidato aislado, NO activo)
-- Base local ec95538; interacción 2c34617. Registro real de la sesión de 24 canciones/15 pistas: preescuchas 90–192 s.
-- Reutilización exacta por revisión del MP3 y su waveform; recuperación R2 del resultado exacto o fuentes registradas, sin hidratar históricos.
-- DSP incremental sólo para escucha: entrada PCM/estado de filtros/parámetros efectivos + código vendor; buses y master originales, export final/Companion intactos.
-- Una ventana PCM/análisis reutilizable por Owner (768 MiB), memo DSP 1 GiB, reserva disco 4 GiB, exclusión de scratch de R2 y limpieza con barrera idle/compute.lock.
-- Cola de navegador de canciones seleccionadas con mix guardado; máximo un hijo por Owner, Play prioritario, abrir Mixer/exportar interrumpe la preparación; estados honestos por canción.
-- Fixture Mac 15 pistas/24 s: EQ de una voz, recalcular todo 32,44 s vs incremental 12,80 s; 14/15 bloques reutilizados; PCM decodificado SHA idéntico. Frío 26,82 s vs base 23,03 s (coste de crear caché).
-- Evidencia: [mediciones](evidence/20261214/jm-audition-performance.json), [fixture reproducible](evidence/20261214/jm-audition-exact.py).
-- 105 Python +4 subtests/10 JS dirigidos PASS; falta certificación en VM Linux/Brave, sesión real larga y cierre con cola. VM encontrada TERMINATED, sin modificar configuración/servicios/proyectos.
-- Gate Linux posterior: **121 Python +34 subtests /9 JS PASS** (120 de una ejecución y 1 reejecutado con fixture vigente, sin cambiar producción). Fixture antiguo instalado sin track.file reproducía fallo en ec95538.
-- Linux canción completa15 pistas/24s: cambio EQ recálculo16,34 s vs incremental11,76 s;14/15 bloques, PCM exacto y mismo SHA que Mac. Frío16,32 s vs primera medición sin caché50,06 s (no extrapolar, no comparación controlada de frío).
-- VM existente arrancada para QA aislada; JM ec95538 sin activación del candidato. Falta Brave real y cierre con cola.
+## Validación y límites
+- Linux: **176 Engine +19 Montara /23 subpruebas PASS**. Mac: 18 pruebas dirigidas Engine PASS; JavaScript: **12 PASS**.
+- Incluye abandono de página, recolección del proceso cancelado, aislamiento por proyecto y rechazo de rutas no admitidas.
+- Portal y broker finales comprobados activos y en el mismo bundle; rollback de configuraciones y snapshot consistente del ledger disponibles.
+- Sin nuevo `e2e_journey.py` ni aceptación completa de cierre/reapertura en Brave; no certificar E2E.
+- MAIN, FER, mezcla DSP y perfiles Companion sin modificaciones en esta entrega.
+- Referencia histórica Mixer/Full Session: [informe 13/12](JM_MIXER_FINAL_20261213.md); sus tiempos no certifican la nueva ruta Stage.
