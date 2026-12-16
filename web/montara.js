@@ -1023,14 +1023,36 @@ function fileRow(f, typed = false) {
       ${f.diagnosis?.status === 'damaged' ? `<span class="source-note">Local diagnosis: ${f.diagnosis.reason === 'missing_index' ? 'Missing video index. A compatible reference recording is needed.' : 'Possible damaged container.'} Original preserved.</span><button type="button" class="link" data-repair-video="${f.id}">Repair video</button>` : ''}
       ${f.splitPlan?.status === 'ready' && f.splitPlan.segments?.length > 1 ? `<span class="source-note">Long recording: ${f.splitPlan.segments.length} virtual editing sections planned. Original untouched; automated song-boundary editing is being integrated.</span>` : ''}
       ${f.wholeFile && f.kind === "error" ? `<button class="link whole" data-upload-whole="${f.id}" type="button">Upload the whole file (${(f.wholeFile.size / 1e9).toFixed(1)} GB)</button>` : ""}
-      ${state.platform === 'youtube' && !state.audioTask && f.kind === 'uploading' && !isAudioEntry(f) ? `<label class="track-type">Camera type <select data-pending-camera="${f.id}" aria-label="Camera type for ${escapeHtml(f.name)}"><option value="">Automatic</option>${[['360','360'],['fixed','Fixed camera'],['moving','Moving camera']].map(([value,label])=>`<option value="${value}" ${f.cameraType===value?'selected':''}>${label}</option>`).join('')}</select></label>` : ''}
+      ${state.platform === 'youtube' && !state.audioTask && f.kind === 'uploading' && !isAudioEntry(f) ? `<label class="track-type">Camera type <select data-pending-camera="${f.id}" aria-label="Camera type for ${escapeHtml(f.name)}"><option value="">Automatic</option>${[['auto','Automatic'],['360','360'],['fixed','Fixed camera'],['moving','Moving camera']].map(([value,label])=>`<option value="${value}" ${f.cameraType===value?'selected':''}>${label}</option>`).join('')}</select></label>` : ''}
       ${state.platform === 'youtube' && f.kind === 'video' && !isSphere(f) ? `<label class="track-type">Use as <select data-video-usage="${f.id}" aria-label="Use for ${escapeHtml(f.name)}"><option value="camera" ${!['filler','asset'].includes(f.usage) ? 'selected' : ''}>Camera</option><option value="filler" ${f.usage === 'filler' ? 'selected' : ''}>Insert · optional, no sync</option><option value="asset" ${f.usage === 'asset' ? 'selected' : ''}>Asset / logo · keep out of montage</option></select></label>` : ''}
-      ${state.syncExcluded.has(f.path) ? '<span class="source-note">Not used in this song: no reliable audio match. Kept in your library.</span>' : ''}
+      ${state.syncExcluded.has(f.path) ? '<span class="source-note">Camera kept in this project. Timing is not verified yet; match a visible event to the master timeline.</span>' : ''}
+      ${state.syncExcluded.has(f.path) && f.syncClipId ? `<details class="source-note"><summary>Synchronize without audio</summary><p>Choose the same visible event in this camera and in a synchronized camera. Enter its time on the master timeline and in this file.</p><label>Master time (seconds)<input type="number" min="0" step="0.01" data-sync-master="${f.id}"></label><label>Camera time (seconds)<input type="number" min="0" step="0.01" data-sync-camera="${f.id}"></label><button type="button" data-sync-confirm="${f.id}">Confirm timing</button></details>` : ''}
+
       ${f.path && (f.kind === "master" || f.kind === "songs") && state.audioTask !== 'master' ? `<span class="track-audition"><button type="button" data-audition="${f.id}" aria-pressed="false" aria-label="Listen to ${escapeHtml(f.name)} for 12 seconds">▶ Listen 12 s</button><button type="button" data-audition-next="${f.id}" aria-label="Listen to another part of ${escapeHtml(f.name)}">Another part</button></span>` : ""}
       ${typed && (f.kind === "master" || f.kind === "songs") ? TrackTypes.controls(f.name) : ""}
       ${f.kind === "uploading" ? `<span class="bar"><i style="width:${Math.round(f.progress * 100)}%"></i></span>` : ""}
     </li>`;
 }
+document.addEventListener('click', async event => {
+  const button = event.target.closest('[data-sync-confirm]');
+  if (!button) return;
+  const file = videos().find(item => item.id === button.dataset.syncConfirm);
+  const masterInput = document.querySelector(`[data-sync-master="${file.id}"]`);
+  const cameraInput = document.querySelector(`[data-sync-camera="${file.id}"]`);
+  if (!masterInput.value || !cameraInput.value) return toast('Enter both event times.');
+  button.disabled = true;
+  try {
+    await api('/stages/sync/anchor', {project_id:state.projectId,
+      clip_id:file.syncClipId, master_sec:Number(masterInput.value), clip_sec:Number(cameraInput.value)});
+    state.syncExcluded.delete(file.path);
+    file.syncPending = false;
+    remember(file);
+    renderFiles();
+    renderCameras();
+    toast('Camera timing saved. Build the edit to include it.');
+  } catch (error) { fail(error); }
+  finally { button.disabled = false; }
+});
 document.addEventListener('click', async event => {
   const button=event.target.closest('[data-repair-video]');
   if (!button) return;
@@ -1270,7 +1292,7 @@ function inputs() {
   return {
     master: master?.path || "",
     songs: mixerMode() ? "" : state.files.find((f) => f.kind === "songs")?.path || "",
-    videos: videos().filter(f => !state.syncExcluded.has(f.path)).map((f) => f.path),
+    videos: videos().map((f) => f.path),
   };
 }
 
@@ -1329,14 +1351,14 @@ async function registerProject({mixed = false} = {}) {
 }
 
 // ---------- cameras & 360 viewpoints ----------
-function cameraTypeOf(f){return f.cameraType || (isSphere(f)?'360':(state.roles[f.path] || guessRole(f))==='fixed_rear'?'fixed':'moving');}
+function cameraTypeOf(f){return f.cameraType || (isSphere(f)?'360':state.roles[f.path]==='fixed_rear'?'fixed':state.roles[f.path]==='handheld'?'moving':'auto');}
 function renderCameras() {
   $$('#sphereList .pano-img[data-object-url]').forEach(node=>URL.revokeObjectURL(node.dataset.objectUrl));
   $('#cameras>h2').textContent=state.platform==='reel'?'Your reel':'Your cameras';
   $('#cameras>.lead').hidden=state.platform==='reel';
   $('#cameraList').hidden=state.platform==='reel';
-  $('#cameraList').innerHTML=videos().filter(f=>f.usage!=='filler' && !state.syncExcluded.has(f.path)).map((f,index)=>`<div class="cam"><span class="kind video">${String(index+1).padStart(2,'0')}</span><span class="name">${escapeHtml(f.name)}</span><span class="camsel"><label>Camera type<select data-camera-type="${escapeHtml(f.path)}" aria-label="Camera type for ${escapeHtml(f.name)}">${[['360','360'],['fixed','Fixed camera'],['moving','Moving camera']].map(([value,label])=>`<option value="${value}" ${cameraTypeOf(f)===value?'selected':''}>${label}</option>`).join('')}</select></label></span></div>`).join('');
-  $$('[data-camera-type]').forEach(select=>select.onchange=()=>{const f=videos().find(v=>v.path===select.dataset.cameraType);f.cameraType=select.value;if(select.value!=='360')state.roles[f.path]=select.value==='fixed'?'fixed_rear':'handheld';renderCameras();});
+  $('#cameraList').innerHTML=videos().filter(f=>f.usage!=='filler' && !state.syncExcluded.has(f.path)).map((f,index)=>`<div class="cam"><span class="kind video">${String(index+1).padStart(2,'0')}</span><span class="name">${escapeHtml(f.name)}</span><span class="camsel"><label>Camera type<select data-camera-type="${escapeHtml(f.path)}" aria-label="Camera type for ${escapeHtml(f.name)}">${[['auto','Automatic'],['360','360'],['fixed','Fixed camera'],['moving','Moving camera']].map(([value,label])=>`<option value="${value}" ${cameraTypeOf(f)===value?'selected':''}>${label}</option>`).join('')}</select></label></span></div>`).join('');
+  $$('[data-camera-type]').forEach(select=>select.onchange=()=>{const f=videos().find(v=>v.path===select.dataset.cameraType);f.cameraType=select.value;if(select.value==='auto')delete state.roles[f.path];else if(select.value!=='360')state.roles[f.path]=select.value==='fixed'?'fixed_rear':'handheld';renderCameras();});
   const spheres=videos().filter(isSphere);
   $('#sphereList').innerHTML=spheres.map((f,index)=>`<div class="sphere" data-sphere="${index}"><h3><span class="kind video">360</span> ${escapeHtml(f.name)}</h3><p class="hint">Choose a viewpoint, click where it should look, and give it a name.</p><div class="sphere-body"><div class="sphere-slots"><ul class="slots"></ul><button type="button" class="btn ghost small add-point-of-view">+ Add Point of View</button></div><div class="pano-wrap"><div class="pano"><div class="pano-img"></div><span class="loading">Loading 360 frame…</span></div><p class="hint tiny">Drag to turn · click to place the viewpoint</p><div class="preview"><div class="pv"><img alt="" hidden draggable="false"></div><span class="hint">Drag to aim, scroll to zoom.</span></div></div></div></div>`).join('');
   spheres.forEach((f,index)=>setupSphere(f,$(`[data-sphere="${index}"]`)));
@@ -2303,7 +2325,7 @@ async function saveCameras() {
   const subjects = Object.fromEntries(flat.map((f) => [f.path, state.subjects[f.path] || "general"]));
   if(flat.some(f=>subjects[f.path] !== (priorEdit.camera_subjects?.[f.path] || 'general')))
     await api('/settings/camera-subjects',{camera_subjects:subjects});
-  const roles = Object.fromEntries(flat.map((f) => [f.path, state.roles[f.path] || (f.cameraType==='fixed' ? 'fixed_rear' : f.cameraType==='moving' ? 'handheld' : guessRole(f))]));
+  const roles = Object.fromEntries(flat.filter(f=>cameraTypeOf(f)!=='auto').map((f) => [f.path, state.roles[f.path] || (f.cameraType==='fixed' ? 'fixed_rear' : f.cameraType==='moving' ? 'handheld' : guessRole(f))]));
   if(flat.some(f=>roles[f.path] !== (priorEdit.camera_roles?.[f.path] || project.inputs.videos.find(v=>v.path===f.path)?.camera_role || guessRole(f))))
     await api('/settings/camera-roles',{camera_roles:roles});
   for (const file of cameras.filter(isSphere)) {
@@ -2519,20 +2541,17 @@ async function prepareStageSources(generation, input, name) {
   // Keep the original uploads in the project library; only the current render
   // excludes unrelated or unprovable footage. Never promote silence to filler.
   for(const file of rejected)state.syncExcluded.add(file.path);
+  for (const file of selected) {
+    const clip = Object.values(sync.clips || {}).find(item => [item.source_path,item.path].includes(file.path));
+    file.syncClipId = clip?.clip_id;
+    file.syncPending = rejected.includes(file);
+  }
+  renderFiles();
   if(!review.ready.length){
-    throw new Error('No camera audio matched this song. Select a video containing the music, or choose a different master audio.');
+    throw new Error('Automatic camera timing could not be verified. In Footage, use Synchronize without audio to confirm the same visible event on the master timeline and in the camera.');
   }
   if(rejected.length){
-    input={...input,videos:input.videos.filter(path=>!state.syncExcluded.has(path))};
-    await workRequest(generation,'/wizard/draft',{name,project_id:state.projectId,platform:'youtube',audio_paths:[input.master],...input});
-    await saveFillerRoles(input);
-    // A new, filtered draft is a second IngestStage run: restart the phase
-    // indicator rather than carrying 99% from the previous camera set.
-    initIngestIndicator();
-    await workRequest(generation,'/wizard/prepare',{name,platform:'youtube',project_id:state.projectId,...input});
-    await waitFor(s=>['waiting_choice','done'].includes(s.status),generation);
-    sync=await api('/artifacts/sync');checkWork(generation);
-    toast(`Matched ${review.ready.length} camera${review.ready.length===1?'':'s'}. Kept outside this song: ${rejected.map(f=>f.name + (review.silent.includes(f) ? ' (no audio)' : ' (sync not proven)')).join('; ')}.`);
+    toast(`Matched ${review.ready.length} cameras. ${rejected.length} cameras remain registered and need timing confirmation.`);
   }
   return {input,sync};
 }
@@ -4102,7 +4121,20 @@ if(savedEdit?.project){
     // as the editable name shown to the person.
     const wizard=project.settings?.wizard || {}, edit=project.settings?.edit || {};
     state.roles={...Object.fromEntries(serverVideos.filter(f=>f.camera_role).map(f=>[f.path,f.camera_role])),...(edit.camera_roles || {})};state.subjects={...(edit.camera_subjects || {})};
-    for(const camera of serverVideos)if(edit.camera_types?.[camera.path])camera.cameraType=edit.camera_types[camera.path];
+    for(const camera of serverVideos)camera.cameraType=edit.camera_type_modes?.[camera.path] ||
+      edit.camera_types?.[camera.path] || (edit.camera_roles?.[camera.path]==='fixed_rear'?'fixed':
+      edit.camera_roles?.[camera.path]==='handheld'?'moving':'auto');
+    const syncSnapshot=await api('/artifacts/sync').catch(()=>null);
+    if(syncSnapshot){
+      const review=SyncSelection.review(serverVideos,syncSnapshot.clips);
+      for(const camera of serverVideos){
+        const clip=Object.values(syncSnapshot.clips || {}).find(item=>[item.source_path,item.path].includes(camera.path));
+        camera.syncClipId=clip?.clip_id;
+        camera.syncPending=review.silent.includes(camera) || review.uncertain.includes(camera);
+        if(camera.syncPending)state.syncExcluded.add(camera.path);
+        else state.syncExcluded.delete(camera.path);
+      }
+    }
     if(Number(wizard.reel_duration_sec)>0){$('#reelDuration').value=wizard.reel_duration_sec;$('#reelDurationOut').textContent=wizard.reel_duration_sec+' s';}
     const savedFormat=({'mix_vertical_horizontal':'mix',mix:'16:9'})[wizard.reel_aspect] || wizard.reel_aspect;
     for(const radio of $$('input[name=format]'))radio.checked=radio.value===savedFormat;

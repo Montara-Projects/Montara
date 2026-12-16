@@ -69,3 +69,14 @@ test('invalid confirmed range records fall back to scalar like Engine; ineligibl
  assert.equal(policy.windowCoverage(files.slice(1),clips,{start:12,end:18}).covered,false);
  assert.equal(policy.review(files,clips,{start:12,end:18}).ready.length,1);
 });
+
+test('silent cameras with verified visual timing or explicit manual timing remain usable',()=>{
+ const files=[{path:'visual'},{path:'manual'},{path:'pending'}];
+ const base={no_audio:true,offset_sec:3,duration_sec:40,low_confidence:false};
+ const clips={a:{...base,path:'visual',non_audio_sync_verified:true},
+              b:{...base,path:'manual',manual_override:true},
+              c:{...base,path:'pending'}};
+ assert.deepEqual(Array.from(policy.review(files,clips).ready,x=>x.path),['visual','manual']);
+ assert.deepEqual(Array.from(policy.review(files,clips).silent,x=>x.path),['pending']);
+ assert.equal(policy.windowCoverage(files.slice(0,1),clips,{start:5,end:8}).covered,true);
+});

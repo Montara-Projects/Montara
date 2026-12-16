@@ -113,6 +113,7 @@ def native_stage_route(method: str, path: str, query: str = "") -> NativeStageTa
         return NativeStageTarget(path,"json") if method=="GET" and not query else None
     static={
         ("GET","/api/v1/artifacts/sync"):"json",
+        ("POST","/api/v1/stages/sync/anchor"):"json",
         ("GET","/montara/branding"):"json",
         ("POST","/montara/logo"):"logo-upload",
         ("POST","/montara/branding"):"branding",

@@ -19,7 +19,7 @@ const SyncSelection = (() => {
     return [{start:clip.offset_sec, end:clip.offset_sec + clip.duration_sec}];
   }
   function eligible(clip) {
-    return clip && !clip.no_audio && !clip.low_confidence &&
+    return clip && (!clip.no_audio || clip.manual_override || clip.non_audio_sync_verified) && !clip.low_confidence &&
       !clip.unstable_sync && !clip.error;
   }
   function overlap(range, {start, end}) {
@@ -30,7 +30,7 @@ const SyncSelection = (() => {
     for (const file of files) {
       if (file.usage === 'filler') continue;
       const clip = Object.values(clips || {}).find(c => [c.source_path, c.path].includes(file.path));
-      if (clip?.no_audio) {result.silent.push(file); continue;}
+      if (clip?.no_audio && !eligible(clip)) {result.silent.push(file); continue;}
       if (!eligible(clip) || !cameraRanges(clip).some(span => overlap({start, end}, span))) {
         result.uncertain.push(file);
       } else result.ready.push(file);

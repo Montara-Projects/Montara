@@ -21,7 +21,7 @@
     'api/v1/wizard/spherical-source-frame',
     'api/v1/wizard/spherical-preview',
     'api/v1/project', 'montara/recovery/latest',
-    'api/v1/artifacts/sync',
+    'api/v1/artifacts/sync', 'api/v1/stages/sync/anchor',
     'api/v1/wizard/review', 'api/v1/wizard/review/replace',
     'api/v1/wizard/review/render',
     'api/v1/wizard/upload','montara/uploads','montara/branding','montara/logo',
