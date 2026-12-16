@@ -2611,7 +2611,7 @@ async function make() {
     await workRequest(generation, '/settings/stage-performers', {project_id:state.projectId, master:state.mixMaster, activity});
   }
   await workRequest(generation,"/wizard/start", {
-    project_id: state.projectId, name, platform, ...data,
+    project_id: state.projectId, page_id:pageWork.id, name, platform, ...data,
     reel_duration_sec: platform === "reel" ? Number($("#reelDuration").value) : undefined,
     trim_start_sec: ["youtube","reel"].includes(platform) && range.start > 0 ? range.start : undefined,
     trim_end_sec: ["youtube","reel"].includes(platform) && range.end !== null ? range.end : undefined,
