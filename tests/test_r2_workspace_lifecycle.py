@@ -611,3 +611,36 @@ def test_shot_editor_recovers_registered_sources_without_historical_cache(tmp_pa
  with pytest.raises(R2StorageConfigurationError):s.read_operation_paths('/api/v1/edit/shot?index=0&path=/etc/passwd')
  (root/'config.json').write_text(json.dumps({'last_project_path':str(tmp_path/'foreign.zuckervid')}))
  with pytest.raises(R2StorageConfigurationError):s.read_operation_paths('/api/v1/edit/shot?index=0')
+
+
+@pytest.mark.parametrize('name,size,allowed', [
+    ('edit_plan.json', 9 * 1024**2, True),
+    ('project.json', 9 * 1024**2, False),
+    ('edit_plan.json', 64 * 1024**2 + 1, False),
+])
+def test_hydration_bounds_large_edit_plan_separately(tmp_path, name, size, allowed):
+    root = tmp_path / 'owner'
+    storage = setup(root)
+    artifacts = root / 'Projects' / 'long.zuckervid' / 'artifacts'
+    artifacts.mkdir(parents=True)
+    record = artifacts / name
+    with record.open('wb') as stream:
+        stream.write(b'{"segments": []}')
+        stream.write(b' ' * (size - stream.tell()))
+    if allowed:
+        assert storage.hydrate_workspace([artifacts.parent]) == {'files': 0, 'bytes': 0}
+    else:
+        with pytest.raises(R2StorageConfigurationError, match='unsafe project metadata'):
+            storage.hydrate_workspace([artifacts.parent])
+
+
+def test_hydration_rejects_linked_edit_plan(tmp_path):
+    root = tmp_path / 'owner'
+    storage = setup(root)
+    artifacts = root / 'Projects' / 'long.zuckervid' / 'artifacts'
+    artifacts.mkdir(parents=True)
+    target = tmp_path / 'external.json'
+    target.write_text('{"segments": []}')
+    (artifacts / 'edit_plan.json').symlink_to(target)
+    with pytest.raises(R2StorageConfigurationError):
+        storage.hydrate_workspace([artifacts.parent])

@@ -703,7 +703,12 @@ class PrivateR2S3Storage:
                     if any(p.startswith('.') and p.endswith('-segments')
                            for p in record.relative_to(self._root).parts[:-1]):
                         continue
-                    if record.is_symlink() or record.stat().st_size>8*1024**2:raise R2StorageConfigurationError('unsafe project metadata')
+                    # Long edits include detailed per-shot analysis in this artifact.
+                    metadata_limit = 8 * 1024**2
+                    if record.name == 'edit_plan.json' and record.parent.name == 'artifacts':
+                        metadata_limit = 64 * 1024**2
+                    if record.is_symlink() or record.stat().st_size > metadata_limit:
+                        raise R2StorageConfigurationError('unsafe project metadata')
                     stamp=_metadata_stamp(record)
                     cached=_cached_metadata_references(record,prefix,stamp)
                     if _metadata_stamp(record)!=stamp:
