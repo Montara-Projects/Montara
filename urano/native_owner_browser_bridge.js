@@ -15,7 +15,7 @@
     'api/v1/wizard/projects', 'api/v1/wizard/projects/new',
     'api/v1/wizard/projects/open', 'api/v1/wizard/projects/delete',
     'api/v1/wizard/draft', 'api/v1/wizard/prepare', 'api/v1/wizard/start',
-    'api/v1/wizard/cancel', 'api/v1/wizard/status',
+    'api/v1/wizard/cancel', 'api/v1/wizard/heartbeat', 'api/v1/wizard/status',
     'api/v1/captions/auto-read', 'api/v1/captions/auto-read/status',
     'api/v1/wizard/compose-base', 'api/v1/wizard/result', 'api/v1/wizard/compose',
     'api/v1/wizard/spherical-source-frame',
@@ -69,6 +69,17 @@
   let csrfPromise = null;
   let ensurePromise = null;
   let generation = null;
+  let cachedCsrf = null;
+  // pagehide cannot wait for session refresh or worker admission. Use only
+  // the already authenticated generation; an expired session fails closed.
+  window.montaraCancelPageWork = body => {
+    if (!cachedCsrf || !generation) return;
+    void originalFetch(nativePrefix+'api/v1/wizard/cancel', {
+      method:'POST', credentials:'same-origin', keepalive:true, cache:'no-store',
+      headers:authHeaders({'Content-Type':'application/json'},cachedCsrf),
+      body:JSON.stringify(body)
+    }).catch(()=>{});
+  };
 
   const token = () => {
     if (!csrfPromise) {
@@ -80,6 +91,7 @@
         const value = await response.json();
         if (!/^[a-f0-9]{64}$/.test(value.csrf || ''))
           throw new Error('Montara CSRF unavailable');
+        cachedCsrf = value.csrf;
         return value.csrf;
       }).catch(error => { csrfPromise = null; throw error; });
     }

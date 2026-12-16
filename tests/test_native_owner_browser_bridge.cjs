@@ -26,6 +26,7 @@ async function main() {
 
   async function network(url,options={}) {
     calls.push({url,options});
+    if(url==='/urano/v1/native/rpc/api/v1/wizard/cancel')return new Response(JSON.stringify({ok:true}),{headers:{'Content-Type':'application/json'}});
     if(url.startsWith('/urano/v1/native/rpc/api/v1/show/source?')) return new Response('video-qa',{headers:{'Content-Type':'video/mp4'}});
     if(url==='/urano/v1/native/rpc/montara/master/aaaaaaaaaaaa/result') return new Response('audio-qa',{headers:{'Content-Type':'audio/mpeg'}});
     if (/^\/urano\/v1\/native\/rpc\/montara\/mix\/a{12}\/(result|track\/)/.test(url)) return new Response('audio-qa',{headers:{'Content-Type':'audio/mpeg'}});
@@ -301,6 +302,15 @@ async function main() {
   await assert.rejects(window.fetch('/api/v1/edit/shot/frame?index=3&choice=4096&revision='+('a'.repeat(20))),/not enabled/);
   assert.equal(calls.length,beforeInvalidChoice);
 
-  console.log('H3_NATIVE_BROWSER_BRIDGE_PASS startup-lazy, csrf, owner-worker, new, secured-thumbnail-blob, blocked-routes');
+  const beforeClosing = calls.length;
+  const closingBody = {project_id:'/private/Projects/current.zuckervid',page_id:'12345678-1234-1234-1234-123456789abc',if_idle:true};
+  window.montaraCancelPageWork(closingBody);
+  assert.equal(calls.length,beforeClosing+1,'Closure must not wait for admission or session refresh');
+  assert.equal(calls.at(-1).url,'/urano/v1/native/rpc/api/v1/wizard/cancel');
+  assert.equal(calls.at(-1).options.keepalive,true);
+  assert.equal(calls.at(-1).options.headers.get('X-Urano-CSRF'),csrf);
+  assert.equal(calls.at(-1).options.headers.get('X-Montara-Engine-Generation'),'4');
+  assert.deepEqual(JSON.parse(calls.at(-1).options.body),closingBody);
+  console.log('H3_NATIVE_BROWSER_BRIDGE_PASS startup-lazy, csrf, owner-worker, new, secured-thumbnail-blob, blocked-routes, page-close');
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});

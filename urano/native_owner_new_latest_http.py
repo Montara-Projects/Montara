@@ -26,6 +26,7 @@ _NATIVE = frozenset({
     ("POST", "/api/v1/wizard/prepare"),
     ("POST", "/api/v1/wizard/start"),
     ("POST", "/api/v1/wizard/cancel"),
+    ("POST", "/api/v1/wizard/heartbeat"),
 })
 
 

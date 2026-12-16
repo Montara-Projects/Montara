@@ -170,7 +170,22 @@ function queueRecoverySave(step) {
   recovery.timer=setTimeout(()=>flushRecovery().catch(error=>toast(`Edits not saved: ${error.message}`,true)),350);
 }
 window.montaraFlushRecovery=async()=>{await flushRecovery();clearTimeout(audioSaveTimer);await saveAudioProject();await audioSaveQueue;};
-window.addEventListener('pagehide',()=>{void flushRecovery({closing:true}).catch(()=>{});});
+const pageWork = {id:crypto.randomUUID(), project:null, timer:null};
+function followPageWork(project) {
+  clearInterval(pageWork.timer);
+  pageWork.project = project;
+  pageWork.timer = setInterval(() => {
+    void api('/wizard/heartbeat', {project_id:project,page_id:pageWork.id}).catch(() => {});
+  }, 30000);
+}
+window.addEventListener('pagehide',()=>{
+  void flushRecovery({closing:true}).catch(()=>{});
+  clearInterval(pageWork.timer);
+  if (!pageWork.project) return;
+  const body = {project_id:pageWork.project,page_id:pageWork.id,if_idle:true};
+  if (window.montaraCancelPageWork) window.montaraCancelPageWork(body);
+  else void api('/wizard/cancel',body,{keepalive:true}).catch(()=>{});
+});
 window.addEventListener('beforeunload',e=>{
   if(state.projectId && !recovery.restoring && recovery.step && recovery.last!==state.projectId+JSON.stringify(recoverySnapshot())){void flushRecovery().catch(()=>{});e.preventDefault();e.returnValue='';}
 });
@@ -1532,7 +1547,14 @@ function setupSphere(file, root) {
   preview();
 }
 
-$("#continueCameras").addEventListener("click", () => saveCameras().then(afterCameras).catch(fail));
+$("#continueCameras").addEventListener("click", async () => {
+  const button = $("#continueCameras");
+  if (button.disabled) return;
+  button.disabled = true;
+  try { await saveCameras(); await afterCameras(); }
+  catch (error) { fail(error); }
+  finally { button.disabled = false; }
+});
 
 function savedEditMatches(project, selected) {
   const wizard=project.settings?.wizard || {}, stages=project.stages || {};
@@ -2532,7 +2554,8 @@ async function prepareStageSources(generation, input, name) {
   // The editor decides from audio evidence, not from filenames or manual searching.
   // Only explicitly selected fillers may appear without an audio match.
   await saveFillerRoles(input);
-  await workRequest(generation,'/wizard/prepare',{name,platform:'youtube',project_id:state.projectId,...input});
+  const preparation = await workRequest(generation,'/wizard/prepare',{name,platform:'youtube',project_id:state.projectId,page_id:pageWork.id,...input});
+  followPageWork(state.projectId || preparation.project_id || preparation.project_path);
   await waitFor(s=>['waiting_choice','done'].includes(s.status),generation);
   let sync=await api('/artifacts/sync');checkWork(generation);
   const selected=videos().filter(f=>input.videos.includes(f.path));

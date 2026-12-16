@@ -42,6 +42,8 @@ _MEDIA_BODY = {
     "/api/v1/wizard/draft",
     "/api/v1/wizard/prepare",
     "/api/v1/wizard/start",
+    "/api/v1/wizard/heartbeat",
+    "/api/v1/wizard/cancel",
     "/api/v1/wizard/review/replace",
     "/api/v1/wizard/review/render",
     "/api/v1/stages/sync/anchor",

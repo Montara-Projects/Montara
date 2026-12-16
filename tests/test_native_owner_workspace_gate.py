@@ -62,6 +62,12 @@ class NativeOwnerWorkspaceRouteTests(unittest.TestCase):
             self.received.append(("prepare", request.get_json()))
             return jsonify(ok=True)
 
+        @app.post("/api/v1/wizard/heartbeat")
+        @app.post("/api/v1/wizard/cancel")
+        def page_work():
+            self.received.append(("page-work", request.get_json()))
+            return jsonify(ok=True)
+
         @app.post("/api/v1/wizard/projects/open")
         def open_():
             self.received.append(("open", request.get_json()))
@@ -89,6 +95,13 @@ class NativeOwnerWorkspaceRouteTests(unittest.TestCase):
             "name": title, "inputs": {"videos": [{"path": "camera.mp4"}] if saved else []}
         }))
         return folder
+
+    def test_page_lifecycle_cannot_select_another_owner_project(self):
+        for route in ("heartbeat", "cancel"):
+            body = {"project_id": str(self.a_old), "page_id": "12345678-1234-1234-1234-123456789abc"}
+            self.assertEqual(self.client.post("/api/v1/wizard/" + route, json=body).status_code, 200)
+            body["project_id"] = str(self.b_private)
+            self.assertEqual(self.client.post("/api/v1/wizard/" + route, json=body).status_code, 403)
 
     def test_original_chema_latest_and_new_leave_saved_project_intact(self):
         latest = self.client.get("/montara/recovery/latest")

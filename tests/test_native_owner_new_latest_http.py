@@ -9,6 +9,7 @@ class NativeNewLatestHTTPTests(unittest.TestCase):
         for method,path in (
             ("POST","/api/v1/wizard/projects/new"),
             ("POST","/api/v1/wizard/draft"),
+            ("POST","/api/v1/wizard/heartbeat"),
             ("POST","/api/v1/wizard/projects/open"),
             ("GET","/montara/recovery/latest"),
             ("GET","/api/v1/project"),
@@ -31,6 +32,8 @@ class NativeNewLatestHTTPTests(unittest.TestCase):
         for method,path,query in (
             ("POST","/montara/recovery/latest",""),
             ("GET","/api/v1/wizard/projects/new",""),
+            ("GET","/api/v1/wizard/heartbeat",""),
+            ("POST","/api/v1/wizard/heartbeat","project_id=foreign"),
             ("POST","/api/v1/wizard/projects/open","project_id=foreign"),
             ("GET","/montara/recovery/latest","project_id=foreign"),
             ("GET","/api/v1/wizard/status","owner_id=foreign"),
