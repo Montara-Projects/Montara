@@ -2,29 +2,32 @@
 Actualizado: 17/12/2026. Rama `fix/jmlab-large-edit-plan-20261216`.
 
 ## Runtime LAB-JM
-- Portal/broker/frontend activo: **c7bd17b2faaa577f30ef7fe9c059dbb77b8b1bfc**.
-- Engine API: **6cafc9889556a939462f67f146abe162aa258670**, rama `fix/silent-camera-sync-20261216`.
-- Renderer nativo aprobado **f79750d9836ab11874047361b720901620ff2dc2**: core y receta idénticos; sin nuevo instalador.
-- Cambios publicados en ramas y activados sólo en LAB-JM; no integrados en main.
+- Portal/broker: **041a6ce21d1c3585519de41c68aad2723626c573**, activos en el mismo bundle.
+- Engine API: **e23ad5bb476bfd22ac8da29edf774eee53e0f0ed**, rama `fix/silent-camera-sync-20261216`.
+- Mixer: **f15ff91c1b80fc5f157099dcd9451d958d553ae6**; renderer nativo aprobado **f79750d9836ab11874047361b720901620ff2dc2** idéntico.
+- `main` remoto observado: **e708990a71926d35e5f908e5bfa007b544a43c21**. Cambios sólo en ramas/LAB-JM, sin fusión main/FER.
 
-## Sincronización automática — aceptación real
-- **PASS:** cámara silenciosa sincronizada desde Brave sin escribir tiempos ni confirmar fotogramas.
-- Primero propone timecode/reloj; si no es fiable, compara movimiento visual entre cámaras.
-- Verifica coincidencia global única y varias ventanas separadas; rechaza imagen constante, señales ajenas y repetición ambigua.
-- Cuatro ventanas de la toma real coinciden: desfase relativo −74,66 s, dispersión 0,04 s; una segunda cámara corrobora el resultado.
-- Offset contra el máster −0,820544 s. Muestreo 25 fps; la dispersión no representa una garantía absoluta de precisión.
-- **PASS:** las tres cámaras quedan admitidas por la selección normal; cero exclusiones, sin forzar cobertura ni audio.
-- **PASS Brave:** «Synced automatically» y Continue; persiste tras recargar. Controles manuales opcionales cerrados en Avanzado.
-- Primer cálculo real sin precalentar caché del propietario: aproximadamente 2 min 30 s; no certifica otros tamaños o cámaras.
-- Conservados por SHA los dos planes guardados. Sólo sincronización y estado stale de etapas posteriores actualizados por el trabajo normal.
-- Detección de cámaras fijas y movimientos existentes conservados; Automatic ya no borra los roles detectados.
+## Montaje y conservación
+- **PASS:** sincronización silenciosa automática anterior, tres cámaras admitidas, sin anclaje manual; [evidencia](JM_AUTOMATIC_SILENT_SYNC_20261217.md).
+- **PASS:** 106 planos; primeros 71 humanos exactamente intactos y 35 finales aplicados por API privada con revisión exacta.
+- **PASS:** todos los tiempos, project.json y sync_map conservados; copias privadas completas antes de modificar y de activar.
+- Dirección usa fuentes reales, ejemplos humanos, actividad/exposición/expresión disponible y energía/frases musicales; evita ciclos cortos.
+- Fijas: generales, detalles, pausas y paneos horizontales/verticales; móviles conservan el movimiento del operador.
+- Instrumentos/solos sólo se asocian con evidencia existente; no hay reconocimiento universal nuevo ni aceptación artística humana del tramo final.
 
-## Preparación, cancelación y validación
-- Recuperación visual dedicada por proyecto/página, single flight y lock; no repite ingest ni sincronización de audio.
-- Cierre de página y lease de 120 s solicitan cancelación cooperativa; FFmpeg cancelado se termina y recoge.
-- Linux: **186 Engine +20 Montara /24 subpruebas PASS**. JS dirigido: **8 PASS**.
-- Activación: worker idle detenido por broker; snapshot consistente y rollback; proyectos/planes/sync idénticos durante el cambio.
-- Servicios finales activos en el mismo bundle; proyecto recuperado en worker nuevo de generación 10.
-- Disco externo ausente: **pendiente** nuevo montaje/render con originales y revisión visual del resultado final.
-- MAIN, FER, mezcla DSP y Companion intactos; no declarar aceptación E2E completa.
-- Evidencia: [sincronización automática](JM_AUTOMATIC_SILENT_SYNC_20261217.md).
+## Fluidez y pruebas
+- Edit muestra imagen guardada/indicador inmediatamente; apertura cancelable, metadatos y clips con precarga limitada.
+- Galería no espera vídeos ni lotes de tres tarjetas; Save actualiza el plano y conserva contexto de revisión/cortes.
+- Caché de documentos acotada e invalidada por identidad; nuevos planes no repiten análisis por plano.
+- A/B misma VM/copia: metadatos calientes ~1,0 →0,01 s; imagen preparada 2,08 →0,062 s; guardar 5,11 →1,17 s.
+- Son tiempos backend, sin red; primera imagen nueva y recuperación en frío siguen necesitando trabajo.
+- Gateway: controles calientes sin recuperar todo R2; status frío conserva recuperación y apertura verificadas; Save/borrador recuperan fuentes registradas del plano.
+- **PASS Linux:** 229 Engine; 20 portal /24 subpruebas; 39 gateway/Owner /34 subpruebas; 43 JS; 2 pruebas de diálogo en Brave de desarrollo.
+- **PASS E2E Stage Linux sintético:** render, descarga/decodificación completa, recarga/navegación, Edit/Save, restauración y añadir archivo.
+- Core/receta aprobados verificados; estabilización, prioridad del editor y borradores desplegados recuperados en Git sin cambiar renderer.
+
+## Pendiente
+- **BLOCKED comprobación final en Brave real:** el control de pantalla devuelve tamaño 0×0; no certificar Play/edit HTTPS tras el último despliegue.
+- Disco original ausente: sin MP4 nuevo de este montaje con originales. No requiere reinstalar ni volver a vincular QA.
+- MAIN/FER, contratos Companion y DSP sin modificación; integración compartida y aceptación artística pendientes.
+- Informe: [editor y dirección](JM_EDITOR_DIRECTION_20261217.md). Coordinación y revisión de integración en #216.
