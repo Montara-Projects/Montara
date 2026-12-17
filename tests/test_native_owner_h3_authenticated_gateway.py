@@ -88,6 +88,7 @@ class NativeOwnerH3AuthenticatedGatewayTests(unittest.TestCase):
                 directory/"jm-editor-http.sock",
                 expected_pid=os.getpid(),expected_uid=os.getuid())
 
+        self.gateway_callbacks=dict(ensure_worker=ensure_worker,connect_worker=connect_worker)
         self.app.register_blueprint(native_owner_gateway_blueprint(
             self.sessions,self.registry,https_origin=ORIGIN,
             ensure_worker=ensure_worker,connect_worker=connect_worker))
@@ -885,6 +886,96 @@ class NativeOwnerH3AuthenticatedGatewayTests(unittest.TestCase):
                     self.assertEqual(self.rpc("GET",route+("&"if"?"in route else"?")+"owner=other",scope).status_code,404)
         self.client.delete_cookie(SESSION_COOKIE,domain="montara.test")
         self.assertEqual(self.rpc("GET",routes[0],scope).status_code,401)
+
+
+
+    def test_editor_control_metadata_does_not_recover_media_and_keeps_auth_guards(self):
+        calls=[]
+        def extra(worker,owner,workspace,home):
+            worker.view_functions['status']=lambda:jsonify(status='waiting_review',project_path=str(home/'Projects/new.zuckervid'))
+            worker.add_url_rule('/api/v1/project','metadata-project',lambda:jsonify(owner=owner))
+            worker.add_url_rule('/api/v1/wizard/projects','metadata-projects',lambda:jsonify(projects=[]))
+            worker.add_url_rule('/api/v1/wizard/editor-state','metadata-state',lambda:jsonify(owner=owner),methods=['GET','POST'])
+        self.configure_worker=extra
+        app=Flask('metadata-only-owner')
+        app.register_blueprint(native_owner_gateway_blueprint(self.sessions,self.registry,https_origin=ORIGIN,
+            media_worker=lambda *args:calls.append(args),
+            private_media_root=lambda owner:self.workers[self.registry.get(owner).workspace_id][0],**self.gateway_callbacks))
+        self.client=app.test_client();headers=self.user(self.a);self.assertEqual(self.ensure(headers).status_code,200)
+        scope={**headers,'X-Montara-Engine-Generation':'1'}
+        for route in ('api/v1/project','api/v1/wizard/projects','api/v1/wizard/status','api/v1/wizard/editor-state','api/v1/edit/timeline?kind=music'):
+            self.assertEqual(self.rpc('GET',route,scope).status_code,200,route)
+            self.assertEqual(calls,[])
+            self.assertEqual(self.rpc('GET',route,{**scope,'X-Urano-CSRF':'0'*64}).status_code,403)
+            self.assertNotEqual(self.rpc('GET',route,{**scope,'X-Montara-Engine-Generation':'2'}).status_code,200)
+            self.assertEqual(calls,[])
+        self.assertEqual(self.rpc('GET','api/v1/project?path=/other',scope).status_code,404)
+        self.assertEqual(calls,[])
+        workspace=self.registry.get('owner-a').workspace_id;home=self.workers[workspace][0]
+        self.assertEqual(self.rpc('POST','api/v1/wizard/draft',scope,json={'project_id':None,'videos':[str(home/'WizardUploads/camera.mp4')]}).status_code,200)
+        calls.clear()
+        body={'project_id':str(home/'Projects/new.zuckervid'),'revision':'a'*20,'state':{}}
+        self.assertEqual(self.rpc('POST','api/v1/wizard/editor-state',scope,json=body).status_code,200)
+        self.assertEqual(calls,[])
+        self.assertEqual(self.rpc('POST','api/v1/wizard/editor-state',scope,json={**body,'project_id':'/var/lib/private/another/Projects/foreign.zuckervid'}).status_code,403)
+        self.assertEqual(calls,[])
+        other=self.user(self.b);self.assertEqual(self.ensure(other).status_code,200)
+        other_scope={**other,'X-Montara-Engine-Generation':'1'}
+        for route in ('api/v1/project','api/v1/wizard/editor-state','api/v1/edit/timeline?kind=music'):
+            response=self.rpc('GET',route,other_scope)
+            self.assertEqual(response.status_code,200)
+            self.assertEqual(response.json['owner'],'owner-b')
+        self.assertEqual(calls,[])
+
+
+    def test_single_shot_write_recovers_only_registered_edit_inputs_after_root_validation(self):
+        calls=[]
+        app=Flask('scoped-shot-owner')
+        app.register_blueprint(native_owner_gateway_blueprint(self.sessions,self.registry,https_origin=ORIGIN,
+            media_worker=lambda *args:calls.append(args),
+            private_media_root=lambda owner:self.workers[self.registry.get(owner).workspace_id][0],**self.gateway_callbacks))
+        self.client=app.test_client();headers=self.user(self.a);self.assertEqual(self.ensure(headers).status_code,200)
+        workspace=self.registry.get('owner-a').workspace_id;home=self.workers[workspace][0]
+        scope={**headers,'X-Montara-Engine-Generation':'1'}
+        self.assertEqual(self.rpc('POST','api/v1/wizard/draft',scope,json={'project_id':None,'videos':[str(home/'WizardUploads/camera.mp4')]}).status_code,200)
+        calls.clear()
+        body={'project_id':str(home/'Projects/new.zuckervid'),'revision':'a'*20,'index':3,'choice':0,
+              'edit_component':'framing','movement':False,'apply_to_source':False,'flat_framing':{'zoom':1,'x':.5,'y':.5}}
+        for method,route in [('PATCH','api/v1/edit/shot'),('POST','api/v1/edit/shot/preview')]:
+            self.assertEqual(self.rpc(method,route,scope,json=body).status_code,200)
+            self.assertEqual(calls[-1][-2:],('hydrate',['@read:/api/v1/edit/shot?index=3']))
+            before=len(calls)
+            self.assertEqual(self.rpc(method,route,scope,json={**body,'project_id':'/var/lib/private/another/Projects/foreign.zuckervid'}).status_code,403)
+            self.assertEqual(len(calls),before)
+            self.assertEqual(self.rpc(method,route,scope,json={**body,'automatic_edit':True}).status_code,400)
+            self.assertEqual(len(calls),before)
+
+
+    def test_cold_status_recovers_verified_active_project_once_before_warm_reads(self):
+        calls=[];selected={};opened=set()
+        def extra(worker,owner,workspace,home):
+            path=home/'Projects/restored.zuckervid';path.mkdir()
+            (path/'project.json').write_text(json.dumps({'name':'Restored','inputs':{'videos':[]}}))
+            selected[owner]=str(path)
+            worker.view_functions['status']=lambda:jsonify(status='waiting_review',project_path=selected[owner]) if owner in opened else jsonify(status='idle')
+            def open_existing():
+                self.assertEqual(request.get_json()['path'],selected[owner]);opened.add(owner);return jsonify(ok=True)
+            worker.view_functions['open_project']=open_existing
+        self.configure_worker=extra
+        def media(*args):
+            calls.append(args);return {'active_project':selected['owner-a']}
+        app=Flask('cold-control-owner')
+        app.register_blueprint(native_owner_gateway_blueprint(self.sessions,self.registry,https_origin=ORIGIN,
+            media_worker=media,**self.gateway_callbacks))
+        self.client=app.test_client();headers=self.user(self.a);self.assertEqual(self.ensure(headers).status_code,200)
+        scope={**headers,'X-Montara-Engine-Generation':'1'}
+        response=self.rpc('GET','api/v1/wizard/status',scope)
+        self.assertEqual(response.status_code,200,response.data)
+        self.assertEqual(response.json['project_path'],selected['owner-a'])
+        self.assertEqual(calls[-1][-2:],('hydrate',['@active']))
+        self.assertEqual(len(calls),1)
+        self.assertEqual(self.rpc('GET','api/v1/wizard/status',scope).status_code,200)
+        self.assertEqual(len(calls),1)
 
 
 if __name__=="__main__":

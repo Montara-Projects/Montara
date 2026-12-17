@@ -466,7 +466,14 @@ def native_owner_gateway_blueprint(
         ready_review_media=(upstream_method=='GET' and kind=='review-media' and
             re.fullmatch(r'/api/v1/wizard/review/preview/[0-9]{1,5}',upstream_path) and
             re.fullmatch(r'v=[a-f0-9]{8}&ready=1',query))
-        metadata_only=ready_review_media or review_status_metadata or session_status_metadata or save_mix_metadata or session_controls_metadata or session_plan_metadata or project_delete or (upstream_method=='GET' and
+        # These handlers read persistent owner-local documents, never media.
+        # Session, CSRF, generation, project-path and worker guards still run.
+        editor_control_metadata=(
+            (upstream_method=='GET' and not query and upstream_path in (
+                '/api/v1/project','/api/v1/wizard/projects','/api/v1/wizard/status','/api/v1/wizard/editor-state')) or
+            (upstream_method=='GET' and upstream_path=='/api/v1/edit/timeline' and query=='kind=music') or
+            (upstream_method=='POST' and kind=='editor-state' and not query))
+        metadata_only=editor_control_metadata or ready_review_media or review_status_metadata or session_status_metadata or save_mix_metadata or session_controls_metadata or session_plan_metadata or project_delete or (upstream_method=='GET' and
             re.fullmatch(r'/montara/(?:session|mix)/[a-f0-9]{12}',upstream_path))
         recovered_active=None
         try:
@@ -524,6 +531,11 @@ def native_owner_gateway_blueprint(
                                 raise ValueError('Untrusted private reference')
                         except ValueError:
                             return jsonify(error='Private workspace resource forbidden'),403
+                if kind in ('shot-patch','shot-preview'):
+                    # The validated choice needs this edit's registered sources,
+                    # not every historical preview/export under the project.
+                    # Validate every supplied absolute reference above FIRST.
+                    references=['@read:/api/v1/edit/shot?index='+str(value['index'])]
                 # Retirement needs verified metadata/ownership, not recoverable
                 # recordings or every historical edit/cache JSON in the folder.
                 if not metadata_only:
@@ -712,15 +724,18 @@ def native_owner_gateway_blueprint(
                     elif registration.get('media_available') is not True:
                         raise ValueError('Unknown upload recovery state')
                     reply=json.dumps(registration,separators=(',',':')).encode()
-            if (recovered_active and upstream_method=='GET' and not query and
+            if (upstream_method=='GET' and not query and
                     upstream_path=='/api/v1/wizard/status' and code==200):
                 current=json.loads(reply)
                 if current.get('status')=='idle' and not current.get('project_path'):
-                    # The broker has recovered and validated the selected video.
-                    # Reuse Engine's normal open operation; Music never reaches
-                    # this branch. An explicit late project poll must not bind it.
-                    private_json('POST','/api/v1/wizard/projects/open',{'path':recovered_active})
-                    reply=json.dumps(private_json('GET',target)).encode()
+                    # A cold worker still needs the broker-verified saved project.
+                    # Recover it once, not before every warm status/document read.
+                    if not recovered_active and media_worker is not None:
+                        recovered=media_worker(token,csrf,workspace.workspace_id,int(generation),'hydrate',['@active'])
+                        if isinstance(recovered,dict):recovered_active=recovered.get('active_project')
+                    if recovered_active:
+                        private_json('POST','/api/v1/wizard/projects/open',{'path':recovered_active})
+                        reply=json.dumps(private_json('GET',target)).encode()
         except (OSError,ValueError,TimeoutError,RuntimeError,HTTPException) as exc:
             import logging
             logging.getLogger("montara.private_gateway").warning(
