@@ -60,7 +60,7 @@ em{font-style:normal;color:var(--accent)}
 .drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:220px;border-radius:var(--radius);
   border:2px dashed #3A3A42;background:var(--surface);cursor:pointer;transition:border-color .2s,background .2s;text-align:center;padding:24px}
 .drop:hover,.drop.over{border-color:var(--accent);background:#17171b}
-.drop input{display:none}
+.drop input[type=file]{display:none}
 .drop strong{font-size:20px;font-weight:600}
 .drop span{color:var(--muted);font-size:14px}
 .files{list-style:none;display:flex;flex-direction:column;gap:8px;margin:18px 0}
@@ -76,6 +76,10 @@ em{font-style:normal;color:var(--accent)}
 .files .track-type{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .files .track-type select{background:var(--panel);color:inherit;border:1px solid var(--line);border-radius:8px;padding:5px 8px;font:inherit;font-size:12px}
 .files .track-type small{color:var(--muted,#8a8a8a);font-size:11px}
+.files .source-note{grid-column:1/-1;min-width:0;text-align:left;cursor:default}
+.sync-timing{width:100%}
+.sync-timing label{display:grid;gap:6px;margin:12px 0}
+.sync-timing input,.sync-timing select{display:block;width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--fg);font:inherit}
 .files .bar{grid-column:1/-1;height:4px;border-radius:2px;background:var(--panel);overflow:hidden}
 .files .bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
 .form{display:flex;flex-wrap:wrap;gap:24px;margin:8px 0 12px}

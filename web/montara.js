@@ -1063,7 +1063,7 @@ function fileRow(f, typed = false) {
 }
 function syncTimingControls(file) {
   const references = videos().filter(other=>other!==file && other.syncClipId && !state.syncExcluded.has(other.path));
-  return `<details class="source-note"><summary>Synchronize without audio</summary>
+  return `<details class="source-note sync-timing"><summary>Synchronize without audio</summary>
     <p>Compare the same visible event in both cameras. Adjust the times, load the frames and confirm only when they match.</p>
     <label>This camera time (seconds)<input type="number" min="0" step="0.04" value="1" data-sync-camera="${file.id}"></label>
     <label>Reference camera<select data-sync-reference="${file.id}">${references.map(other=>`<option value="${escapeHtml(other.syncClipId)}">${escapeHtml(other.name)}</option>`).join('')}</select></label>
@@ -1263,6 +1263,7 @@ function renderFiles() {
   if (!audioOnly() && state.branding === "mine" && !state.hasLogo) { hint = "Choose your logo, or pick another option."; ready = false; }
   $("#footageHint").textContent = hint;
   $("#continueFootage").disabled = !ready;
+  $("#continueFootage").textContent=state.platform==='youtube' && videos().some(file=>file.syncPending)?'Resolve camera timing':'Continue';
   if (state.platform === "show") renderShowInput();
 }
 
@@ -1375,6 +1376,7 @@ async function registerProject({mixed = false} = {}) {
   if (state.uploads) return toast('Wait for the files to finish preparing.');
   if(state.audioTask==='master')return runMasterOnly().catch(fail);
   if(work.cancelling)return toast('Wait for cancellation to finish.');
+  if(!mixed && await resumePendingCameraTiming())return;
   if(!mixed){state.mixMaster=null;state.mixDownload=null;state.syncExcluded.clear();}
   if (!mixed && state.platform === 'youtube' && videos().length && (audioTracks().length >= 2 || state.files.some(f=>f.preview))) return openFullSession(true);
   if (!mixed && videos().length && state.files.some(f => f.preview)) return toast('Some audio was sent as a light session preview. Remove it and add it again to use it in a video.', true);
@@ -1417,7 +1419,12 @@ async function registerProject({mixed = false} = {}) {
 }
 
 // ---------- cameras & 360 viewpoints ----------
-function cameraTypeOf(f){return f.cameraType || (isSphere(f)?'360':state.roles[f.path]==='fixed_rear'?'fixed':state.roles[f.path]==='handheld'?'moving':'auto');}
+function cameraTypeOf(f){
+  const type=({fixed_rear:'fixed',handheld:'moving'})[f.cameraType] || f.cameraType;
+  if(['auto','360','fixed','moving'].includes(type))return type;
+  return ['equirect','raw_insv'].includes(f.projection) || /\.insv$/i.test(f.name)?'360':
+    state.roles[f.path]==='fixed_rear'?'fixed':state.roles[f.path]==='handheld'?'moving':'auto';
+}
 function renderCameras() {
   $$('#sphereList .pano-img[data-object-url]').forEach(node=>URL.revokeObjectURL(node.dataset.objectUrl));
   $('#cameras>h2').textContent=state.platform==='reel'?'Your reel':'Your cameras';
@@ -2606,6 +2613,17 @@ async function saveFillerRoles(input) {
   await api('/settings/fillers', {fillers, cutaways:fillers});
 }
 
+async function resumePendingCameraTiming() {
+  if(state.platform!=='youtube' || !state.projectId || !videos().some(file=>file.syncPending))return false;
+  const project=await api('/project'), selected=inputs();
+  const registered=new Set((project.inputs?.videos || []).map(file=>file.path));
+  if(selected.master!==project.inputs?.master?.path || !selected.videos.every(path=>registered.has(path)))return false;
+  const sync=await api('/artifacts/sync');
+  const pending=updateCameraTiming(videos(),sync);
+  if(!pending.length)return false;
+  showCameraTiming(pending);
+  return true;
+}
 function updateCameraTiming(selected,sync) {
   const review=SyncSelection.review(selected,sync.clips,{end:sync.master_duration_sec || Infinity});
   for (const file of selected) {
