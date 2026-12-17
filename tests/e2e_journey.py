@@ -157,6 +157,12 @@ def journey(page, url: str, mode: str, media: Path, out: Path) -> dict:
     swapped = False
     if page.locator("#frames").is_visible():
         page.wait_for_function("!document.querySelector('#framesHint').textContent.includes('Preparing')", timeout=300_000)
+        if mode == 'stage':
+            page.wait_for_function("""() => {
+                const photos=[...document.querySelectorAll('.frame img')].filter(e=>{const r=e.getBoundingClientRect();return r.bottom>0&&r.top<innerHeight;});
+                return photos.length>0&&photos.every(e=>e.complete&&e.naturalWidth>0);
+            }""", timeout=60000)
+            assert not any(text.startswith('Picture unavailable') for text in page.locator('.frame .hover-status:visible').all_text_contents())
         page.screenshot(path=str(shots / "05-frames.png"), full_page=True)
         if mode == 'stage':
             # Browser Back from a restored ready edit must retain its sources.
