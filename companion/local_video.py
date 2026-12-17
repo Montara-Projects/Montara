@@ -77,6 +77,12 @@ def timing(**data):
     print('[Montara native timing] '+json.dumps(data,sort_keys=True),flush=True)
 
 
+def segment_workers_for_sources(paths, *, platform=None):
+    """Avoid competing hardware encoders and seeks on a Mac USB volume."""
+    platform=sys.platform if platform is None else platform
+    return 1 if platform=='darwin' and any(str(path).startswith('/Volumes/') for path in paths) else 2
+
+
 def run(manifest):
     body=json.loads(Path(manifest).read_text())
     from video_recipe import validate
@@ -133,7 +139,9 @@ def run(manifest):
     p.data['inputs']['master']=file_record(body['master'])
     p.data['settings']['wizard']={'platform':'youtube'}
     p.data['settings']['edit']['video_light']={'enabled':False}
-    p.data['settings']['export'].update(segment_workers=2)
+    workers=segment_workers_for_sources(sources.values())
+    p.data['settings']['export'].update(segment_workers=workers)
+    timing(phase='render concurrency',workers=workers,external_camera=workers==1)
     brand=Path(__file__).parent/'brand'
     state=root/'state';state.mkdir(exist_ok=True)
     config={'branding':{'mode':'none' if body['branding']=='none' else 'custom' if body['branding']=='mine' else 'default','logo_path':str(brand/'montara-logo.png'),'watermark_path':str(brand/'montara-watermark.png'),'intro_card':False,'bookends':'within-content'}}

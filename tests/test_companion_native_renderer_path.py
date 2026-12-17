@@ -6,9 +6,15 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "companion"))
 import video_jobs
+import local_video
 
 
 class RendererPathTests(unittest.TestCase):
+    def test_external_mac_camera_uses_one_render_worker(self):
+        self.assertEqual(local_video.segment_workers_for_sources(['/Volumes/Camera/A.MP4'],platform='darwin'),1)
+        self.assertEqual(local_video.segment_workers_for_sources(['/tmp/A.MP4'],platform='darwin'),2)
+        self.assertEqual(local_video.segment_workers_for_sources(['/Volumes/Camera/A.MP4'],platform='linux'),2)
+
     def test_windows_renderer_uses_scripts_python_exe(self):
         with tempfile.TemporaryDirectory() as tmp:
             worker = video_jobs.VideoJobs(Path(tmp))
