@@ -4,7 +4,7 @@ Actualizado: 18/12/2026. Rama `fix/jmlab-large-edit-plan-20261216`.
 ## Runtime LAB-JM
 - Último bundle portal/broker: **e71252325a55ae3718077222a7d4ce82a9b6ff7f**; VM existente arrancada, servicios LAB-JM activos y entrada HTTPS responde 302 hacia Google.
 - Engine API desplegado: **c9a96b6ba576552ea2ad3388c02c4663038d0b40**; proof/manifest y metadatos del montaje verificados durante activación.
-- Mixer: **f15ff91c1b80fc5f157099dcd9451d958d553ae6**; renderer nativo QA: **c9a96b6ba576552ea2ad3388c02c4663038d0b40**, vinculación conservada. El Companion Work sigue con su motor propio.
+- Mixer: **f15ff91c1b80fc5f157099dcd9451d958d553ae6**; perfil nativo LAB-JM en `47820`: **c9a96b6ba576552ea2ad3388c02c4663038d0b40**. QA `47830` y el perfil Work conservan sus motores anteriores.
 - `main` remoto observado: **e708990a71926d35e5f908e5bfa007b544a43c21**. Cambios sólo en ramas/LAB-JM, sin fusión main/FER.
 
 ## Disponibilidad — 17/12, 20:55 UTC
@@ -35,6 +35,6 @@ Actualizado: 18/12/2026. Rama `fix/jmlab-large-edit-plan-20261216`.
 
 ## Pendiente
 - **BLOCKED comprobación final en Brave real:** el control de pantalla devuelve tamaño 0×0; no certificar Play/edit HTTPS tras el último despliegue.
-- Disco original conectado y MP4 previo conservado; la mejora de luz sólo aparece en un nuevo render. QA enlazado y con motor compatible, sin reinstalación.
+- Disco original conectado y MP4 previo conservado; la mejora de luz sólo aparece en un nuevo render. Companion LAB-JM compatible sin reinstalación.
 - MAIN/FER, contratos Companion y DSP sin modificación; integración compartida y aceptación artística pendientes.
 - Informes: [editor y dirección](JM_EDITOR_DIRECTION_20261217.md), [calidad y tiempo](JM_STAGE_RENDER_QUALITY_20261218.md). Coordinación en #216.
