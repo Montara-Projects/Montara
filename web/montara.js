@@ -139,7 +139,8 @@ function stepApplies(step) {
   return true;
 }
 let showNavigating=false;
-let navigationFlow = crypto.randomUUID();
+// Reload keeps this tab’s saved navigation; new projects still create a new flow.
+let navigationFlow = typeof history.state?.montaraFlow === 'string' ? history.state.montaraFlow : crypto.randomUUID();
 let introTimer = null;
 function finishIntro() {
   if (!$("#home").hidden) { resetFlow(); show("mode"); }
@@ -3026,7 +3027,10 @@ async function openFrames() {
   state.framesPending=true;
   $('#frameGrid').innerHTML='';
   setProgress(0, 'Preparing your shots…', '');
-  show('making');
+  // Loading a saved review is transient: do not insert a second Frames
+  // history entry when the page is restored.
+  const wasNavigating=showNavigating;showNavigating=true;
+  try {show('making');} finally {showNavigating=wasNavigating;}
   const current=await checkReviewJob();
   if(generation!==work.generation)throw new WorkCancelled();
   if(['running','cancelling'].includes(current.status)){

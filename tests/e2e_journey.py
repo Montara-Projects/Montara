@@ -164,10 +164,17 @@ def journey(page, url: str, mode: str, media: Path, out: Path) -> dict:
             page.reload()
             page.locator('#frames').wait_for(state='visible', timeout=120_000)
             page.go_back()
+            page.wait_for_selector('#footage:not([hidden]), #cameras:not([hidden])')
+            returned_to_cameras = page.locator('#cameras').is_visible()
+            if returned_to_cameras:
+                page.go_back()
             page.locator('#footage').wait_for(state='visible')
             assert page.locator('#videoFiles li').count()==len([f for f in files if f.suffix=='.mp4'])
             assert page.locator('#audioFiles li').count()>=1
             page.go_forward()
+            if returned_to_cameras:
+                page.locator('#cameras').wait_for(state='visible')
+                page.go_forward()
             page.locator('#frames').wait_for(state='visible', timeout=120_000)
 
         if mode == 'push':

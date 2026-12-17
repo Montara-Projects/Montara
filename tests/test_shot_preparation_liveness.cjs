@@ -25,7 +25,7 @@ test('page heartbeat remains active beyond the two-minute cancellation deadline'
 test('cancelled shot preparation stops the spinner before asking for previews',async()=>{
  const state={},calls=[];
  const open=vm.runInNewContext(extract('async function checkReviewJob()','// A long concert can contain')+';openFrames',{
-  state,work:{generation:1},$:()=>({innerHTML:''}),setProgress:()=>{},show:()=>{},
+  showNavigating:false,state,work:{generation:1},$:()=>({innerHTML:''}),setProgress:()=>{},show:()=>{},
   status:async()=>({status:'cancelled'}),refreshFrames:async()=>calls.push('preview'),loadMusicCuts:async()=>{},pollFrames:()=>{}
  });
  await assert.rejects(open(),/Shot preparation stopped/);assert.equal(calls.length,0);
@@ -34,7 +34,7 @@ test('cancelled shot preparation stops the spinner before asking for previews',a
 test('opening an edit still preparing thumbnails keeps tracking its real job',async()=>{
  const state={},calls=[];
  const open=vm.runInNewContext(extract('async function checkReviewJob()','// A long concert can contain')+';openFrames',{
-  state,work:{generation:1},$:()=>({innerHTML:''}),setProgress:()=>{},show:()=>{},
+  showNavigating:false,state,work:{generation:1},$:()=>({innerHTML:''}),setProgress:()=>{},show:()=>{},
   status:async()=>({status:'running'}),refreshFrames:async()=>calls.push('preview'),startPolling:()=>calls.push('job'),WorkCancelled:class extends Error{}
  });
  await open();assert.deepEqual(calls,['job']);assert.equal(state.framesPending,false);
@@ -55,4 +55,22 @@ test('review handoff failures remain visible after the ordinary poll is stopped'
   setTimeout:fn=>{callback=fn;},openFrames:async()=>{throw new Error('Shot preparation stopped');},fail:e=>failures.push(e.message),console};
  vm.createContext(ctx);vm.runInContext(extract('function startPolling()','function stopPolling()')+';startPolling();',ctx);
  await callback();assert.deepEqual(failures,['Shot preparation stopped']);
+});
+
+
+test('restoring a saved review does not add a loading step to browser history',async()=>{
+ const history=[],ctx={showNavigating:false,state:{},work:{generation:1},$:()=>({innerHTML:''}),setProgress:()=>{},
+  status:async()=>({status:'waiting_review'}),loadMusicCuts:async()=>{},pollFrames:()=>{},WorkCancelled:class extends Error{}};
+ ctx.show=step=>{if(!ctx.showNavigating)history.push(step);};
+ ctx.refreshFrames=async()=>{ctx.state.framesPending=false;ctx.show('frames');};
+ vm.createContext(ctx);vm.runInContext(extract('async function checkReviewJob()','// A long concert can contain')+';var open=openFrames;',ctx);
+ await ctx.open();assert.deepEqual(history,['frames']);assert.equal(ctx.showNavigating,false);
+});
+
+test('reloading a tab keeps its navigation flow, while a fresh tab gets a new one',()=>{
+ const line=source.slice(source.indexOf('let navigationFlow ='),source.indexOf('let navigationFlow =')+source.slice(source.indexOf('let navigationFlow =')).indexOf('\n'));
+ for(const saved of [null,{montaraFlow:'existing-flow'}]){
+  const result=vm.runInNewContext(line+';navigationFlow',{history:{state:saved},crypto:{randomUUID:()=> 'new-flow'}});
+  assert.equal(result,saved?'existing-flow':'new-flow');
+ }
 });
