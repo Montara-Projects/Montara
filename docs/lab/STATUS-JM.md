@@ -16,7 +16,7 @@ Actualizado: 18/12/2026. Rama `fix/jmlab-large-edit-plan-20261216`.
 - **PASS:** tiempos y sync_map conservados; project.json tiene una vista musical nueva guardada posteriormente. No restaurar la copia antigua sobre esa vista.
 - Dirección usa fuentes reales, ejemplos humanos, actividad/exposición/expresión disponible y energía/frases musicales; evita ciclos cortos.
 - Fijas: generales, detalles, pausas y paneos horizontales/verticales; móviles conservan el movimiento del operador.
-- Instrumentos/solos sólo se asocian con evidencia existente; no hay reconocimiento universal nuevo ni aceptación artística humana del tramo final.
+- **BLOCKED solos:** el análisis musical guardado tiene 1.337 beats y 38 secciones, pero **cero** eventos de instrumento; por eso el selector no puede priorizar solos. No hay aceptación artística humana del tramo final.
 
 ## Fluidez y pruebas
 - Edit muestra imagen guardada/indicador inmediatamente; apertura cancelable, metadatos y clips con precarga limitada.

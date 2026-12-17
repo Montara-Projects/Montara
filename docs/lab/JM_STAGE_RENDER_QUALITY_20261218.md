@@ -7,6 +7,7 @@
 - In the completed export, one 1440×1080 camera reached 6× framing. The cropped source was only about 240×180 pixels before being expanded to 1920×1080. A frame was inspected and is visibly blocky. The live plan has since received more human edits: 74 of 106 shots are now marked manual, including the inspected slot. Preserve those authored values unless the owner reviews a different framing.
 - The export chose a Sony reference for colour, but auto lighting cleared the measured positive brightness correction of the darker camera. The reference was selected correctly; the camera match was discarded.
 - An isolated, exact native renderer check of two adjacent real shots took 17.78 s and 9.21 s sequentially; starting both together took 42.65 s wall time. This small controlled comparison supports serial rendering for this Mac external volume, but does not predict the full 106-shot result.
+- The saved beat analysis has 1,337 beats and 38 section markers, but zero instrument-highlight events. The selector therefore has rhythm and energy evidence but no verified instrument lead for the requested solos. The existing six-source model is opt-in and is not installed in the current VM runtime; assigning a named musician to a solo without audio evidence would be guesswork.
 
 ## Candidate fixes in the Engine branch
 
