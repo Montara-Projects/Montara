@@ -2,9 +2,9 @@
 Actualizado: 18/12/2026. Rama `fix/jmlab-large-edit-plan-20261216`.
 
 ## Runtime LAB-JM
-- Último bundle portal/broker: **041a6ce21d1c3585519de41c68aad2723626c573**; VM encontrada detenida al revisar calidad el 18/12, sin arrancarla.
-- Engine API desplegado: **e23ad5bb476bfd22ac8da29edf774eee53e0f0ed**; candidato de calidad/rendimiento **c9a96b6ba576552ea2ad3388c02c4663038d0b40** en rama Engine.
-- Mixer: **f15ff91c1b80fc5f157099dcd9451d958d553ae6**; renderer nativo instalado **f79750d9836ab11874047361b720901620ff2dc2**, candidato nuevo aún no activado.
+- Último bundle portal/broker: **e71252325a55ae3718077222a7d4ce82a9b6ff7f**; VM existente arrancada, servicios LAB-JM activos y entrada HTTPS responde 302 hacia Google.
+- Engine API desplegado: **c9a96b6ba576552ea2ad3388c02c4663038d0b40**; proof/manifest y metadatos del montaje verificados durante activación.
+- Mixer: **f15ff91c1b80fc5f157099dcd9451d958d553ae6**; renderer nativo QA: **c9a96b6ba576552ea2ad3388c02c4663038d0b40**, vinculación conservada. El Companion Work sigue con su motor propio.
 - `main` remoto observado: **e708990a71926d35e5f908e5bfa007b544a43c21**. Cambios sólo en ramas/LAB-JM, sin fusión main/FER.
 
 ## Disponibilidad — 17/12, 20:55 UTC
@@ -12,7 +12,7 @@ Actualizado: 18/12/2026. Rama `fix/jmlab-large-edit-plan-20261216`.
 
 ## Montaje y conservación
 - **PASS:** sincronización silenciosa automática anterior, tres cámaras admitidas, sin anclaje manual; [evidencia](JM_AUTOMATIC_SILENT_SYNC_20261217.md).
-- **PASS:** 106 planos; primeros 71 humanos exactamente intactos y 35 finales aplicados por API privada con revisión exacta.
+- **PASS:** 106 planos; primeros 71 exactamente intactos respecto a la copia protegida. El plan actual incluye 74 ajustes humanos, también conservados durante el despliegue.
 - **PASS:** tiempos y sync_map conservados; project.json tiene una vista musical nueva guardada posteriormente. No restaurar la copia antigua sobre esa vista.
 - Dirección usa fuentes reales, ejemplos humanos, actividad/exposición/expresión disponible y energía/frases musicales; evita ciclos cortos.
 - Fijas: generales, detalles, pausas y paneos horizontales/verticales; móviles conservan el movimiento del operador.
@@ -30,11 +30,11 @@ Actualizado: 18/12/2026. Rama `fix/jmlab-large-edit-plan-20261216`.
 
 ## Calidad y tiempo del último MP4
 - **PASS diagnóstico:** 106/106 planos desde tres originales verificados, cero proxies; 528,30 s de vídeo, 3.191,76 s de exportación, 3.076,68 s en segmentos.
-- **PASS local candidato:** límite de zoom automático por píxeles, corrección de luz y lectura ordenada del disco externo; 40 pruebas Engine y 3 Companion. Dos planos aislados: 26,99 s serial frente a 42,65 s en paralelo; un trabajador Mac externo.
-- **PENDIENTE:** activar perfil nativo y prueba completa del objetivo de 20 min; planos humanos con zoom alto intactos. Push: selector compartido y loop musical ajustable ~30 s, pendiente.
+- **PASS desplegado y local QA:** límite de zoom para nuevas decisiones automáticas, corrección de luz y lectura ordenada del disco externo; 40 pruebas Engine Mac, 37 Linux y 3 Companion. Dos planos aislados: 26,99 s serial frente a 42,65 s en paralelo; un trabajador Mac externo.
+- **PENDIENTE:** nueva exportación de 106 planos y medición del objetivo de 20 min; recortes humanos altos intactos. Push: selector compartido y loop musical ajustable ~30 s, pendiente.
 
 ## Pendiente
 - **BLOCKED comprobación final en Brave real:** el control de pantalla devuelve tamaño 0×0; no certificar Play/edit HTTPS tras el último despliegue.
-- Disco original conectado y MP4 previo conservado; corrección de calidad aún no está en ese archivo. No requiere volver a vincular QA.
+- Disco original conectado y MP4 previo conservado; la mejora de luz sólo aparece en un nuevo render. QA enlazado y con motor compatible, sin reinstalación.
 - MAIN/FER, contratos Companion y DSP sin modificación; integración compartida y aceptación artística pendientes.
 - Informes: [editor y dirección](JM_EDITOR_DIRECTION_20261217.md), [calidad y tiempo](JM_STAGE_RENDER_QUALITY_20261218.md). Coordinación en #216.
