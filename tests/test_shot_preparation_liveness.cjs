@@ -74,3 +74,14 @@ test('reloading a tab keeps its navigation flow, while a fresh tab gets a new on
   assert.equal(result,saved?'existing-flow':'new-flow');
  }
 });
+
+
+test('loading a recovered project leaves its existing history entry intact',()=>{
+ const from=source.indexOf('  if (!showNavigating',source.indexOf('function show(id)'));
+ const block=source.slice(from,source.indexOf('  $$(".screen")',from));
+ for(const restoring of [true,false]){
+  const writes=[],history={state:{montaraFlow:'flow',montaraStep:'frames'},replaceState:()=>writes.push('replace'),pushState:()=>writes.push('push')};
+  vm.runInNewContext(block,{id:'making',showNavigating:false,recovery:{restoring},history,navigationFlow:'flow',state:{platform:'youtube',projectId:'p'},modeQuestion:'root',location:{href:'https://example.test'}});
+  assert.deepEqual(writes,restoring?[]:['push']);
+ }
+});

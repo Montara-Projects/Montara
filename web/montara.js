@@ -233,7 +233,7 @@ function show(id) {
   $('#steps [data-step=footage]').textContent=state.audioTask?'Audio':'Footage';
   $('#steps [data-step=making]').textContent=state.audioTask==='master'?'Master':'Edit';
   $$("[data-show-step]").forEach(b=>b.classList.toggle('on',b.dataset.showStep===id));
-  if (!showNavigating) {
+  if (!showNavigating && !recovery.restoring) {
     const entry = {...history.state, montaraStep:id, montaraFlow:navigationFlow,
       montaraPlatform:state.platform, montaraProject:state.projectId, montaraQuestion:modeQuestion, montaraMaster:state.audioTask==='master'?state.masterId:null};
     if (id === 'home' || history.state?.montaraFlow !== navigationFlow || history.state?.montaraStep === 'home' ||
