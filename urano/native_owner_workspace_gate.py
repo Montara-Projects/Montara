@@ -43,6 +43,7 @@ _MEDIA_BODY = {
     "/api/v1/wizard/prepare",
     "/api/v1/wizard/start",
     "/api/v1/wizard/heartbeat",
+    "/api/v1/wizard/recover-sync",
     "/api/v1/wizard/cancel",
     "/api/v1/wizard/review/replace",
     "/api/v1/wizard/review/render",

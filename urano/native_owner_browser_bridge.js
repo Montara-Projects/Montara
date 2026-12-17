@@ -15,7 +15,7 @@
     'api/v1/wizard/projects', 'api/v1/wizard/projects/new',
     'api/v1/wizard/projects/open', 'api/v1/wizard/projects/delete',
     'api/v1/wizard/draft', 'api/v1/wizard/prepare', 'api/v1/wizard/start',
-    'api/v1/wizard/cancel', 'api/v1/wizard/heartbeat', 'api/v1/wizard/status',
+    'api/v1/wizard/cancel', 'api/v1/wizard/heartbeat', 'api/v1/wizard/recover-sync', 'api/v1/wizard/status',
     'api/v1/captions/auto-read', 'api/v1/captions/auto-read/status',
     'api/v1/wizard/compose-base', 'api/v1/wizard/result', 'api/v1/wizard/compose',
     'api/v1/wizard/spherical-source-frame',

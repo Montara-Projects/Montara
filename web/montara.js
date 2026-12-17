@@ -63,6 +63,7 @@ const state = {
   branding: "montara",
   hasLogo: false,
   syncExcluded: new Set(),
+  automaticSyncReady: null,
 };
 
 const $ = (sel) => document.querySelector(sel);
@@ -85,7 +86,7 @@ async function api(path, body, extra = {}, waitedForCancel = false) {
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
     if (!waitedForCancel && data.error?.code === 'wizard_busy' &&
-        ['/wizard/projects/new','/wizard/prepare'].includes(path)) {
+        ['/wizard/projects/new','/wizard/prepare','/wizard/recover-sync'].includes(path)) {
       let previous = await api('/wizard/status');
       if (previous.status === 'cancelling') {
         toast('Stopping the previous preparation… Your saved project is safe.');
@@ -384,7 +385,7 @@ function resetFlow() {
   state.lastNativeJob=null;
   state.savedLocally = false;
   range.start = 0; range.end = null;
-  state.platform = null;state.audioTask=null;state.syncExcluded.clear();
+  state.platform = null;state.audioTask=null;state.syncExcluded.clear();state.automaticSyncReady=null;
   $('#stageAudioOnly').checked=false;$('#fullSessionOn').checked=false;chooseQuestion('root',false);
   state.files.forEach(releaseCameraAudioPreview);
   const player=$('#rangeAudio');
@@ -1045,7 +1046,7 @@ function fileRow(f, typed = false) {
     <li>
       <span class="kind ${f.kind}">${fileLabel(f)}</span>
       <span class="name" title="${escapeHtml(f.name)}">${escapeHtml(f.name)}</span>
-      <span class="state">${f.kind === "uploading" ? (f.phase ? escapeHtml(f.phase) + " " : "") + Math.round(f.progress * 100) + "%" + uploadEta(f) : state.syncExcluded.has(f.path) ? "No sync" : f.usage === "asset" ? "Ready" : f.small && f.kind === "video" ? "Ready · small version" : f.preview ? "Ready · preview" : f.small ? "Ready · lossless" : f.kind === "error" ? escapeHtml(f.error) : f.kind === "ignored" ? escapeHtml(f.reason || "not used") : "Ready"}</span>
+      <span class="state">${f.kind === "uploading" ? (f.phase ? escapeHtml(f.phase) + " " : "") + Math.round(f.progress * 100) + "%" + uploadEta(f) : state.syncExcluded.has(f.path) ? "No sync" : f.usage === "asset" ? "Ready" : f.automaticallySynced ? "Synced automatically" : f.small && f.kind === "video" ? "Ready · small version" : f.preview ? "Ready · preview" : f.small ? "Ready · lossless" : f.kind === "error" ? escapeHtml(f.error) : f.kind === "ignored" ? escapeHtml(f.reason || "not used") : "Ready"}</span>
       <button class="remove" data-remove-file="${f.id}" type="button" aria-label="Remove ${escapeHtml(f.name)}" title="Remove">×</button>
       ${f.recoveredFrom ? `<span class="source-note">Recovered video adopted automatically; original ${escapeHtml(f.recoveredFrom)} preserved.</span>` : ''}
       ${f.diagnosis?.status === 'damaged' ? `<span class="source-note">Local diagnosis: ${f.diagnosis.reason === 'missing_index' ? 'Missing video index. A compatible reference recording is needed.' : 'Possible damaged container.'} Original preserved.</span><button type="button" class="link" data-repair-video="${f.id}">Repair video</button>` : ''}
@@ -1053,8 +1054,8 @@ function fileRow(f, typed = false) {
       ${f.wholeFile && f.kind === "error" ? `<button class="link whole" data-upload-whole="${f.id}" type="button">Upload the whole file (${(f.wholeFile.size / 1e9).toFixed(1)} GB)</button>` : ""}
       ${state.platform === 'youtube' && !state.audioTask && f.kind === 'uploading' && !isAudioEntry(f) ? `<label class="track-type">Camera type <select data-pending-camera="${f.id}" aria-label="Camera type for ${escapeHtml(f.name)}"><option value="">Automatic</option>${[['auto','Automatic'],['360','360'],['fixed','Fixed camera'],['moving','Moving camera']].map(([value,label])=>`<option value="${value}" ${f.cameraType===value?'selected':''}>${label}</option>`).join('')}</select></label>` : ''}
       ${state.platform === 'youtube' && f.kind === 'video' && !isSphere(f) ? `<label class="track-type">Use as <select data-video-usage="${f.id}" aria-label="Use for ${escapeHtml(f.name)}"><option value="camera" ${!['filler','asset'].includes(f.usage) ? 'selected' : ''}>Camera</option><option value="filler" ${f.usage === 'filler' ? 'selected' : ''}>Insert · optional, no sync</option><option value="asset" ${f.usage === 'asset' ? 'selected' : ''}>Asset / logo · keep out of montage</option></select></label>` : ''}
-      ${state.syncExcluded.has(f.path) ? '<span class="source-note">Camera kept in this project. Timing is not verified yet; match a visible event to the master timeline.</span>' : ''}
-      ${state.syncExcluded.has(f.path) && f.syncClipId ? syncTimingControls(f) : ''}
+      ${state.syncExcluded.has(f.path) ? `<span class="source-note">This camera is saved. Montara checks its recording time and matches its movement automatically.</span><button type="button" data-auto-sync="${f.id}">Retry automatic sync</button>` : ''}
+      ${f.syncClipId ? syncTimingControls(f) : ''}
 
       ${f.path && (f.kind === "master" || f.kind === "songs") && state.audioTask !== 'master' ? `<span class="track-audition"><button type="button" data-audition="${f.id}" aria-pressed="false" aria-label="Listen to ${escapeHtml(f.name)} for 12 seconds">▶ Listen 12 s</button><button type="button" data-audition-next="${f.id}" aria-label="Listen to another part of ${escapeHtml(f.name)}">Another part</button></span>` : ""}
       ${typed && (f.kind === "master" || f.kind === "songs") ? TrackTypes.controls(f.name) : ""}
@@ -1063,8 +1064,8 @@ function fileRow(f, typed = false) {
 }
 function syncTimingControls(file) {
   const references = videos().filter(other=>other!==file && other.syncClipId && !state.syncExcluded.has(other.path));
-  return `<details class="source-note sync-timing"><summary>Synchronize without audio</summary>
-    <p>Compare the same visible event in both cameras. Adjust the times, load the frames and confirm only when they match.</p>
+  return `<details class="source-note sync-timing"><summary>Advanced: adjust synchronization manually</summary>
+    <p>Optional correction if the automatic result needs adjustment. Compare the same event in both cameras before saving.</p>
     <label>This camera time (seconds)<input type="number" min="0" step="0.04" value="1" data-sync-camera="${file.id}"></label>
     <label>Reference camera<select data-sync-reference="${file.id}">${references.map(other=>`<option value="${escapeHtml(other.syncClipId)}">${escapeHtml(other.name)}</option>`).join('')}</select></label>
     <label>Reference camera time (seconds)<input type="number" min="0" step="0.04" value="${Math.max(1,-(references[0]?.syncOffsetSec || 0)+1).toFixed(4)}" data-sync-reference-time="${file.id}"></label>
@@ -1073,6 +1074,9 @@ function syncTimingControls(file) {
     <label>Master time (seconds)<input type="number" min="0" step="0.01" data-sync-master="${file.id}"></label>
     <button type="button" data-sync-confirm="${file.id}">Confirm matching event</button></details>`;
 }
+document.addEventListener('click', event=>{
+  if(event.target.closest('[data-auto-sync]'))void synchronizeCamerasAutomatically().catch(fail);
+});
 document.addEventListener('change', event => {
   const select=event.target.closest('[data-sync-reference]');
   if(!select)return;
@@ -1263,7 +1267,7 @@ function renderFiles() {
   if (!audioOnly() && state.branding === "mine" && !state.hasLogo) { hint = "Choose your logo, or pick another option."; ready = false; }
   $("#footageHint").textContent = hint;
   $("#continueFootage").disabled = !ready;
-  $("#continueFootage").textContent=state.platform==='youtube' && videos().some(file=>file.syncPending)?'Resolve camera timing':'Continue';
+  $("#continueFootage").textContent=state.platform==='youtube' && videos().some(file=>file.syncPending)?'Synchronize cameras automatically':'Continue';
   if (state.platform === "show") renderShowInput();
 }
 
@@ -2403,7 +2407,7 @@ async function saveCameras() {
   if(state.platform==='youtube')await api("/settings/video-light",{project_id:state.projectId,enabled:true});
   const priorEdit=project.settings?.edit || {};
   const types=Object.fromEntries(cameras.map(f=>[f.path,cameraTypeOf(f)]));
-  const priorTypes=Object.fromEntries(cameras.map(f=>[f.path,priorEdit.camera_types?.[f.path] ||
+  const priorTypes=Object.fromEntries(cameras.map(f=>[f.path,priorEdit.camera_type_modes?.[f.path] || priorEdit.camera_types?.[f.path] ||
     (isSphere(f)?'360':(priorEdit.camera_roles?.[f.path] || project.inputs.videos.find(v=>v.path===f.path)?.camera_role)==='fixed_rear'?'fixed':'moving')]));
   if(JSON.stringify(types)!==JSON.stringify(priorTypes))await api('/settings/camera-types',{project_id:state.projectId,camera_types:types});
   const flat = cameras.filter((f) => !isSphere(f) && f.usage !== "filler");
@@ -2411,7 +2415,7 @@ async function saveCameras() {
   if(flat.some(f=>subjects[f.path] !== (priorEdit.camera_subjects?.[f.path] || 'general')))
     await api('/settings/camera-subjects',{camera_subjects:subjects});
   const roles = Object.fromEntries(flat.filter(f=>cameraTypeOf(f)!=='auto').map((f) => [f.path, state.roles[f.path] || (f.cameraType==='fixed' ? 'fixed_rear' : f.cameraType==='moving' ? 'handheld' : guessRole(f))]));
-  if(flat.some(f=>roles[f.path] !== (priorEdit.camera_roles?.[f.path] || project.inputs.videos.find(v=>v.path===f.path)?.camera_role || guessRole(f))))
+  if(flat.filter(f=>cameraTypeOf(f)!=='auto').some(f=>roles[f.path] !== (priorEdit.camera_roles?.[f.path] || project.inputs.videos.find(v=>v.path===f.path)?.camera_role || guessRole(f))))
     await api('/settings/camera-roles',{camera_roles:roles});
   for (const file of cameras.filter(isSphere)) {
     const views = state.viewpoints[file.path] || {};
@@ -2621,8 +2625,25 @@ async function resumePendingCameraTiming() {
   const sync=await api('/artifacts/sync');
   const pending=updateCameraTiming(videos(),sync);
   if(!pending.length)return false;
-  showCameraTiming(pending);
-  return true;
+  return !(await synchronizeCamerasAutomatically());
+}
+let automaticSyncPromise=null;
+function synchronizeCamerasAutomatically(){
+  if(automaticSyncPromise)return automaticSyncPromise;
+  automaticSyncPromise=(async()=>{
+    const generation=beginWork();
+    show('making');setProgress(0,'Synchronizing cameras automatically…','Checking recording times and matching motion.');
+    await workRequest(generation,'/wizard/recover-sync',{project_id:state.projectId,page_id:pageWork.id});
+    followPageWork(state.projectId);
+    await waitFor(s=>['waiting_choice','waiting_sync'].includes(s.status),generation);
+    const pending=updateCameraTiming(videos(),await api('/artifacts/sync'));checkWork(generation);
+    if(pending.length){showCameraTiming(pending);return false;}
+    state.automaticSyncReady=state.projectId;
+    renderFiles();show('footage');queueRecoverySave('footage');
+    toast('All cameras synchronized automatically. Ready to build the edit.');
+    return true;
+  })().finally(()=>{automaticSyncPromise=null;});
+  return automaticSyncPromise;
 }
 function updateCameraTiming(selected,sync) {
   const review=SyncSelection.review(selected,sync.clips,{end:sync.master_duration_sec || Infinity});
@@ -2630,6 +2651,7 @@ function updateCameraTiming(selected,sync) {
     const entry=Object.entries(sync.clips || {}).find(([,clip])=>[clip.source_path,clip.path].includes(file.path));
     file.syncClipId=entry?.[0];
     file.syncOffsetSec=entry?.[1]?.offset_sec;
+    file.automaticallySynced=entry?.[1]?.non_audio_sync_verified===true;
     file.syncPending=review.uncertain.includes(file) || review.silent.includes(file);
     if(file.syncPending)state.syncExcluded.add(file.path);else state.syncExcluded.delete(file.path);
   }
@@ -2637,18 +2659,25 @@ function updateCameraTiming(selected,sync) {
 }
 function showCameraTiming(pending) {
   stopPolling();renderFiles();show('footage');queueRecoverySave('footage');
-  const details=document.querySelector(`[data-sync-confirm="${pending[0].id}"]`)?.closest('details');
-  if(details){details.open=true;details.scrollIntoView({block:'center'});}
-  toast(`Confirm camera timing before building the edit: ${pending.map(file=>file.name).join(', ')}`);
+  toast(`Automatic sync could not yet verify ${pending.map(file=>file.name).join(', ')}. The cameras remain saved; retry automatic sync.`);
 }
 
 async function prepareStageSources(generation, input, name) {
   // The editor decides from audio evidence, not from filenames or manual searching.
   // Only explicitly selected fillers may appear without an audio match.
   await saveFillerRoles(input);
-  const preparation = await workRequest(generation,'/wizard/prepare',{name,platform:'youtube',project_id:state.projectId,page_id:pageWork.id,...input});
-  followPageWork(state.projectId || preparation.project_id || preparation.project_path);
-  await waitFor(s=>['waiting_choice','done'].includes(s.status),generation);
+  let alreadyPrepared=false;
+  if(state.automaticSyncReady===state.projectId){
+    const project=await api('/project');checkWork(generation);
+    const registered=(project.inputs?.videos || []).map(file=>file.path);
+    alreadyPrepared=project.stages?.ingest?.status==='done' && project.stages?.sync?.status==='done' &&
+      project.inputs?.master?.path===input.master && registered.length===input.videos.length && input.videos.every(path=>registered.includes(path));
+  }
+  if(!alreadyPrepared){
+    const preparation = await workRequest(generation,'/wizard/prepare',{name,platform:'youtube',project_id:state.projectId,page_id:pageWork.id,...input});
+    followPageWork(state.projectId || preparation.project_id || preparation.project_path);
+    await waitFor(s=>['waiting_choice','done'].includes(s.status),generation);
+  }
   let sync=await api('/artifacts/sync');checkWork(generation);
   const selected=videos().filter(f=>input.videos.includes(f.path));
   const review=SyncSelection.review(selected,sync.clips,{end:sync.master_duration_sec || Infinity});
@@ -4126,7 +4155,7 @@ function fail(error) {
   if(error.code==='camera_sync_required'){
     void api('/artifacts/sync').then(sync=>{
       const pending=updateCameraTiming(videos(),sync);
-      if(pending.length)showCameraTiming(pending);
+      if(pending.length)void synchronizeCamerasAutomatically().catch(next=>{next.code=null;fail(next);});
       else {error.code=null;fail(error);}
     }).catch(()=>{error.code=null;fail(error);});
     return;
@@ -4249,11 +4278,13 @@ if(savedEdit?.project){
         const clip=Object.values(syncSnapshot.clips || {}).find(item=>[item.source_path,item.path].includes(camera.path));
         camera.syncClipId=clip?.clip_id;
         camera.syncOffsetSec=clip?.offset_sec;
+        camera.automaticallySynced=clip?.non_audio_sync_verified===true;
         camera.syncPending=review.silent.includes(camera) || review.uncertain.includes(camera);
         if(camera.syncPending)state.syncExcluded.add(camera.path);
         else state.syncExcluded.delete(camera.path);
       }
     }
+    if(!serverVideos.some(file=>file.syncPending) && serverVideos.some(file=>file.automaticallySynced))state.automaticSyncReady=state.projectId;
     if(Number(wizard.reel_duration_sec)>0){$('#reelDuration').value=wizard.reel_duration_sec;$('#reelDurationOut').textContent=wizard.reel_duration_sec+' s';}
     const savedFormat=({'mix_vertical_horizontal':'mix',mix:'16:9'})[wizard.reel_aspect] || wizard.reel_aspect;
     for(const radio of $$('input[name=format]'))radio.checked=radio.value===savedFormat;
@@ -4283,7 +4314,9 @@ if(savedEdit?.project){
       $('#modeLabel').textContent=MODES[state.platform];
       $('#durationRow').hidden=state.platform!=='reel';$('#formatRow').hidden=state.platform!=='reel';
       $('#sampleNote').hidden=true;$('#restoreNote').hidden=true;
-      recovery.restoring=false;show('footage');renderFiles();watchCompanion();return;
+      recovery.restoring=false;show('footage');renderFiles();watchCompanion();
+      if(state.platform==='youtube' && videos().some(file=>file.syncPending))await synchronizeCamerasAutomatically();
+      return;
     }
     // Restore a valid saved phase without starting Make or repeating a render.
     renderFiles();

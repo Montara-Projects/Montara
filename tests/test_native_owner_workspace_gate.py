@@ -63,6 +63,7 @@ class NativeOwnerWorkspaceRouteTests(unittest.TestCase):
             return jsonify(ok=True)
 
         @app.post("/api/v1/wizard/heartbeat")
+        @app.post("/api/v1/wizard/recover-sync")
         @app.post("/api/v1/wizard/cancel")
         @app.post("/api/v1/stages/sync/compare")
         def page_work():
@@ -98,7 +99,7 @@ class NativeOwnerWorkspaceRouteTests(unittest.TestCase):
         return folder
 
     def test_page_lifecycle_cannot_select_another_owner_project(self):
-        for route in ("/api/v1/wizard/heartbeat", "/api/v1/wizard/cancel", "/api/v1/stages/sync/compare"):
+        for route in ("/api/v1/wizard/heartbeat", "/api/v1/wizard/recover-sync", "/api/v1/wizard/cancel", "/api/v1/stages/sync/compare"):
             body = {"project_id": str(self.a_old), "page_id": "12345678-1234-1234-1234-123456789abc"}
             self.assertEqual(self.client.post(route, json=body).status_code, 200)
             body["project_id"] = str(self.b_private)
