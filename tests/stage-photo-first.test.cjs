@@ -14,3 +14,16 @@ test('a prepared picture is never delayed by a video fetch',async()=>{
  await prepare(fig,{thumbnail:'a.jpg',preview_ready:true});
  assert.equal(fig.dataset.prepared,'a.mp4');assert.equal(videos,1);
 });
+
+
+test('a recovered picture clears its stale failure message and blank cancellation is not a failure',()=>{
+ const a=source.indexOf('      img.onload=()=>{',source.indexOf('async function updateFrames('));
+ const b=source.indexOf('      img.hidden = false;',a);
+ const hint={textContent:'Picture unavailable · Edit to retry',hidden:false},removed=[];
+ const img={dataset:{},getAttribute:()=>null},fig={classList:{remove:value=>removed.push(value)}},thumb={querySelector:()=>hint};
+ vm.runInNewContext(source.slice(a,b),{img,fig,thumb,item:{thumbnail:'ready.jpg'}});
+ img.onload();assert.equal(hint.hidden,true);assert.equal(img.dataset.loadedThumbnail,'ready.jpg');
+ img.onerror({isTrusted:true});assert.equal(hint.hidden,true);
+ img.onerror({isTrusted:false});assert.equal(hint.hidden,false);
+ assert.equal(hint.textContent,'Picture unavailable · Edit to retry');
+});

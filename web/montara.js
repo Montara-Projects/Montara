@@ -3201,11 +3201,21 @@ async function updateFrames(first,index) {
     const type=item.camera_type || (item.pose && Object.keys(item.pose).length?"360":"moving");
     const label = `${{fixed:"Fixed",moving:"Moving","360":"360"}[type]}${type==="360" && landmark?" · "+landmark:""}`;
     if (item.thumbnail && img.dataset.reviewThumbnail !== item.thumbnail) {
-      img.src=''; // Cancel prior Owner blob resolution before changing shot.
+      if(img.dataset.reviewThumbnail)img.src=''; // Cancel a prior Owner resolution, not an empty new image.
       img.dataset.reviewThumbnail=item.thumbnail;
       fig.classList.add('loading-picture');
-      img.onload=()=>fig.classList.remove('loading-picture');
-      img.onerror=()=>{fig.classList.remove('loading-picture');const hint=thumb.querySelector('.hover-status');hint.textContent='Picture unavailable · Edit to retry';hint.hidden=false;};
+      img.onload=()=>{
+        fig.classList.remove('loading-picture');img.dataset.loadedThumbnail=item.thumbnail;
+        const hint=thumb.querySelector('.hover-status');
+        if(hint.textContent.startsWith('Picture unavailable'))hint.hidden=true;
+      };
+      img.onerror=event=>{
+        // Clearing a native src is not a failed private image request.
+        // Owner reports an actual authenticated-fetch failure with its own event.
+        if(event.isTrusted && !img.getAttribute('src'))return;
+        fig.classList.remove('loading-picture');const hint=thumb.querySelector('.hover-status');
+        hint.textContent='Picture unavailable · Edit to retry';hint.hidden=false;
+      };
       img.hidden = false;
       if(!stage||!fig.hidden){if(frameThumbObserver) frameThumbObserver.observe(img);
       else {img.src=item.thumbnail;img.dataset.loadedThumbnail=item.thumbnail;}}
