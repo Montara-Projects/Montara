@@ -1067,12 +1067,18 @@ function syncTimingControls(file) {
     <p>Compare the same visible event in both cameras. Adjust the times, load the frames and confirm only when they match.</p>
     <label>This camera time (seconds)<input type="number" min="0" step="0.04" value="1" data-sync-camera="${file.id}"></label>
     <label>Reference camera<select data-sync-reference="${file.id}">${references.map(other=>`<option value="${escapeHtml(other.syncClipId)}">${escapeHtml(other.name)}</option>`).join('')}</select></label>
-    <label>Reference camera time (seconds)<input type="number" min="0" step="0.04" value="1" data-sync-reference-time="${file.id}"></label>
+    <label>Reference camera time (seconds)<input type="number" min="0" step="0.04" value="${Math.max(1,-(references[0]?.syncOffsetSec || 0)+1).toFixed(4)}" data-sync-reference-time="${file.id}"></label>
     <button type="button" data-sync-compare="${file.id}" ${references.length?'':'disabled'}>Compare frames</button>
     <div class="sync-frame-pair" data-sync-frames="${file.id}" role="status"></div>
     <label>Master time (seconds)<input type="number" min="0" step="0.01" data-sync-master="${file.id}"></label>
     <button type="button" data-sync-confirm="${file.id}">Confirm matching event</button></details>`;
 }
+document.addEventListener('change', event => {
+  const select=event.target.closest('[data-sync-reference]');
+  if(!select)return;
+  const reference=videos().find(file=>file.syncClipId===select.value);
+  document.querySelector(`[data-sync-reference-time="${select.dataset.syncReference}"]`).value=Math.max(1,-(reference?.syncOffsetSec || 0)+1).toFixed(4);
+});
 document.addEventListener('click', async event => {
   const button = event.target.closest('[data-sync-compare]');
   if (!button) return;
@@ -2605,6 +2611,7 @@ function updateCameraTiming(selected,sync) {
   for (const file of selected) {
     const entry=Object.entries(sync.clips || {}).find(([,clip])=>[clip.source_path,clip.path].includes(file.path));
     file.syncClipId=entry?.[0];
+    file.syncOffsetSec=entry?.[1]?.offset_sec;
     file.syncPending=review.uncertain.includes(file) || review.silent.includes(file);
     if(file.syncPending)state.syncExcluded.add(file.path);else state.syncExcluded.delete(file.path);
   }
@@ -4223,6 +4230,7 @@ if(savedEdit?.project){
       for(const camera of serverVideos){
         const clip=Object.values(syncSnapshot.clips || {}).find(item=>[item.source_path,item.path].includes(camera.path));
         camera.syncClipId=clip?.clip_id;
+        camera.syncOffsetSec=clip?.offset_sec;
         camera.syncPending=review.silent.includes(camera) || review.uncertain.includes(camera);
         if(camera.syncPending)state.syncExcluded.add(camera.path);
         else state.syncExcluded.delete(camera.path);
