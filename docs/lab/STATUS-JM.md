@@ -1,9 +1,9 @@
 # STATUS — laboratorio Chema / JM
-Actualizado: 16/12/2026. Rama `fix/jmlab-large-edit-plan-20261216`.
+Actualizado: 17/12/2026. Rama `fix/jmlab-large-edit-plan-20261216`.
 
 ## Runtime LAB-JM
-- Portal/broker/frontend activo: **96b7bf7b3026d8d72d991fc3b6ca07c45dae7abe**.
-- Engine API: **f7d130e05750a5b69cc72835af6ff9f30b7f6781**, rama `fix/silent-camera-sync-20261216`.
+- Portal/broker/frontend activo: **0b6b09a49af59d6d5928ee832d33627c355c2949**.
+- Engine API: **a73ba2ff09715bfe0e06b214eb6603c43258d928**, rama `fix/silent-camera-sync-20261216`.
 - Renderer nativo aprobado **f79750d9836ab11874047361b720901620ff2dc2**: core byte a byte y receta verificados; sin nuevo instalador.
 - Cambios publicados en ramas y activados sólo en LAB-JM; no representan integración en main.
 
@@ -20,11 +20,13 @@ Actualizado: 16/12/2026. Rama `fix/jmlab-large-edit-plan-20261216`.
 - Proxy de la cámara sin sonido recuperado como tercera cámara registrada; no se volvió a subir el original.
 - Reloj del original inválido y coincidencia visual insuficiente: sincronización real pendiente de confirmar un instante común.
 - Detección geométrica de cámaras fijas; ajustes existentes de movimientos y rotación de intérpretes activados.
-- Planes y proyectos guardados mantienen sus SHA durante ambas activaciones. Sin reconstrucción ni render nuevo.
+- Fallo tardío de cobertura: Stage continuaba con una cámara inestable. Ahora frontend y API requieren resolverla antes de construir/exportar; guardia de cobertura conservada.
+- Comparador privado de dos fotogramas registrados, sin confirmar automáticamente el desfase. Prueba con proxies reales: 0,341 s /42.319 B JPEG; metadatos idénticos.
+- Planes y proyectos guardados mantienen sus SHA durante activación. Sin reconstrucción ni render nuevo.
 - Los proxies permiten continuar sin el disco; exportación con originales requiere recuperarlos.
 
 ## Validación y límites
-- Linux: **176 Engine +19 Montara /23 subpruebas PASS**. Mac: 18 pruebas dirigidas Engine PASS; JavaScript: **12 PASS**.
+- Linux: **178 Engine +20 Montara /23 subpruebas PASS**. Mac: 15 pruebas dirigidas Engine PASS; JavaScript: **13 PASS**.
 - Incluye abandono de página, recolección del proceso cancelado, aislamiento por proyecto y rechazo de rutas no admitidas.
 - Portal y broker finales comprobados activos y en el mismo bundle; rollback de configuraciones y snapshot consistente del ledger disponibles.
 - Sin nuevo `e2e_journey.py` ni aceptación completa de cierre/reapertura en Brave; no certificar E2E.
