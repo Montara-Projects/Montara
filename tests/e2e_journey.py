@@ -90,6 +90,11 @@ def journey(page, url: str, mode: str, media: Path, out: Path) -> dict:
             accepted_originals = []
 
             def approve_test_original(dialog):
+                # The journey intentionally reloads and navigates a saved edit.
+                # Accept only that navigation notice; upload consent stays strict.
+                if dialog.type == "beforeunload":
+                    dialog.accept()
+                    return
                 assert dialog.type == "confirm", f"Unexpected upload dialog: {dialog.type}"
                 assert "For testing only: upload the ORIGINAL video" in dialog.message, dialog.message
                 assert "server storage" in dialog.message, dialog.message
