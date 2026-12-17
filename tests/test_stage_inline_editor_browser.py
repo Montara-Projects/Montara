@@ -10,7 +10,7 @@ def test_one_viewport_one_transport_and_explicit_saved_view(tmp_path):
     subprocess.run(['ffmpeg','-v','error','-f','lavfi','-i','testsrc2=s=320x180:r=25:d=2','-f','lavfi','-i','sine=f=440:d=2','-c:v','libx264','-pix_fmt','yuv420p','-c:a','aac','-threads','1','-shortest',str(video)],check=True)
     subprocess.run(['ffmpeg','-v','error','-i',str(video),'-frames:v','1','-threads','1',str(frame)],check=True)
     source=(ROOT/'web/cut-editor.js').read_text()
-    editor=source[source.index('async function openMusicShot('):source.index("document.addEventListener('montara:show-scene'")]
+    editor=source[source.index('const musicShotWarm='):source.index("document.addEventListener('montara:show-scene'")]
     flat=(ROOT/'web/flat-camera.js').read_text()
     css=(ROOT/'web/montara.css').read_text()
     doc={'choices':[{'label':'Moving camera','kind':'moving','source_path':'camera-a','spherical':False,'framing':{'zoom':2,'x':.5,'y':.5}},
@@ -19,6 +19,7 @@ def test_one_viewport_one_transport_and_explicit_saved_view(tmp_path):
          'draft_preview':True,'stabilization_supported':True,'project_id':'synthetic','revision':'a'*20,'saved_views':[]}
     bootstrap="""
       const $=s=>document.querySelector(s);
+      const state={projectId:'synthetic'},work={generation:1};let musicShotOpening=false;
       const musicTimeline={fps:30,shots:[{index:0,start:0,end:2}]};
       const api=async()=>structuredClone(TEST_DOC);
       function makeCutTrack(){const d=document.createElement('div');d.innerHTML='<strong>Video cuts</strong><div class="cut-scroll"><div class="cut-bed"></div></div>';return d;}
@@ -73,4 +74,25 @@ def test_one_viewport_one_transport_and_explicit_saved_view(tmp_path):
         dialog.get_by_role('button',name='Cancel').click()
         dialog.wait_for(state='detached')
         assert not errors,errors
+        browser.close()
+
+
+def test_cancel_during_metadata_load_does_not_block_opening_another_shot():
+    source=(ROOT/'web/cut-editor.js').read_text()
+    editor=source[source.index('const musicShotWarm='):source.index("document.addEventListener('montara:show-scene'")]
+    bootstrap="""
+      const state={projectId:'synthetic'},work={generation:1};let musicShotOpening=false;
+      const musicTimeline=null;let calls=0;
+      const $=s=>document.querySelector(s),toast=()=>{};
+      const api=()=>{calls++;return new Promise(()=>{});};
+    """
+    with sync_playwright() as pw:
+        browser=pw.chromium.launch(executable_path=os.environ.get('MONTARA_TEST_CHROMIUM'),headless=True)
+        page=browser.new_page();page.set_content('<div id="frameGrid"></div><p id="musicCutStatus"></p>')
+        page.add_script_tag(content=bootstrap+editor)
+        page.evaluate('void openMusicShot(0)')
+        page.get_by_role('button',name='Cancel').click()
+        page.evaluate('void openMusicShot(1)')
+        assert page.locator('dialog[open]').count()==1
+        assert page.evaluate('calls')==2
         browser.close()

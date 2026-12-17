@@ -834,3 +834,6 @@ main:has(#sessionReview:not([hidden])){max-width:1560px;padding-inline:clamp(20p
 .sync-frame-pair figure { margin:0; min-width:0; }
 .sync-frame-pair img { display:block; width:100%; height:auto; }
 .sync-frame-pair figcaption { font-size:12px; overflow-wrap:anywhere; }
+
+.music-shot-loading-status::before,.updating-shot .hover-status::before{content:'';display:inline-block;width:.8em;height:.8em;margin-right:.55em;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;vertical-align:-.1em;animation:spin .7s linear infinite}
+.frame.loading-picture .spin{display:block}

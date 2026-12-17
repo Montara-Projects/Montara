@@ -3050,7 +3050,7 @@ const frameThumbObserver = typeof IntersectionObserver === 'function'
       }
     },{rootMargin:'250px 0px'}) : null;
 let musicShotOpening=false;
-const stageMediaReady=(item)=>item.thumbnail_status==='failed' || Boolean(item.thumbnail && (item.preview_ready||item.preview_error));
+const stageMediaReady=(item)=>item.thumbnail_status==='failed' || Boolean(item.thumbnail);
 function stageReadyPrefix(items){
   let count=0;
   for(let i=0;i<items.length;i+=3){
@@ -3079,21 +3079,22 @@ function waitCardMedia(element,source,isVideo){
 }
 async function prepareStageCard(fig,item){
   const thumb=fig.querySelector('.thumb'),img=thumb.querySelector('img'),video=thumb.querySelector('video');
-  if(item.thumbnail_status==='failed'||item.preview_error){fig.dataset.prepared='error';return;}
+  if(item.thumbnail_status==='failed'){fig.dataset.prepared='error';return;}
   if(fig.dataset.prepared===thumb.dataset.preview)return;
-  // Both files must actually reach the browser before the card is published.
-  const [photo,motion]=await Promise.all([
-    img.complete&&img.naturalWidth>0&&img.dataset.loadedThumbnail===item.thumbnail
-      ? true : waitCardMedia(img,item.thumbnail,false),
-    video.dataset.loadedPreview===thumb.dataset.preview&&video.readyState>=2
-      ? true : waitCardMedia(video,thumb.dataset.preview,true)
-  ]);
+  const photo=img.complete&&img.naturalWidth>0&&img.dataset.loadedThumbnail===item.thumbnail
+    ? true : await waitCardMedia(img,item.thumbnail,false);
   if(photo)img.dataset.loadedThumbnail=item.thumbnail;
-  if(motion)video.dataset.loadedPreview=thumb.dataset.preview;
-  fig.dataset.prepared=photo&&motion?thumb.dataset.preview:'error';
-  if(!photo||!motion){
+  fig.dataset.prepared=photo?thumb.dataset.preview:'error';
+  if(!photo){
     const status=thumb.querySelector('.hover-status');
-    status.textContent='Preview unavailable · Edit to retry';status.hidden=false;
+    status.textContent='Picture unavailable · Edit to retry';status.hidden=false;
+  }
+  // The saved picture is immediately usable. Video preparation must not
+  // hold the whole review hostage or hide pictures on the next poll.
+  if(item.preview_ready && video.dataset.loadedPreview!==thumb.dataset.preview){
+    void waitCardMedia(video,thumb.dataset.preview,true).then(ready=>{
+      if(ready)video.dataset.loadedPreview=thumb.dataset.preview;
+    });
   }
 }
 let framesRequest=null;
@@ -3129,12 +3130,9 @@ async function updateFrames(first,index) {
     Boolean(item.thumbnail && (item.preview_ready || item.preview_error));
   let pending = all.filter(item => !settled(item)).length;
   if (stage && !partial) {
-    const prefix=stageReadyPrefix(all);
-    const existing=$("#frameGrid").children.length;
-    const hasHidden=[...$("#frameGrid").children].some(fig=>fig.hidden);
-    // One group at a time, even if every preview was recovered from cache.
-    items=all.slice(0,Math.max(existing,Math.min(prefix,existing+(hasHidden?0:3))));
-    pending=all.length-items.length;
+    // Publish the saved edit at once; only visible pictures are downloaded.
+    // A 106-shot edit must not wait through 35 twelve-second batches.
+    pending=all.filter(item=>!stageMediaReady(item)).length;
   } else if (!stage && !partial) {
     let ready = 0;
     for (let start=0;start<all.length;start+=3) {
@@ -3157,7 +3155,7 @@ async function updateFrames(first,index) {
   if(!partial)for(const figure of grid.children)if(Number(figure.dataset.index)>=all.length)figure.remove();
   if (!partial && grid.children.length !== items.length) {
     grid.insertAdjacentHTML("beforeend", items.filter(item=>!grid.querySelector(`[data-index="${item.index}"]`)).map((item) => `
-      <figure class="frame" ${stage?"hidden":""} data-index="${item.index}">
+      <figure class="frame" data-index="${item.index}">
         <div class="thumb" tabindex="0" aria-label="Preview shot ${item.index + 1}"><img alt="" hidden><video muted playsinline loop preload="none" hidden></video><span class="spin"></span><span class="hover-status" role="status" hidden></span></div><div class="frame-actions"><button class="btn ghost small swap">Swap</button><button class="btn ghost small shot-edit">Edit</button></div>
         <figcaption><b>${String(item.index + 1).padStart(2, "0")}</b> <span class="src"></span> <span class="dur"></span></figcaption>
       </figure>`).join(""));
@@ -3201,8 +3199,11 @@ async function updateFrames(first,index) {
     if (item.thumbnail && img.dataset.reviewThumbnail !== item.thumbnail) {
       img.src=''; // Cancel prior Owner blob resolution before changing shot.
       img.dataset.reviewThumbnail=item.thumbnail;
+      fig.classList.add('loading-picture');
+      img.onload=()=>fig.classList.remove('loading-picture');
+      img.onerror=()=>{fig.classList.remove('loading-picture');const hint=thumb.querySelector('.hover-status');hint.textContent='Picture unavailable · Edit to retry';hint.hidden=false;};
       img.hidden = false;
-      if(!stage||!fig.hidden){if(frameThumbObserver&&!stage) frameThumbObserver.observe(img);
+      if(!stage||!fig.hidden){if(frameThumbObserver) frameThumbObserver.observe(img);
       else {img.src=item.thumbnail;img.dataset.loadedThumbnail=item.thumbnail;}}
       swapping.delete(item.index);
       fig.querySelector(".src").textContent = label;
@@ -3219,32 +3220,12 @@ async function updateFrames(first,index) {
     fig.querySelector(".swap").disabled = item.candidate_count !== undefined && item.candidate_count < 2;
   }
   if(stage && !partial){
-    // Previously published cards remain interactive while the next group
-    // loads. Stop admitting more downloads while the user is editing.
-    const changed=items.find(item=>{
-      const fig=grid.querySelector('[data-index="'+item.index+'"]');
-      return fig&&!fig.hidden&&!fig.dataset.prepared&&stageMediaReady(item);
-    });
-    if(changed&&!musicShotOpening&&!document.querySelector('dialog.cut-dialog[open]'))
-      await prepareStageCard(grid.querySelector('[data-index="'+changed.index+'"]'),changed);
-    const group=items.filter(item=>grid.querySelector('[data-index="'+item.index+'"]')?.hidden).slice(0,3);
-    for(const item of group){
-      if(generation!==work.generation||project!==state.projectId)return;
-      if(musicShotOpening||document.querySelector('dialog.cut-dialog[open]'))break;
-      const fig=grid.querySelector('[data-index="'+item.index+'"]');
-      await prepareStageCard(fig,item);
-    }
-    if(generation!==work.generation||project!==state.projectId)return;
-    if(group.every(item=>grid.querySelector('[data-index="'+item.index+'"]')?.dataset.prepared)){
-      for(const item of group)grid.querySelector('[data-index="'+item.index+'"]').hidden=false;
-    }
-    if(state.waitingFrames&&(!all.length||[...grid.children].some(fig=>!fig.hidden))){
-      state.waitingFrames=false;show('frames');
-    }
-    const published=[...grid.children].filter(fig=>!fig.hidden).length;
-    state.framesPending=published<all.length||Boolean(pending)||all.some(item=>!stageMediaReady(item))||
-      items.some(item=>!grid.querySelector('[data-index="'+item.index+'"]')?.dataset.prepared);
-    $("#framesHint").textContent=published<all.length?`Preparing next shots… ${published} of ${all.length}`:`${published} shots`;
+    for(const fig of grid.children)fig.hidden=false;
+    if(state.waitingFrames){state.waitingFrames=false;show('frames');}
+    state.framesPending=all.some(item=>!stageMediaReady(item));
+    $("#framesHint").textContent=state.framesPending
+      ? `Preparing pictures in the background… ${all.length-waitingPhotos} of ${all.length}`
+      : `${all.length} shots`;
   }else if(stage&&partial){
     const item=all[0],fig=item&&grid.querySelector('[data-index="'+item.index+'"]');
     if(fig&&!stageMediaReady(item))state.framesPending=true;

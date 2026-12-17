@@ -11,7 +11,11 @@ test('changed range, aspect or invalidated edit cannot bypass preparation',()=>{
 test('cold recovery reads canonical camera settings and does not reset saved master range',()=>{
  assert.ok(source.includes('...(edit.camera_roles || {})')); 
  assert.ok(source.includes('range.savedSource!==rangeSourcesList[Number(select.value)]?.path'));
- assert.ok(source.includes('camera.cameraType=edit.camera_types[camera.path]'));
+ const from=source.indexOf('for(const camera of serverVideos)camera.cameraType='),to=source.indexOf('    const syncSnapshot=',from);
+ const cameras=[{path:'auto',cameraType:'moving'},{path:'fixed'},{path:'legacy'}];
+ const edit={camera_type_modes:{auto:'auto'},camera_types:{auto:'fixed',fixed:'fixed'},camera_roles:{legacy:'handheld'}};
+ vm.runInNewContext(source.slice(from,to),{serverVideos:cameras,edit});
+ assert.deepEqual(cameras.map(camera=>camera.cameraType),['auto','fixed','moving']);
 });
 
 test('unchanged legacy camera defaults do not invalidate an existing edit',async()=>{

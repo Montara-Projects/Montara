@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const vm=require('node:vm');
 const source=require('node:fs').readFileSync(process.env.MONTARA_STAGE_REVIEW_SOURCE||'web/cut-editor.js','utf8');
 
-async function exercise({delayMaster=false,stopBeforeReady=false,failMaster=false,roundedCuts=false,deferAhead=false}={}){
+async function exercise({delayMaster=false,stopBeforeReady=false,failMaster=false,roundedCuts=false,deferAhead=false,readyQuery=false,remembered=false}={}){
   const elements=[];
   class Element {
     constructor(tag){this.tag=tag;this.children=[];this.paused=true;this.currentTime=0;this.plays=0;elements.push(this);}
@@ -15,12 +15,13 @@ async function exercise({delayMaster=false,stopBeforeReady=false,failMaster=fals
   const listeners=new Map();let releaseAhead;const aheadReady=new Promise(resolve=>releaseAhead=resolve);const requests=[];
   const context={
     MONTARA_STAGE_CONTINUOUS_REVIEW:true,
-    document:{createElement:tag=>new Element(tag),querySelector:selector=>({dataset:{preview:'/api/v1/wizard/review/preview/'+(selector.match(/data-index="(\d+)"/)?.[1]||0)+'?v=valid'}}),addEventListener:(name,fn)=>listeners.set(name,fn),removeEventListener:name=>listeners.delete(name)},
-    state:{platform:'youtube',files:[{kind:'master',path:'/owner/song.wav'}]},
+    document:{createElement:tag=>new Element(tag),querySelector:selector=>({dataset:{preview:'/api/v1/wizard/review/preview/'+(selector.match(/data-index="(\d+)"/)?.[1]||0)+'?v=valid'+(readyQuery?'&ready=1':'' )}}),addEventListener:(name,fn)=>listeners.set(name,fn),removeEventListener:name=>listeners.delete(name)},
+    state:{projectId:'p',platform:'youtube',files:[{kind:'master',path:'/owner/song.wav'}]},
     audioUrl:()=>'/montara/audio?path=private',location:{href:'https://example.test/'},
     Audio:class extends Element{constructor(){super('audio');}},
     URL:class extends URL{static createObjectURL(){return 'blob:test';}static revokeObjectURL(){}},
-    fetch:async url=>{requests.push(url);if(deferAhead&&url.includes('/preview/2?'))await aheadReady;return{ok:true,blob:async()=>new Blob(['video'])};},
+    fetch:async url=>{requests.push(url);if(url.includes('ready=1'))return {ok:false,status:409};if(deferAhead&&url.includes('/preview/2?'))await aheadReady;return{ok:true,blob:async()=>new Blob(['video'])};},
+    montaraStageReviewPositions:new Map(remembered?[['p',10.25]]:[]),
     console
   };
   vm.createContext(context);
@@ -42,6 +43,7 @@ async function exercise({delayMaster=false,stopBeforeReady=false,failMaster=fals
       context.cleanup();return;
     }
   }
+  if(remembered)assert.equal(audio.currentTime,10.25,'Rebuilding the review retains its master-clock position');
   assert.equal(video.hidden,false);assert.equal(audio.plays,1);assert.equal(audio.paused,false);
   video.onwaiting();assert.equal(audio.paused,true);
   video.onplaying();await new Promise(resolve=>setImmediate(resolve));assert.equal(audio.paused,false);
@@ -70,3 +72,6 @@ test('uncertified continuous review creates no player, audio or network work by 
   vm.runInContext(source.slice(from,to)+';globalThis.mount=mountStageReview;',context);
   context.mount({},{});
 });
+
+test('Full-shot playback drops the hover-only ready token',()=>exercise({readyQuery:true}));
+test('Review rebuild keeps the selected master position',()=>exercise({remembered:true}));
