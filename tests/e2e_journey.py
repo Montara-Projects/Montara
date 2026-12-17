@@ -65,6 +65,19 @@ def journey(page, url: str, mode: str, media: Path, out: Path) -> dict:
     page.route('http://127.0.0.1:47820/**', lambda route: route.abort())
     shots = out / mode
     shots.mkdir(parents=True, exist_ok=True)
+    accepted_originals = []
+    def approve_test_original(dialog):
+        # The journey intentionally reloads and navigates a saved edit.
+        # Accept only that navigation notice; upload consent stays strict.
+        if dialog.type == "beforeunload":
+            dialog.accept()
+            return
+        assert dialog.type == "confirm", f"Unexpected upload dialog: {dialog.type}"
+        assert "For testing only: upload the ORIGINAL video" in dialog.message, dialog.message
+        assert "server storage" in dialog.message, dialog.message
+        accepted_originals.append(dialog.message)
+        dialog.accept()
+
     page.goto(url)
     page.screenshot(path=str(shots / "01-home.png"), full_page=True)
     # The current splash automatically leads to How; there is no visible New video step.
@@ -87,20 +100,6 @@ def journey(page, url: str, mode: str, media: Path, out: Path) -> dict:
         # Under U3C, original video upload requires explicit per-file consent;
         # the test itself supplies that consent rather than bypassing the guard.
         if mode in {"push", "stage"}:
-            accepted_originals = []
-
-            def approve_test_original(dialog):
-                # The journey intentionally reloads and navigates a saved edit.
-                # Accept only that navigation notice; upload consent stays strict.
-                if dialog.type == "beforeunload":
-                    dialog.accept()
-                    return
-                assert dialog.type == "confirm", f"Unexpected upload dialog: {dialog.type}"
-                assert "For testing only: upload the ORIGINAL video" in dialog.message, dialog.message
-                assert "server storage" in dialog.message, dialog.message
-                accepted_originals.append(dialog.message)
-                dialog.accept()
-
             page.on("dialog", approve_test_original)
         held = []
         def hold_first_media(route):
@@ -285,7 +284,9 @@ def journey(page, url: str, mode: str, media: Path, out: Path) -> dict:
         recovered = page
         recovered.evaluate("sessionStorage.removeItem('montara-open-edit')")
         recovered.route('http://127.0.0.1:47820/**', lambda route: route.abort())
-        recovered.on('dialog', lambda dialog: dialog.accept() if dialog.type=='confirm' and 'upload the ORIGINAL video' in dialog.message else dialog.dismiss())
+        if media != REAL:
+            recovered.remove_listener('dialog', approve_test_original)
+        recovered.on('dialog', approve_test_original)
         recovered.goto(url)
         recovered.locator('#mode').wait_for(state='visible')
         if recovered.locator('[data-intent=video]').is_visible(): recovered.locator('[data-intent=video]').click()
@@ -303,7 +304,7 @@ def journey(page, url: str, mode: str, media: Path, out: Path) -> dict:
         before=recovered.locator('#videoFiles li').count()
         added=out/'additional-camera.mp4'
         shutil.copyfile(files[0], added)
-        recovered.locator('[data-drop="video"] input').set_input_files(str(added))
+        recovered.locator('[data-drop="video"] input[type="file"]').set_input_files(str(added))
         recovered.wait_for_function(f"document.querySelectorAll('#videoFiles li').length==={before+1} && !document.querySelector('#continueFootage').disabled", timeout=120_000)
         assert recovered.locator('#videoName').input_value()==project['name']
         assert recovered.locator('#audioFiles li').count()>=1
