@@ -47,6 +47,7 @@ _MEDIA_BODY = {
     "/api/v1/wizard/review/replace",
     "/api/v1/wizard/review/render",
     "/api/v1/stages/sync/anchor",
+    "/api/v1/stages/sync/compare",
     *{
         "/api/v1/settings/" + key for key in (
             "fillers", "video-light", "camera-types", "camera-subjects",

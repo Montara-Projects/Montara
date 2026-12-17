@@ -114,6 +114,7 @@ def native_stage_route(method: str, path: str, query: str = "") -> NativeStageTa
     static={
         ("GET","/api/v1/artifacts/sync"):"json",
         ("POST","/api/v1/stages/sync/anchor"):"json",
+        ("POST","/api/v1/stages/sync/compare"):"json",
         ("GET","/montara/branding"):"json",
         ("POST","/montara/logo"):"logo-upload",
         ("POST","/montara/branding"):"branding",

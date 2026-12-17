@@ -824,3 +824,9 @@ main:has(#sessionReview:not([hidden])){max-width:1560px;padding-inline:clamp(20p
 .music-shot-loading-picture{margin:10px 0;text-align:center}
 .music-shot-loading-picture[hidden]{display:none}
 .music-shot-loading-picture img{display:block;margin:auto;max-height:300px;max-width:100%;width:auto;border-radius:7px}
+
+/* A pair of small authenticated frames for manual camera timing. */
+.sync-frame-pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; width:100%; }
+.sync-frame-pair figure { margin:0; min-width:0; }
+.sync-frame-pair img { display:block; width:100%; height:auto; }
+.sync-frame-pair figcaption { font-size:12px; overflow-wrap:anywhere; }

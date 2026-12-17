@@ -1054,13 +1054,45 @@ function fileRow(f, typed = false) {
       ${state.platform === 'youtube' && !state.audioTask && f.kind === 'uploading' && !isAudioEntry(f) ? `<label class="track-type">Camera type <select data-pending-camera="${f.id}" aria-label="Camera type for ${escapeHtml(f.name)}"><option value="">Automatic</option>${[['auto','Automatic'],['360','360'],['fixed','Fixed camera'],['moving','Moving camera']].map(([value,label])=>`<option value="${value}" ${f.cameraType===value?'selected':''}>${label}</option>`).join('')}</select></label>` : ''}
       ${state.platform === 'youtube' && f.kind === 'video' && !isSphere(f) ? `<label class="track-type">Use as <select data-video-usage="${f.id}" aria-label="Use for ${escapeHtml(f.name)}"><option value="camera" ${!['filler','asset'].includes(f.usage) ? 'selected' : ''}>Camera</option><option value="filler" ${f.usage === 'filler' ? 'selected' : ''}>Insert · optional, no sync</option><option value="asset" ${f.usage === 'asset' ? 'selected' : ''}>Asset / logo · keep out of montage</option></select></label>` : ''}
       ${state.syncExcluded.has(f.path) ? '<span class="source-note">Camera kept in this project. Timing is not verified yet; match a visible event to the master timeline.</span>' : ''}
-      ${state.syncExcluded.has(f.path) && f.syncClipId ? `<details class="source-note"><summary>Synchronize without audio</summary><p>Choose the same visible event in this camera and in a synchronized camera. Enter its time on the master timeline and in this file.</p><label>Master time (seconds)<input type="number" min="0" step="0.01" data-sync-master="${f.id}"></label><label>Camera time (seconds)<input type="number" min="0" step="0.01" data-sync-camera="${f.id}"></label><button type="button" data-sync-confirm="${f.id}">Confirm timing</button></details>` : ''}
+      ${state.syncExcluded.has(f.path) && f.syncClipId ? syncTimingControls(f) : ''}
 
       ${f.path && (f.kind === "master" || f.kind === "songs") && state.audioTask !== 'master' ? `<span class="track-audition"><button type="button" data-audition="${f.id}" aria-pressed="false" aria-label="Listen to ${escapeHtml(f.name)} for 12 seconds">▶ Listen 12 s</button><button type="button" data-audition-next="${f.id}" aria-label="Listen to another part of ${escapeHtml(f.name)}">Another part</button></span>` : ""}
       ${typed && (f.kind === "master" || f.kind === "songs") ? TrackTypes.controls(f.name) : ""}
       ${f.kind === "uploading" ? `<span class="bar"><i style="width:${Math.round(f.progress * 100)}%"></i></span>` : ""}
     </li>`;
 }
+function syncTimingControls(file) {
+  const references = videos().filter(other=>other!==file && other.syncClipId && !state.syncExcluded.has(other.path));
+  return `<details class="source-note"><summary>Synchronize without audio</summary>
+    <p>Compare the same visible event in both cameras. Adjust the times, load the frames and confirm only when they match.</p>
+    <label>This camera time (seconds)<input type="number" min="0" step="0.04" value="1" data-sync-camera="${file.id}"></label>
+    <label>Reference camera<select data-sync-reference="${file.id}">${references.map(other=>`<option value="${escapeHtml(other.syncClipId)}">${escapeHtml(other.name)}</option>`).join('')}</select></label>
+    <label>Reference camera time (seconds)<input type="number" min="0" step="0.04" value="1" data-sync-reference-time="${file.id}"></label>
+    <button type="button" data-sync-compare="${file.id}" ${references.length?'':'disabled'}>Compare frames</button>
+    <div class="sync-frame-pair" data-sync-frames="${file.id}" role="status"></div>
+    <label>Master time (seconds)<input type="number" min="0" step="0.01" data-sync-master="${file.id}"></label>
+    <button type="button" data-sync-confirm="${file.id}">Confirm matching event</button></details>`;
+}
+document.addEventListener('click', async event => {
+  const button = event.target.closest('[data-sync-compare]');
+  if (!button) return;
+  const file = videos().find(item=>item.id===button.dataset.syncCompare);
+  const field = key=>document.querySelector(`[data-sync-${key}="${file.id}"]`);
+  const output = field('frames');
+  button.disabled = true;output.textContent = 'Loading the selected frames…';
+  try {
+    const result = await api('/stages/sync/compare',{project_id:state.projectId,clip_id:file.syncClipId,
+      reference_id:field('reference').value,clip_sec:Number(field('camera').value),reference_sec:Number(field('reference-time').value)});
+    output.replaceChildren(...['candidate','reference'].map(key=>{
+      const figure=document.createElement('figure'),image=document.createElement('img'),caption=document.createElement('figcaption');
+      image.src=result[key].image;image.alt=result[key].filename;
+      caption.textContent=`${result[key].filename} · ${result[key].time_sec.toFixed(2)} s`;
+      figure.append(image,caption);return figure;
+    }));
+    field('master').value=result.master_sec.toFixed(4);
+  } catch (error) {output.textContent=error.message;}
+  finally {button.disabled=false;}
+});
 document.addEventListener('click', async event => {
   const button = event.target.closest('[data-sync-confirm]');
   if (!button) return;
@@ -1593,7 +1625,12 @@ async function afterCameras() {
     const project=await api('/project');
     if(savedEditMatches(project,{platform:state.platform,start:range.start,end:range.end,
       duration:Number($('#reelDuration').value),aspect:engineReelFormat(),
-      ratio:reelFormat()==='mix'?$('#mixShare').value:'auto'}))return openFrames();
+      ratio:reelFormat()==='mix'?$('#mixShare').value:'auto'})){
+      const sync=await api('/artifacts/sync');
+      const pending=updateCameraTiming(videos(),sync);
+      if(pending.length)return showCameraTiming(pending);
+      return openFrames();
+    }
   }
   return make();
 }
@@ -2563,6 +2600,23 @@ async function saveFillerRoles(input) {
   await api('/settings/fillers', {fillers, cutaways:fillers});
 }
 
+function updateCameraTiming(selected,sync) {
+  const review=SyncSelection.review(selected,sync.clips,{end:sync.master_duration_sec || Infinity});
+  for (const file of selected) {
+    const entry=Object.entries(sync.clips || {}).find(([,clip])=>[clip.source_path,clip.path].includes(file.path));
+    file.syncClipId=entry?.[0];
+    file.syncPending=review.uncertain.includes(file) || review.silent.includes(file);
+    if(file.syncPending)state.syncExcluded.add(file.path);else state.syncExcluded.delete(file.path);
+  }
+  return [...review.uncertain,...review.silent];
+}
+function showCameraTiming(pending) {
+  stopPolling();renderFiles();show('footage');queueRecoverySave('footage');
+  const details=document.querySelector(`[data-sync-confirm="${pending[0].id}"]`)?.closest('details');
+  if(details){details.open=true;details.scrollIntoView({block:'center'});}
+  toast(`Confirm camera timing before building the edit: ${pending.map(file=>file.name).join(', ')}`);
+}
+
 async function prepareStageSources(generation, input, name) {
   // The editor decides from audio evidence, not from filenames or manual searching.
   // Only explicitly selected fillers may appear without an audio match.
@@ -2574,20 +2628,11 @@ async function prepareStageSources(generation, input, name) {
   const selected=videos().filter(f=>input.videos.includes(f.path));
   const review=SyncSelection.review(selected,sync.clips,{end:sync.master_duration_sec || Infinity});
   const rejected=[...review.uncertain,...review.silent];
-  // Keep the original uploads in the project library; only the current render
-  // excludes unrelated or unprovable footage. Never promote silence to filler.
-  for(const file of rejected)state.syncExcluded.add(file.path);
-  for (const file of selected) {
-    const clip = Object.values(sync.clips || {}).find(item => [item.source_path,item.path].includes(file.path));
-    file.syncClipId = clip?.clip_id;
-    file.syncPending = rejected.includes(file);
-  }
+  updateCameraTiming(selected,sync);
   renderFiles();
-  if(!review.ready.length){
-    throw new Error('Automatic camera timing could not be verified. In Footage, use Synchronize without audio to confirm the same visible event on the master timeline and in the camera.');
-  }
   if(rejected.length){
-    toast(`Matched ${review.ready.length} cameras. ${rejected.length} cameras remain registered and need timing confirmation.`);
+    showCameraTiming(rejected);
+    throw new WorkCancelled();
   }
   return {input,sync};
 }
@@ -3851,6 +3896,10 @@ async function finishOriginalVideo(s) {
   const generation=beginWork();
   const job={cancelled:false,id:null};state.nativeExport=job;stopPolling();show('making');setProgress(0,'Preparing original-quality video…','');
   try {
+    if(state.platform==='youtube'){
+      const pending=updateCameraTiming(videos(),await api('/artifacts/sync'));
+      if(pending.length){state.nativeExport=null;showCameraTiming(pending);return;}
+    }
     let recipe=await api('/edit/native-recipe?project_id='+encodeURIComponent(state.projectId));
     if(job.cancelled)return;
     const usedKeys=new Set(recipe.segments.map(shot=>shot.source));
@@ -4049,6 +4098,14 @@ function showResult(s, {restored=false}={}) {
 
 function fail(error) {
   if(error instanceof WorkCancelled)return;
+  if(error.code==='camera_sync_required'){
+    void api('/artifacts/sync').then(sync=>{
+      const pending=updateCameraTiming(videos(),sync);
+      if(pending.length)showCameraTiming(pending);
+      else {error.code=null;fail(error);}
+    }).catch(()=>{error.code=null;fail(error);});
+    return;
+  }
   stopPolling();
   $("#errorText").textContent = error.message;
   const recovery = $("#companionRecovery");

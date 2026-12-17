@@ -64,6 +64,7 @@ class NativeOwnerWorkspaceRouteTests(unittest.TestCase):
 
         @app.post("/api/v1/wizard/heartbeat")
         @app.post("/api/v1/wizard/cancel")
+        @app.post("/api/v1/stages/sync/compare")
         def page_work():
             self.received.append(("page-work", request.get_json()))
             return jsonify(ok=True)
@@ -97,11 +98,11 @@ class NativeOwnerWorkspaceRouteTests(unittest.TestCase):
         return folder
 
     def test_page_lifecycle_cannot_select_another_owner_project(self):
-        for route in ("heartbeat", "cancel"):
+        for route in ("/api/v1/wizard/heartbeat", "/api/v1/wizard/cancel", "/api/v1/stages/sync/compare"):
             body = {"project_id": str(self.a_old), "page_id": "12345678-1234-1234-1234-123456789abc"}
-            self.assertEqual(self.client.post("/api/v1/wizard/" + route, json=body).status_code, 200)
+            self.assertEqual(self.client.post(route, json=body).status_code, 200)
             body["project_id"] = str(self.b_private)
-            self.assertEqual(self.client.post("/api/v1/wizard/" + route, json=body).status_code, 403)
+            self.assertEqual(self.client.post(route, json=body).status_code, 403)
 
     def test_original_chema_latest_and_new_leave_saved_project_intact(self):
         latest = self.client.get("/montara/recovery/latest")
