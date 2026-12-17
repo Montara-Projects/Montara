@@ -7,6 +7,9 @@ Actualizado: 17/12/2026. Rama `fix/jmlab-large-edit-plan-20261216`.
 - Mixer: **f15ff91c1b80fc5f157099dcd9451d958d553ae6**; renderer nativo aprobado **f79750d9836ab11874047361b720901620ff2dc2** idéntico.
 - `main` remoto observado: **e708990a71926d35e5f908e5bfa007b544a43c21**. Cambios sólo en ramas/LAB-JM, sin fusión main/FER.
 
+## Disponibilidad — 17/12, 20:55 UTC
+- **PASS:** acceso recuperado tras 1101; portal no arrancó tras reboot por espera de socket de 10 s sin reintento. Política 60 s + reintento 5 s aplicada sólo JM; pruebas systemd de demora/reintento PASS. [Incidente](JM_PORTAL_BOOT_RECOVERY_20261217.md).
+
 ## Montaje y conservación
 - **PASS:** sincronización silenciosa automática anterior, tres cámaras admitidas, sin anclaje manual; [evidencia](JM_AUTOMATIC_SILENT_SYNC_20261217.md).
 - **PASS:** 106 planos; primeros 71 humanos exactamente intactos y 35 finales aplicados por API privada con revisión exacta.
