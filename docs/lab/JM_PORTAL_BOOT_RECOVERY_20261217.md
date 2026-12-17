@@ -18,6 +18,6 @@ El bundle de aplicación permanece en `041a6ce`, Engine `e23ad5bb`, renderer apr
 
 ## Datos y límites
 
-Los 106 planos siguen guardados; el prefijo de 71 planos coincide exactamente con la copia protegida y se conservan los 35 automáticos finales. No se restaura ni reescribe el proyecto.
+Los 106 planos siguen guardados; el prefijo de 71 planos coincide exactamente con la copia protegida y se conservan los 35 automáticos finales. Todos los tiempos, inputs y sync_map coinciden con esa copia. project.json contiene además una vista de músico y una fecha de modificación posteriores: no se declara idéntico al backup ni se restaura, para conservar esa edición de metadatos. La reparación de arranque no reescribe el proyecto.
 
 Validación systemd aislada PASS: socket disponible a los 12 s → arranque correcto en 12,10 s; primer intento agotado (timeout de prueba reducido a 3 s) → un reintento y arranque correcto en 8,33 s. Las unidades y sockets temporales de prueba se retiraron después. Configuración efectiva del portal comprobada: espera 60 s, presupuesto 75 s, Restart=on-failure/5 s. Copia previa privada: `montara-jmlab-boot-20261217T205629Z`. No se ha forzado un reinicio completo de la VM ni se certifica un nuevo recorrido Google/Stage en Brave por este incidente.
