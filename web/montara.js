@@ -188,9 +188,9 @@ const pageWork = {id:crypto.randomUUID(), project:null, timer:null};
 function followPageWork(project) {
   clearInterval(pageWork.timer);
   pageWork.project = project;
-  pageWork.timer = setInterval(() => {
-    void api('/wizard/heartbeat', {project_id:project,page_id:pageWork.id}).catch(() => {});
-  }, 30000);
+  const heartbeat=()=>void api('/wizard/heartbeat', {project_id:project,page_id:pageWork.id}).catch(() => {});
+  heartbeat();
+  pageWork.timer = setInterval(heartbeat, 30000);
 }
 window.addEventListener('pagehide',()=>{
   void flushRecovery({closing:true}).catch(()=>{});
@@ -2730,6 +2730,7 @@ async function make() {
     reel_aspect: platform === "reel" ? engineReelFormat() : undefined,
     reel_mix_vertical_ratio: platform === "reel" ? (reelFormat() === "mix" ? $("#mixShare").value : "auto") : undefined,
   });
+  followPageWork(state.projectId);
   state.captioned = false;
   startPolling();
 }
@@ -2777,7 +2778,7 @@ function startPolling() {
       if (s.status === "waiting_show_review" && state.platform === "show") {
         stopPolling(); await openShowReview();
       } else if (s.status === "waiting_review") {
-        stopPolling(); openFrames();
+        stopPolling(); await openFrames().catch(fail);
       } else if (s.status === "done") {
         stopPolling();
         if (state.platform === "reel" && !state.captioned) openCaptions(); else showResult(s);
@@ -2785,7 +2786,10 @@ function startPolling() {
         stopPolling(); fail(new Error(s.error || s.message || "The edit stopped"));
       }
     } catch (error) {
-      if (generation === state.pollGeneration) { console.warn(error); if (state.platform === "show") fail(error); }
+      if (generation === state.pollGeneration) {
+        console.warn(error);
+        if (state.platform === "show" || !/503|Service Unavailable|Failed to fetch|NetworkError/i.test(String(error?.message || ""))) {fail(error);return;}
+      }
     }
     if (generation === state.pollGeneration) state.polling = setTimeout(poll, 1000);
   };
@@ -2992,6 +2996,7 @@ function pollFrames() {
     // shots previously competed with the edit/shot request and its FFmpeg.
     if(musicShotOpening || document.querySelector('dialog.cut-dialog[open]')) {pollFrames();return;}
     try {
+      await checkReviewJob();
       await refreshFrames(false);
       state.reviewTransientFailures=0;
     } catch(error) {
@@ -3010,6 +3015,11 @@ function pollFrames() {
     if(state.framesPending)pollFrames();
   },state.reviewShotCount > 100 ? 12000 : 3000);
 }
+async function checkReviewJob() {
+  const current=await status();
+  if(current.status==='cancelled')throw new Error('Shot preparation stopped. Your edit and cameras are saved; reopen the project to continue.');
+  return current;
+}
 async function openFrames() {
   const generation=work.generation;
   state.waitingFrames=true;
@@ -3017,6 +3027,11 @@ async function openFrames() {
   $('#frameGrid').innerHTML='';
   setProgress(0, 'Preparing your shots…', '');
   show('making');
+  const current=await checkReviewJob();
+  if(generation!==work.generation)throw new WorkCancelled();
+  if(['running','cancelling'].includes(current.status)){
+    state.waitingFrames=false;state.framesPending=false;startPolling();return;
+  }
   await refreshFrames(true);
   if(generation!==work.generation)throw new WorkCancelled();
   await loadMusicCuts();
