@@ -837,3 +837,6 @@ main:has(#sessionReview:not([hidden])){max-width:1560px;padding-inline:clamp(20p
 
 .music-shot-loading-status::before,.updating-shot .hover-status::before{content:'';display:inline-block;width:.8em;height:.8em;margin-right:.55em;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;vertical-align:-.1em;animation:spin .7s linear infinite}
 .frame.loading-picture .spin{display:block}
+.music-edit-viewport>.music-shot-loading-picture.in-viewport{position:absolute;inset:0;z-index:2;margin:0;background:#101114;pointer-events:none}
+.music-edit-viewport>.music-shot-loading-picture.in-viewport img{width:100%;height:100%;max-height:none;object-fit:contain}
+.music-shot-loading-picture.in-viewport .hint{position:absolute;left:8px;right:8px;bottom:4px;padding:5px;background:#101114cc}

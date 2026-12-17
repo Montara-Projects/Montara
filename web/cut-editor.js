@@ -311,7 +311,7 @@ async function openMusicShot(index){
     }
     let doc=structuredClone(await details);
     if(!dialog.open||project!==state.projectId||generation!==work.generation||doc.project_id!==project){if(dialog.open)dialog.close();return;}
-    loading.textContent='Loading full-resolution camera frame…';
+    loading.textContent='Loading camera view…';
     dialog.innerHTML='<form><h3>Camera / viewpoint</h3><label>Shot<select name="camera"></select></label><div class="music-flat" hidden></div><div class="music-performers" hidden></div><canvas class="music-spherical" role="img" aria-label="Drag the 360 picture to aim this shot" hidden style="max-width:100%;max-height:420px;width:auto;margin:auto;border:1px solid #f5f3ef;cursor:grab;touch-action:none"></canvas><label>Look left / right<input name="yaw" type="range" min="-180" max="180" step="0.1"></label><label>Look up / down<input name="pitch" type="range" min="-45" max="45" step="0.1"></label><label>Zoom / field of view<input name="fov" type="range" min="30" max="300" step="0.1"></label><label class="shot-toggle"><input type="checkbox" name="movement"><span>Camera Movement</span></label><label>Shot speed <output class="music-shot-speed-value">1×</output><input name="playback_speed" type="range" min="0.5" max="2" step="0.05" value="1"></label><p class="hint">Speed changes only this camera shot; the master song stays in time. Faster motion requires enough source footage.</p><p class="hint music-sphere-hint">360 controls affect this shot only. Preview or render after saving.</p><p class="cut-error" role="status" aria-live="polite"></p><div class="actions"><button type="button">Cancel</button><button class="btn primary">Save shot</button></div></form>';
     const field=n=>dialog.querySelector(`[name="${n}"]`);doc.choices.forEach((c,i)=>field('camera').add(new Option(c.label,i)));field('yaw').value=(((Number(doc.pose.yaw)||0)+180)%360+360)%360-180;field('pitch').value=doc.pose.pitch||0;field('fov').value=doc.pose.fov||95;field('movement').checked=doc.movement===true;field('playback_speed').value=doc.playback_speed ?? 1;field('playback_speed').oninput=()=>{dialog.querySelector('.music-shot-speed-value').textContent=Number(field('playback_speed').value).toFixed(2).replace(/0+$/,'').replace(/\.$/,'')+'×';};field('playback_speed').oninput();let flatUI=null;const sphericalImage=new Image(),sphereTarget=dialog.querySelector('.music-spherical');
     let sphereDrawRequest=0;const drawSphere=()=>{if(sphereDrawRequest)return;sphereDrawRequest=requestAnimationFrame(()=>{sphereDrawRequest=0;if(!doc.choices[Number(field('camera').value)].spherical || !sphericalImage.naturalWidth)return;try{const picture=sphereRenderer().draw(sphericalImage,{hd:true,yaw:Number(field('yaw').value),pitch:Number(field('pitch').value),fov:Number(field('fov').value),aspect:doc.platform==='reel'&&!doc.reel_contain?9/16:16/9,projection:['megaview','ultrawide','crystal_ball','tiny_planet'].includes(doc.choices[Number(field('camera').value)].pose?.projection_preset)?'sg':'flat'});if(sphereTarget.width!==picture.width||sphereTarget.height!==picture.height){sphereTarget.width=picture.width;sphereTarget.height=picture.height;}sphereTarget.getContext('2d').drawImage(picture,0,0);sphereTarget.dataset.ready='1';placeholder.hidden=true;}catch(error){dialog.querySelector('.cut-error').textContent=error.message;}});};
@@ -390,7 +390,7 @@ async function openMusicShot(index){
       field('fov').max=preset==='tiny_planet'?300:preset==='dewarp'?100:wide?170:110;
     };
     const frameUrl=choice=>'/api/v1/edit/shot/frame?'+new URLSearchParams({index,choice,revision:doc.revision});
-    const update=()=>{placeholder.hidden=Number(field('camera').value)!==0;loading.textContent='Loading full-resolution camera frame…';configureProjection();const choice=Number(field('camera').value),sphere=doc.choices[choice].spherical;['yaw','pitch','fov'].forEach(n=>field(n).closest('label').hidden=!sphere||n!=='fov');dialog.querySelector('.music-flat').hidden=sphere;musicians.hidden=doc.platform!=='youtube';sphereTarget.hidden=!sphere;if(sphere){delete sphereTarget.dataset.ready;sphericalImage.src=frameUrl(choice);}dialog.querySelector('.music-sphere-hint').hidden=!sphere;
+    const update=()=>{placeholder.hidden=Number(field('camera').value)!==0;loading.textContent='Loading camera view…';configureProjection();const choice=Number(field('camera').value),sphere=doc.choices[choice].spherical;['yaw','pitch','fov'].forEach(n=>field(n).closest('label').hidden=!sphere||n!=='fov');dialog.querySelector('.music-flat').hidden=sphere;musicians.hidden=doc.platform!=='youtube';sphereTarget.hidden=!sphere;if(sphere){delete sphereTarget.dataset.ready;sphericalImage.src=frameUrl(choice);}dialog.querySelector('.music-sphere-hint').hidden=!sphere;
       if(!sphere){flatUI ||= mountFlatCamera(dialog.querySelector('.music-flat'),choice===0?doc.framing:{},{aspect:doc.platform==='reel'?9/16:null,contain:doc.reel_contain,compactControls:true});flatUI.setImage(frameUrl(choice));
         const img=dialog.querySelector('.music-flat .flat-frame img');
         img.addEventListener('load',()=>{if(Number(field('camera').value)===choice)placeholder.hidden=true;},{once:true});
@@ -542,7 +542,7 @@ async function openMusicShot(index){
         }
         if(token!==playToken||!dialog.open)return;
         if(reviewVideo.ended)reviewVideo.currentTime=0;
-        reviewVideo.hidden=false;await reviewVideo.play();
+        placeholder.hidden=true;reviewVideo.hidden=false;await reviewVideo.play();
       }catch(error){if(token===playToken){showFraming();reviewHint.textContent=error.message;}}
     };
     reviewVideo.addEventListener('play',()=>{playButton.textContent='Pause preview';});
@@ -559,7 +559,7 @@ async function openMusicShot(index){
       const sphere=doc.choices[Number(field('camera').value)]?.spherical;
       sphereViewport.hidden=!sphere;
       const host=sphere?sphereViewport:dialog.querySelector('.music-flat .flat-frame');
-      if(host){host.classList.add('music-edit-viewport');host.append(reviewVideo);}
+      if(host){host.classList.add('music-edit-viewport');host.append(reviewVideo,placeholder);placeholder.classList.add('in-viewport');}
       activeFraming().after(review,zoomArea);
       playButton.disabled=!doc.draft_preview&&(!previewSource||Number(field('camera').value)!==0);
       reviewHint.textContent=doc.draft_preview||Number(field('camera').value)===0?savedHint:'Save the selected camera to preview it.';
@@ -579,7 +579,12 @@ async function openMusicShot(index){
     const fullPreview=url=>{const value=new URL(url,location.href);value.searchParams.delete('ready');value.searchParams.set('full','1');return value.pathname+value.search;};
     previewSource=reviewThumb?.dataset.preview?fullPreview(reviewThumb.dataset.preview):null;
     positionReview();
-    activeFraming().before(placeholder);
+    const loadingPhoto=placeholder.querySelector('img');
+    if(loadingPhoto?.naturalWidth){
+      const host=placeholder.parentElement;host.style.aspectRatio=loadingPhoto.naturalWidth+'/'+loadingPhoto.naturalHeight;
+      const sourceImage=host.querySelector(':scope > img');
+      sourceImage?.addEventListener('load',()=>{host.style.aspectRatio='';},{once:true,capture:true});
+    }
     const zoomControl=zoomArea.querySelector('input');
     const zoomContents=zoomArea.querySelector('.music-cut-zoom-content');
     const zoomOutput=zoomArea.querySelector('output');
