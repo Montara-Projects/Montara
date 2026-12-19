@@ -3368,6 +3368,7 @@ function openCaptions() {
   recovery.captionProject=state.projectId;
   show("captions");
   $("#capFrame").classList.remove("wide");
+  capVideo().loop = state.platform === "reel";
   capVideo().src = `/api/v1/wizard/compose-base?t=${Date.now()}`;
   $("#capStyles").innerHTML = CAP_STYLES.map(([id, label]) => `<button type="button" class="chip${id === cap.style ? " on" : ""}" data-style="${id}">${label}</button>`).join("");
   $("#capColors").innerHTML = CAP_COLORS.map((c) => `<button type="button" class="swatch" data-color="${c}" style="background:${c}" aria-label="${c}"></button>`).join("")
@@ -4147,6 +4148,8 @@ function showResult(s, {restored=false}={}) {
   $("#resultTitle").textContent = result.audio ? "Your master is ready." : state.platform === "show" ? "Your video is ready." : "Your night, edited.";
   const downloadName = projectDownloadName(result.audio);
   $("#resultVideo").classList.toggle("vertical", state.platform === "reel");
+  $("#resultVideo").loop = state.platform === "reel" && !result.audio;
+  $("#resultLoopHint").hidden = !$("#resultVideo").loop;
   $("#resultVideo").src = result.audio ? "" : url;
   $("#download").href = `${url}${url.includes("?") ? "&" : "?"}download_name=${encodeURIComponent(downloadName)}`;
   $("#download").setAttribute("download", downloadName);
