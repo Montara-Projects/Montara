@@ -1,8 +1,17 @@
 // Ordinary cameras: choose an area in the source frame. No rendering while adjusting.
+function flatCameraPixelRisk(source,zoom){
+  if(!Number.isFinite(source?.width)||!Number.isFinite(source?.height))
+    return zoom>=2?{estimated:false}:null;
+  const scale=zoom*(source.movement?1.14:1);
+  const width=Math.round(source.width/scale),height=Math.round(source.height/scale);
+  const compressed=Number.isFinite(source.mbps)&&source.mbps<18;
+  return zoom>1.05&&(width<1200||height<700||(compressed&&zoom>=1.2))
+    ? {estimated:true,width,height}:null;
+}
 function mountFlatCamera(host,initial={},options={}){
-  host.classList.add('flat-camera');host.innerHTML='<div class="flat-frame"><img alt="Camera frame: click or drag to choose the visible area" draggable="false"><i class="flat-crop"></i><span class="flat-loading">Loading camera frame…</span></div><div class="flat-zoom-row"><button type="button" class="btn ghost small flat-out" aria-label="Open the shot">−</button><label>Zoom <output></output><input type="range" min="1" max="6" step=".05" aria-label="Close or open the shot"></label><button type="button" class="btn ghost small flat-in" aria-label="Close the shot">+</button></div><div class="flat-pan"><label>Horizontal<input data-axis="x" type="range" min="0" max="1" step=".005" aria-label="Horizontal framing"></label><label>Vertical<input data-axis="y" type="range" min="0" max="1" step=".005" aria-label="Vertical framing"></label></div><p class="hint">Click to centre the shot. Drag the frame to move it. The area inside the box is kept.</p><button type="button" class="link flat-reset">Original framing</button>';
+  host.classList.add('flat-camera');host.innerHTML='<div class="flat-frame"><img alt="Camera frame: click or drag to choose the visible area" draggable="false"><i class="flat-crop"></i><span class="flat-loading">Loading camera frame…</span></div><p class="flat-quality-warning" role="status" hidden></p><div class="flat-zoom-row"><button type="button" class="btn ghost small flat-out" aria-label="Open the shot">−</button><label>Zoom <output></output><input type="range" min="1" max="6" step=".05" aria-label="Close or open the shot"></label><button type="button" class="btn ghost small flat-in" aria-label="Close the shot">+</button></div><div class="flat-pan"><label>Horizontal<input data-axis="x" type="range" min="0" max="1" step=".005" aria-label="Horizontal framing"></label><label>Vertical<input data-axis="y" type="range" min="0" max="1" step=".005" aria-label="Vertical framing"></label></div><p class="hint">Click to centre the shot. Drag the frame to move it. The area inside the box is kept.</p><button type="button" class="link flat-reset">Original framing</button>';
   const live=options.aspect?document.createElement('canvas'):null;if(live){live.width=180;live.height=320;live.className='flat-live-preview';host.append(live);}
-  const image=host.querySelector('img'),frame=host.querySelector('.flat-frame'),box=host.querySelector('.flat-crop'),slider=host.querySelector('input'),loading=host.querySelector('.flat-loading');let value={zoom:1,x:.5,y:.5,...initial};
+  const image=host.querySelector('img'),frame=host.querySelector('.flat-frame'),box=host.querySelector('.flat-crop'),slider=host.querySelector('input'),loading=host.querySelector('.flat-loading'),warning=host.querySelector('.flat-quality-warning');let value={zoom:1,x:.5,y:.5,...initial},sourceQuality=null;
   const draw=()=>{
     const side=100/value.zoom;
     const sourceAspect=image.naturalWidth/image.naturalHeight || 16/9;
@@ -18,6 +27,14 @@ function mountFlatCamera(host,initial={},options={}){
     }
     for(const axis of ['x','y'])host.querySelector('[data-axis="'+axis+'"]').value=value[axis];
     slider.value=value.zoom;host.querySelector('output').textContent=value.zoom.toFixed(2)+'×';
+    if(options.qualityWarning&&warning){
+      const risk=flatCameraPixelRisk(sourceQuality,value.zoom);
+      warning.hidden=!risk;box.classList.toggle('quality-risk',!!risk);
+      warning.textContent=risk?risk.estimated
+        ? `Pixelation risk: this crop uses about ${risk.width}×${risk.height} pixels from the original. Low light can make it softer. You can still use this zoom.`
+        : 'This close zoom may look pixelated in the final video. Original camera details are unavailable here. You can still use this zoom.'
+        : '';
+    }
   };
 
   for(const axis of ['x','y'])host.querySelector('[data-axis="'+axis+'"]').oninput=event=>{value[axis]=Number(event.target.value);draw();};
@@ -33,5 +50,5 @@ function mountFlatCamera(host,initial={},options={}){
     };
   }
   image.onload=()=>{loading.hidden=true;draw();};image.onerror=()=>{loading.hidden=false;loading.textContent='Could not load this frame. You can still adjust the zoom.';};draw();
-  return {destroy:()=>{image.onload=image.onerror=null;image.removeAttribute('src');},get:()=>({...value}),set:next=>{value={zoom:1,x:.5,y:.5,...next};draw();},setImage:url=>{loading.hidden=false;loading.textContent='Loading camera frame…';image.src=url;}};
+  return {destroy:()=>{image.onload=image.onerror=null;image.removeAttribute('src');},get:()=>({...value}),set:next=>{value={zoom:1,x:.5,y:.5,...next};draw();},setImage:url=>{loading.hidden=false;loading.textContent='Loading camera frame…';image.src=url;},setSourceQuality:next=>{sourceQuality=next;draw();}};
 }

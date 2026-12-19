@@ -178,6 +178,18 @@ class VideoJobs:
                 job.pop('process',None)
                 with self.lock:
                     if job['status']=='cancelled':return
+                    if not code:
+                        completed = job['snapshot'].parent / 'completed-output.json'
+                        snapshot = (
+                            json.loads(completed.read_text())
+                            if completed.is_file() else {}
+                        )
+                        if snapshot.get('output'):
+                            actual = Path(snapshot['output'])
+                            if actual.parent.resolve() != job['path'].parent.resolve() or actual.suffix.lower() != '.mp4':
+                                raise RuntimeError('Invalid completed export path')
+                            job['path'] = actual
+                            job['download_name'] = actual.name
                     if code or not job['path'].is_file():raise RuntimeError('The original-quality render failed. The diagnostic is saved in the project folder.')
                     job.update(status='ready',progress=1.)
                     try:self._save_completed()

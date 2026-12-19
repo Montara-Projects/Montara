@@ -1,5 +1,20 @@
 // All edit modes use the same boundary control. Save once, on release; never render on drag.
 let cutLoadToken=0,cutBusy=false,musicTimeline=null,selectedShowCut=null;
+const musicOriginalQualityCache=new Map();
+function musicOriginalQuality(choice){
+  const original=typeof NativeExport==='undefined'?null:NativeExport.originalFor(
+    {path:choice.source_path},Array.isArray(state?.files)?state.files:[]);
+  if(!original||typeof montaraCompanion?.originalQuality!=='function')return Promise.resolve(null);
+  const key=original.size+'|'+original.fingerprint;
+  if(!musicOriginalQualityCache.has(key)){
+    const request=montaraCompanion.originalQuality(original).then(result=>{
+      if(!result)musicOriginalQualityCache.delete(key);
+      return result;
+    });
+    musicOriginalQualityCache.set(key,request);
+  }
+  return musicOriginalQualityCache.get(key);
+}
 function selectShowCut(doc,shot,host){
   selectedShowCut={project:doc.project_id,revision:doc.revision,index:shot.index};
   host.closest('#showEditorTimeline').querySelectorAll('.cut-shot').forEach(button=>{const on=button.dataset.shotIndex===String(shot.index)&&button.dataset.cutKind==='show';button.classList.toggle('selected',on);button.setAttribute('aria-pressed',String(on));});
@@ -338,7 +353,12 @@ async function openMusicShot(index){
     stabilizationToggle.innerHTML='<input type="checkbox" name="stabilization"><span>Stabilization</span>';
     stabilizationToggle.title='Reduce physical camera shake in this shot';
     field('movement').closest('label').after(stabilizationToggle);
+    let stabilizationTouched=false;
+    field('stabilization').onchange=()=>{
+      stabilizationTouched=true;
+    };
     const updateStabilization=()=>{
+      stabilizationTouched=false;
       const selected=doc.choices[Number(field('camera').value)];
       const available=doc.stabilization_supported===true && selected?.kind==='moving' && !selected.spherical;
       stabilizationToggle.hidden=!available;field('stabilization').disabled=!available;
@@ -391,7 +411,11 @@ async function openMusicShot(index){
     };
     const frameUrl=choice=>'/api/v1/edit/shot/frame?'+new URLSearchParams({index,choice,revision:doc.revision});
     const update=()=>{placeholder.hidden=Number(field('camera').value)!==0;loading.textContent='Loading camera view…';configureProjection();const choice=Number(field('camera').value),sphere=doc.choices[choice].spherical;['yaw','pitch','fov'].forEach(n=>field(n).closest('label').hidden=!sphere||n!=='fov');dialog.querySelector('.music-flat').hidden=sphere;musicians.hidden=doc.platform!=='youtube';sphereTarget.hidden=!sphere;if(sphere){delete sphereTarget.dataset.ready;sphericalImage.src=frameUrl(choice);}dialog.querySelector('.music-sphere-hint').hidden=!sphere;
-      if(!sphere){flatUI ||= mountFlatCamera(dialog.querySelector('.music-flat'),choice===0?doc.framing:{},{aspect:doc.platform==='reel'?9/16:null,contain:doc.reel_contain,compactControls:true});flatUI.setImage(frameUrl(choice));
+      if(!sphere){flatUI ||= mountFlatCamera(dialog.querySelector('.music-flat'),choice===0?doc.framing:{},{aspect:doc.platform==='reel'?9/16:null,contain:doc.reel_contain,compactControls:true,qualityWarning:doc.platform==='youtube'});flatUI.setSourceQuality(null);flatUI.setImage(frameUrl(choice));
+        if(doc.platform==='youtube')musicOriginalQuality(doc.choices[choice]).then(quality=>{
+          if(dialog.open&&Number(field('camera').value)===choice)
+            flatUI?.setSourceQuality(quality?{...quality,movement:doc.choices[choice].movement}:null);
+        });
         const img=dialog.querySelector('.music-flat .flat-frame img');
         img.addEventListener('load',()=>{if(Number(field('camera').value)===choice)placeholder.hidden=true;},{once:true});
       }
@@ -494,7 +518,7 @@ async function openMusicShot(index){
         !Object.keys(performers).length && JSON.stringify(crop)===initialFraming;
       return {project_id:doc.project_id,revision:doc.revision,index,choice,apply_to_source:false,
         edit_component:movementOnly?'movement':'framing',movement:field('movement').checked,
-        ...(doc.stabilization_supported?{stabilization:!field('stabilization').disabled&&field('stabilization').checked}:{}),
+        ...(doc.stabilization_supported&&stabilizationTouched&&!field('stabilization').disabled?{stabilization:field('stabilization').checked}:{}),
         playback_speed:Number(field('playback_speed').value),
         ...(movementOnly?{}:{...crop,...performers,...(keyframeChange&&!keyframes.hidden?{motion_keyframes:keyframeEnabled.checked?curve:[]}:{} )})};
     };
@@ -767,7 +791,7 @@ async function openMusicShot(index){
             ...(movementOnly?{}:{...crop,...performers,...(keyframeChange&&!keyframes.hidden?{motion_keyframes:keyframeEnabled.checked?curve:[]}:{} )}),
             edit_component:movementOnly?'movement':'framing',apply_to_source:false,
             movement:field('movement').checked,choice:mapped,
-            ...(doc.stabilization_supported?{stabilization:!field('stabilization').disabled&&field('stabilization').checked}:{}),
+            ...(doc.stabilization_supported&&stabilizationTouched&&!field('stabilization').disabled?{stabilization:field('stabilization').checked}:{}),
             playback_speed:Number(field('playback_speed').value)
           };
           return showPatch('/edit/shot',payload);

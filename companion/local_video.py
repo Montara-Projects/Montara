@@ -83,6 +83,43 @@ def segment_workers_for_sources(paths, *, platform=None):
     return 1 if platform=='darwin' and any(str(path).startswith('/Volumes/') for path in paths) else 2
 
 
+
+def publish_completed_export(source, requested):
+    """Publish a complete MP4 without replacing an existing file."""
+    import tempfile
+    source = Path(source)
+    requested = Path(requested)
+    if not source.is_file() or source.stat().st_size == 0:
+        raise RuntimeError("Missing completed video")
+
+    fd, temporary = tempfile.mkstemp(
+        prefix=".montara-export-",
+        suffix=".partial",
+        dir=requested.parent
+    )
+    temporary = Path(temporary)
+    try:
+        with os.fdopen(fd, "wb") as target:
+            with source.open("rb") as original:
+                shutil.copyfileobj(original, target)
+            target.flush()
+            os.fsync(target.fileno())
+
+        destination = requested
+        counter = 2
+        while True:
+            try:
+                os.link(temporary, destination)
+                return destination
+            except FileExistsError:
+                destination = requested.with_name(
+                    f"{requested.stem} ({counter}){requested.suffix}"
+                )
+                counter += 1
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
 def run(manifest):
     body=json.loads(Path(manifest).read_text())
     from video_recipe import validate
@@ -197,9 +234,16 @@ def run(manifest):
     timing(phase='retain 360 cache',seconds=round(time.monotonic()-cache_started,3),retained=retained)
     outputs=sorted(p.exports_dir.glob('*.mp4'),key=lambda v:v.stat().st_mtime)
     if not outputs:raise RuntimeError('No final video was produced')
-    destination=Path(body['output']);outputs[-1].replace(destination)
+    destination = publish_completed_export(
+        outputs[-1], Path(body['output'])
+    )
+    atomic_write_json(
+        root/'completed-output.json',
+        {'output': str(destination)}
+    )
+
     write_render_progress(atomic_write_json,progress,{
-        'status':'ready','progress':1.,'seconds':round(time.monotonic()-started,1)})
+        'status':'ready','output':str(destination),'progress':1.,'seconds':round(time.monotonic()-started,1)})
     # Segment caches are reproducible; keep the final result, plan and diagnostics.
     shutil.rmtree(state/'Cache',ignore_errors=True)
     return destination

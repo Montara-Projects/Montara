@@ -3,7 +3,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('nod
 const source=fs.readFileSync('web/flat-camera.js','utf8');
 function control(initial,options={}){
  const draw=[];const elements={};
- for(const key of ['img','.flat-frame','.flat-crop','input','.flat-loading','output','.flat-out','.flat-in','.flat-reset','[data-axis="x"]','[data-axis="y"]'])elements[key]={style:{},value:'',naturalWidth:320,naturalHeight:180,removeAttribute(){}};
+ for(const key of ['img','.flat-frame','.flat-crop','.flat-quality-warning','input','.flat-loading','output','.flat-out','.flat-in','.flat-reset','[data-axis="x"]','[data-axis="y"]'])elements[key]={style:{},value:'',naturalWidth:320,naturalHeight:180,hidden:true,classList:{toggle(name,on){this[name]=on;}},removeAttribute(){}};
  const host={classList:{add(){}},querySelector:key=>elements[key],append(){}};
  const document={createElement:()=>({getContext:()=>({fillRect(){},drawImage(...args){draw.push(args.slice(1));}})})};
  const ctx=vm.createContext({document});vm.runInContext(source,ctx);
@@ -32,6 +32,20 @@ test('changing one framing controller does not change another shot',()=>{
  const before=JSON.stringify(b.ui.get());a.elements['.flat-in'].onclick();
  a.elements['[data-axis="y"]'].oninput({target:{value:.8}});
  assert.equal(JSON.stringify(b.ui.get()),before);
+});
+test('Stage warns in red from verified original geometry while keeping the full zoom range',()=>{
+ const c=control({zoom:1,x:.5,y:.5},{qualityWarning:true});
+ c.ui.setSourceQuality({width:1440,height:1080,mbps:12,movement:true});
+ assert.equal(c.elements['.flat-quality-warning'].hidden,true);
+ c.elements.input.value='1.3';c.elements.input.oninput();
+ assert.equal(c.ui.get().zoom,1.3);
+ assert.equal(c.elements['.flat-quality-warning'].hidden,false);
+ assert.equal(c.elements['.flat-crop'].classList['quality-risk'],true);
+ assert.match(c.elements['.flat-quality-warning'].textContent,/original/);
+ c.elements.input.value='6';c.elements.input.oninput();assert.equal(c.ui.get().zoom,6);
+ c.elements.input.value='1';c.elements.input.oninput();
+ assert.equal(c.elements['.flat-quality-warning'].hidden,true);
+ assert.equal(c.elements['.flat-crop'].classList['quality-risk'],false);
 });
 test('360 projection uses the selected output aspect, not fixed landscape',()=>{
  const sphere=fs.readFileSync('web/spherical-preview.js','utf8');new vm.Script(sphere);

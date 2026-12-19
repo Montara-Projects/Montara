@@ -3520,11 +3520,11 @@ function dragMove(e) {
   const c = cap.list[capDrag.i];
   if (capDrag.kind === "move") {
     const frame = $("#capFrame").getBoundingClientRect();
-    c.x = Math.round(Math.max(5, Math.min(95, capDrag.cx + (e.clientX - capDrag.x0) / frame.width * 100)) * 10) / 10;
-    c.y = Math.round(Math.max(4, Math.min(96, capDrag.cy + (e.clientY - capDrag.y0) / frame.height * 100)) * 10) / 10;
+    c.x = Math.round(Math.max(-100, Math.min(200, capDrag.cx + (e.clientX - capDrag.x0) / frame.width * 100)) * 10) / 10;
+    c.y = Math.round(Math.max(-100, Math.min(200, capDrag.cy + (e.clientY - capDrag.y0) / frame.height * 100)) * 10) / 10;
   } else if (capDrag.kind === "size") {
     const grow = ((e.clientX - capDrag.x0) + (e.clientY - capDrag.y0)) / capScale() / 3;
-    c.size = Math.round(Math.max(24, Math.min(140, capDrag.size + grow)));
+    c.size = Math.round(Math.max(24, Math.min(2160, capDrag.size + grow)));
   } else {
     const d = capDuration();
     const dt = (e.clientX - capDrag.x0) / capDrag.width * d;
@@ -3539,7 +3539,16 @@ function dragMove(e) {
   }
   renderCaps();
 }
-function dragEnd() { if (capDrag?.kind && ["slide", "start", "end"].includes(capDrag.kind)) { cap.list.sort((a, b) => a.start - b.start); } capDrag = null; }
+function dragEnd() {
+  const selected=cap.list[cap.selected];
+  if(capDrag?.kind && ["slide","start","end"].includes(capDrag.kind)){
+    cap.list.sort((a,b)=>a.start-b.start);
+    cap.selected=cap.list.indexOf(selected);
+  }
+  capDrag=null;
+  queueRecoverySave();
+  renderCaps();
+}
 ["capLayer", "capTimeline"].forEach((id) => {
   $(`#${id}`).addEventListener("pointermove", dragMove);
   $(`#${id}`).addEventListener("pointerup", dragEnd);
@@ -3547,6 +3556,70 @@ function dragEnd() { if (capDrag?.kind && ["slide", "start", "end"].includes(cap
 
 // ---- inspector: this caption's own text, colour, font, size, effect ----
 const current = () => cap.list[cap.selected];
+
+function captionLuminance(rgb) {
+  const v=rgb.map(x=>{
+    x=x/255;
+    return x<=0.04045?x/12.92:((x+0.055)/1.055)**2.4;
+  });
+  return .2126*v[0]+.7152*v[1]+.0722*v[2];
+}
+
+function suggestCaptionColour(c) {
+  const video=capVideo();
+  if(!video.videoWidth || video.readyState<2)
+    throw new Error("Wait for the video frame to load.");
+
+  const canvas=document.createElement("canvas");
+  canvas.width=96;
+  canvas.height=96;
+  const ctx=canvas.getContext("2d",{willReadFrequently:true});
+  ctx.drawImage(video,0,0,96,96);
+
+  const x=Math.max(0,Math.min(95,Math.round(c.x*.96)));
+  const y=Math.max(0,Math.min(95,Math.round(c.y*.96)));
+  const left=Math.max(0,x-24);
+  const top=Math.max(0,y-7);
+  const width=Math.min(48,96-left);
+  const height=Math.min(14,96-top);
+
+  const pixels=ctx.getImageData(left,top,width,height).data;
+  const background=[];
+  for(let i=0;i<pixels.length;i+=4)
+    background.push(captionLuminance([
+      pixels[i],pixels[i+1],pixels[i+2]
+    ]));
+
+  const ranked=CAP_COLORS.map(color=>{
+    const rgb=color.slice(1).match(/../g).map(x=>parseInt(x,16));
+    const lum=captionLuminance(rgb);
+    const ratios=background.map(bg=>
+      (Math.max(bg,lum)+.05)/(Math.min(bg,lum)+.05)
+    ).sort((a,b)=>a-b);
+    return {
+      color,
+      score:ratios[Math.floor(ratios.length*.2)]
+    };
+  }).sort((a,b)=>b.score-a.score);
+
+  return ranked[0];
+}
+
+$("#capSuggestColor").addEventListener("click",()=>{
+  const c=current();
+  if(!c)return;
+  try{
+    const result=suggestCaptionColour(c);
+    c.color=result.color;
+    queueRecoverySave();
+    renderCaps();
+    toast(result.score>=4.5
+      ?"Contrasting colour applied."
+      :"Best available colour applied. Check readability.");
+  }catch(error){
+    toast("Colour suggestion unavailable: "+error.message,true);
+  }
+});
 $("#capEditText").addEventListener("input", (e) => { const c = current(); if (!c) return; c.text = e.target.value; c.words = undefined; syncText(); renderCaps(); });
 $("#capColors").addEventListener("click", (e) => { const b = e.target.closest("[data-color]"); if (b && current()) { current().color = b.dataset.color; renderCaps(); } });
 $("#capColors").addEventListener("input", (e) => { if (e.target.id === "capCustomColor" && current()) { current().color = e.target.value.toUpperCase(); renderCaps(); } });
@@ -4148,7 +4221,7 @@ function showResult(s, {restored=false}={}) {
   $("#resultTitle").textContent = result.audio ? "Your master is ready." : state.platform === "show" ? "Your video is ready." : "Your night, edited.";
   const downloadName = projectDownloadName(result.audio);
   $("#resultVideo").classList.toggle("vertical", state.platform === "reel");
-  $("#resultVideo").loop = state.platform === "reel" && !result.audio;
+  $("#resultVideo").loop = state.platform === "reel";
   $("#resultLoopHint").hidden = !$("#resultVideo").loop;
   $("#resultVideo").src = result.audio ? "" : url;
   $("#download").href = `${url}${url.includes("?") ? "&" : "?"}download_name=${encodeURIComponent(downloadName)}`;

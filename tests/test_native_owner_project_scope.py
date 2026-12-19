@@ -20,7 +20,7 @@ class PrivateNativeChemaProjects(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.root = Path(self.tmp.name)
+        self.root = Path(self.tmp.name).resolve()
         self.a = self.root / "owner-a"
         self.b = self.root / "owner-b"
         for root in (self.a, self.b):

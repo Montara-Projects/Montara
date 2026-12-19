@@ -393,6 +393,8 @@ body[data-show-kind=podcast] #showLiveEdit,body[data-show-kind=podcast] #showUnd
 .music-cut-zoom .cut-handle:after{left:9px}
 .music-cut-zoom-status{min-height:20px;margin:8px 0 0;font-size:12px}
 .cut-dialog .flat-camera .flat-reset{display:none}
+.flat-camera .flat-crop.quality-risk{border:3px solid #ff4f2e;box-shadow:0 0 0 1200px #0008,0 0 0 2px #ff4f2e}
+.flat-camera .flat-quality-warning{margin:8px 0 0;padding:8px 10px;border:1px solid #ff4f2e;border-radius:6px;color:#fff0e9;background:#481b18;font-size:12px;line-height:1.4}
 .music-shot-playback{position:relative;margin:10px 0 4px;max-width:100%}
 .music-shot-playback video{display:block;width:100%;max-height:310px;background:#08080b;border-radius:7px;object-fit:contain}
 .music-shot-playback video[hidden]{display:none}

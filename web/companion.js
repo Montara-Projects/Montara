@@ -173,6 +173,24 @@ const montaraCompanion = (() => {
       if (!response.ok) throw new Error('Could not check the original: ' + original.name);
       return true;
     },
+    async originalQuality(original) {
+      // Inspect only a verified original already associated with this project.
+      // Keep local paths and media bytes on the Mac; the editor needs geometry.
+      if (!info || !original || !Number.isSafeInteger(original.size) ||
+          !/^[a-f0-9]{64}$/.test(original.fingerprint || '')) return null;
+      try {
+        const located=await call('/locate',json(original),12000);
+        if(!located.ok)return null;
+        const {id}=await located.json();
+        if(!/^[a-f0-9]{24}$/.test(id || ''))return null;
+        const checked=await call('/diagnose',json({id}),35000);
+        if(!checked.ok)return null;
+        const result=await checked.json();
+        if(result.status!=='healthy'||!Number.isFinite(result.width)||!Number.isFinite(result.height))return null;
+        const mbps=Number(result.duration_sec)>0?original.size*8/Number(result.duration_sec)/1e6:null;
+        return {width:result.width,height:result.height,mbps};
+      }catch{return null;}
+    },
     async startVideo(body) {
       const response=await call('/video-renders',json(body));const data=await response.json();
       if(!response.ok){const error=new Error(data.error || 'Could not start original-quality export');error.status=response.status;throw error;}return data.id;
