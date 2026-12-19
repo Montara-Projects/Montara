@@ -1416,7 +1416,7 @@ async function registerProject({mixed = false} = {}) {
   }
   if (state.platform === "show") return makeShow();
   if (mixerMode() && !state.mixMaster) return openMixer();
-  const needsCameras = videos().length > 0 && (state.platform!=='reel' || audioTracks().length || videos().some(isSphere));
+  const needsCameras = videos().length > 0;
   if (!needsCameras) return afterCameras();
   renderCameras();
   openSongRange();
