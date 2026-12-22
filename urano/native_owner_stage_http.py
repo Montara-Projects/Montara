@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from urllib.parse import parse_qs, urlencode
 
 _SETTINGS = frozenset({
-    "fillers", "video-light", "camera-types", "camera-subjects",
+    "fillers", "video-light", "camera-types", "camera-subjects", "camera-musicians",
     "camera-roles", "spherical-landmarks", "stage-performers",
 })
 _UUID = re.compile(r"[a-f0-9]{32}\Z")

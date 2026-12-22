@@ -58,3 +58,20 @@ test('automatic camera classification keeps the detected fixed roles',async()=>{
   assert.equal(calls.some(call=>call.path==='/settings/camera-types'),false);
   assert.equal(project.settings.edit.camera_roles[file.path],'fixed_rear');
 });
+
+test('multiple named musicians are saved once per project without changing legacy subjects',async()=>{
+  const start=source.indexOf('async function saveCameras('),end=source.indexOf('// ---------- making ----------',start);
+  const file={path:'/camera.mp4',cameraType:'fixed'};const calls=[];
+  const project={inputs:{videos:[file]},settings:{edit:{camera_type_modes:{[file.path]:'fixed'},camera_roles:{[file.path]:'fixed_rear'},camera_subjects:{[file.path]:'general'}}}};
+  const profile={version:1,musicians:[{id:'m_aaaaaaaaaaaa',name:'Alex',instrument:'Guitar'},{id:'m_bbbbbbbbbbbb',name:'Sam',instrument:'Drums'}],cameras:{[file.path]:['m_aaaaaaaaaaaa','m_bbbbbbbbbbbb']},views:{}};
+  const save=vm.runInNewContext(source.slice(start,end)+';saveCameras',{
+    state:{platform:'youtube',projectId:'/project',roles:{[file.path]:'fixed_rear'},subjects:{},viewpoints:{},cameraMusicians:profile,syncExcluded:new Set()},
+    videos:()=>[file],isSphere:()=>false,cameraTypeOf:()=> 'fixed',guessRole:()=> 'fixed_rear',
+    api:async(path,body)=>{calls.push({path,body});return project;}
+  });
+  await save();
+  const saved=calls.find(call=>call.path==='/settings/camera-musicians');
+  assert.ok(saved);
+  assert.deepEqual(saved.body.camera_musicians.cameras[file.path],profile.cameras[file.path]);
+  assert.equal(calls.some(call=>call.path==='/settings/camera-subjects'),false);
+});

@@ -29,7 +29,7 @@
     'api/v1/edit/native-recipe','api/v1/edit/native-master',
     'api/v1/edit/timeline',
     'api/v1/settings/fillers','api/v1/settings/video-light',
-    'api/v1/settings/camera-types','api/v1/settings/camera-subjects',
+    'api/v1/settings/camera-types','api/v1/settings/camera-subjects','api/v1/settings/camera-musicians',
     'api/v1/settings/camera-roles','api/v1/settings/spherical-landmarks',
     'api/v1/settings/stage-performers'
   ]);

@@ -636,7 +636,12 @@ class PrivateR2S3Storage:
                              and Path(directory)/d not in (audition_cache,audition_source)]
                     for name in files:
                         path=Path(directory)/name
-                        if path.is_symlink() or path.suffix.lower() not in self._MEDIA_SUFFIXES or not path.stat().st_size:continue
+                        if path.is_symlink():continue
+                        relative_path=path.relative_to(self._root)
+                        identity_profile=(len(relative_path.parts)==3 and relative_path.parts[:2]==('Cache','musician_evidence')
+                            and re.fullmatch(r'stage-map-[a-f0-9]{32}\.json',name) is not None
+                            and path.stat().st_size<=8*1024**2)
+                        if (path.suffix.lower() not in self._MEDIA_SUFFIXES and not identity_profile) or not path.stat().st_size:continue
                         relative=str(path.relative_to(self._root));self._media_path(relative)
                         candidates.append((relative,path))
             if len(candidates)>50000:raise R2StorageConfigurationError('workspace media limit')
@@ -655,7 +660,7 @@ class PrivateR2S3Storage:
                     self.verify_remote_file(key,sha256=receipt['sha256'],size=receipt['size'])
                 receipt['mtime_ns']=before.st_mtime_ns
                 data['files'][relative]=receipt;self._save_catalogue(data)
-                if evict:
+                if evict and path.suffix.lower() in self._MEDIA_SUFFIXES:
                     after=path.stat()
                     if not idle() or (before.st_ino,before.st_size,before.st_mtime_ns)!=(after.st_ino,after.st_size,after.st_mtime_ns):
                         raise R2StorageConfigurationError('media changed; local cache retained')

@@ -59,6 +59,7 @@ const state = {
   framesPoll: null,
   viewpoints: {},     // path -> {slot: {yaw, pitch, fov, subject, enabled}}
   subjects: {},       // path -> subject
+  cameraMusicians: {version:1,musicians:[],cameras:{},views:{}},
   roles: {},          // path -> fixed_rear | handheld
   branding: "montara",
   hasLogo: false,
@@ -402,6 +403,7 @@ function resetFlow() {
   $("#capTitle").value = "";
   state.viewpoints = {};
   state.subjects = {};
+  state.cameraMusicians = {version:1,musicians:[],cameras:{},views:{}};
   state.roles = {};
   $("#videoName").value = "";
   $("#sampleNote").hidden = true;
@@ -1053,7 +1055,7 @@ function fileRow(f, typed = false) {
       ${f.diagnosis?.status === 'damaged' ? `<span class="source-note">Local diagnosis: ${f.diagnosis.reason === 'missing_index' ? 'Missing video index. A compatible reference recording is needed.' : 'Possible damaged container.'} Original preserved.</span><button type="button" class="link" data-repair-video="${f.id}">Repair video</button>` : ''}
       ${f.splitPlan?.status === 'ready' && f.splitPlan.segments?.length > 1 ? `<span class="source-note">Long recording: ${f.splitPlan.segments.length} virtual editing sections planned. Original untouched; automated song-boundary editing is being integrated.</span>` : ''}
       ${f.wholeFile && f.kind === "error" ? `<button class="link whole" data-upload-whole="${f.id}" type="button">Upload the whole file (${(f.wholeFile.size / 1e9).toFixed(1)} GB)</button>` : ""}
-      ${state.platform === 'youtube' && !state.audioTask && f.kind === 'uploading' && !isAudioEntry(f) ? `<label class="track-type">Camera type <select data-pending-camera="${f.id}" aria-label="Camera type for ${escapeHtml(f.name)}"><option value="">Automatic</option>${[['auto','Automatic'],['360','360'],['fixed','Fixed camera'],['moving','Moving camera']].map(([value,label])=>`<option value="${value}" ${f.cameraType===value?'selected':''}>${label}</option>`).join('')}</select></label>` : ''}
+      ${state.platform === 'youtube' && !state.audioTask && ['uploading','video'].includes(f.kind) && !isAudioEntry(f) ? `<label class="track-type">Camera type <select data-pending-camera="${f.id}" aria-label="Camera type for ${escapeHtml(f.name)}">${[['auto','Automatic'],['360','360'],['fixed','Fixed camera'],['moving','Moving camera']].map(([value,label])=>`<option value="${value}" ${cameraTypeOf(f)===value?'selected':''}>${label}</option>`).join('')}</select></label>` : ''}
       ${state.platform === 'youtube' && f.kind === 'video' && !isSphere(f) ? `<label class="track-type">Use as <select data-video-usage="${f.id}" aria-label="Use for ${escapeHtml(f.name)}"><option value="camera" ${!['filler','asset'].includes(f.usage) ? 'selected' : ''}>Camera</option><option value="filler" ${f.usage === 'filler' ? 'selected' : ''}>Insert · optional, no sync</option><option value="asset" ${f.usage === 'asset' ? 'selected' : ''}>Asset / logo · keep out of montage</option></select></label>` : ''}
       ${state.syncExcluded.has(f.path) ? `<span class="source-note">This camera is saved. Montara checks its recording time and matches its movement automatically.</span><button type="button" data-auto-sync="${f.id}">Retry automatic sync</button>` : ''}
       ${f.syncClipId ? syncTimingControls(f) : ''}
@@ -1430,13 +1432,54 @@ function cameraTypeOf(f){
   return ['equirect','raw_insv'].includes(f.projection) || /\.insv$/i.test(f.name)?'360':
     state.roles[f.path]==='fixed_rear'?'fixed':state.roles[f.path]==='handheld'?'moving':'auto';
 }
+function musicianChecks(selected, attribute) {
+  return state.cameraMusicians.musicians.map(person => `<label class="opt"><input type="checkbox" ${attribute}="${person.id}" ${selected.includes(person.id)?'checked':''}><span>${escapeHtml(person.name)}${person.instrument?' · '+escapeHtml(person.instrument):''}</span></label>`).join('');
+}
+function renderMusicianRoster() {
+  const root=$('#musicianRoster');
+  root.hidden=state.platform!=='youtube';
+  if(root.hidden)return;
+  root.innerHTML=`<h3>Musicians in this project</h3><p class="hint">Add names once. Camera selections are visibility hints, not proof that anyone is playing.</p>
+    <div class="musician-roster">${state.cameraMusicians.musicians.map(person=>`<div class="cam"><input data-musician-name="${person.id}" aria-label="Musician name" maxlength="80" value="${escapeHtml(person.name)}"><input data-musician-instrument="${person.id}" aria-label="Instrument for ${escapeHtml(person.name)}" placeholder="Instrument (optional)" maxlength="80" value="${escapeHtml(person.instrument)}"><button type="button" class="btn ghost small" data-remove-musician="${person.id}" aria-label="Remove ${escapeHtml(person.name)}">Remove</button></div>`).join('')}</div>
+    <label>Add musicians (names separated by commas)<input id="newMusicians" type="text" maxlength="1000" placeholder="Name, name, name"></label><button type="button" class="btn ghost small" id="addMusicians">Add</button>`;
+  root.querySelectorAll('[data-musician-name]').forEach(input=>input.onchange=()=>{
+    const person=state.cameraMusicians.musicians.find(p=>p.id===input.dataset.musicianName);
+    if(person&&input.value.trim())person.name=input.value.trim();
+  });
+  root.querySelectorAll('[data-musician-instrument]').forEach(input=>input.onchange=()=>{
+    const person=state.cameraMusicians.musicians.find(p=>p.id===input.dataset.musicianInstrument);
+    if(person)person.instrument=input.value.trim();
+  });
+  root.querySelectorAll('[data-remove-musician]').forEach(button=>button.onclick=()=>{
+    const id=button.dataset.removeMusician;
+    state.cameraMusicians.musicians=state.cameraMusicians.musicians.filter(person=>person.id!==id);
+    for(const selected of Object.values(state.cameraMusicians.cameras))selected.splice(0,selected.length,...selected.filter(item=>item!==id));
+    for(const slots of Object.values(state.cameraMusicians.views))for(const selected of Object.values(slots))selected.splice(0,selected.length,...selected.filter(item=>item!==id));
+    renderCameras();
+  });
+  root.querySelector('#addMusicians').onclick=()=>{
+    const names=root.querySelector('#newMusicians').value.split(',').map(s=>s.trim()).filter(Boolean);
+    for(const name of names){
+      if(name.length>80 || state.cameraMusicians.musicians.length>=200)continue;
+      if(state.cameraMusicians.musicians.some(p=>p.name.toLocaleLowerCase()===name.toLocaleLowerCase()))continue;
+      state.cameraMusicians.musicians.push({id:'m_'+crypto.randomUUID().replace(/-/g,'').slice(0,12),name,instrument:''});
+    }
+    renderCameras();
+  };
+}
 function renderCameras() {
   $$('#sphereList .pano-img[data-object-url]').forEach(node=>URL.revokeObjectURL(node.dataset.objectUrl));
   $('#cameras>h2').textContent=state.platform==='reel'?'Your reel':'Your cameras';
   $('#cameras>.lead').hidden=state.platform==='reel';
   $('#cameraList').hidden=state.platform==='reel';
-  $('#cameraList').innerHTML=videos().filter(f=>f.usage!=='filler' && !state.syncExcluded.has(f.path)).map((f,index)=>`<div class="cam"><span class="kind video">${String(index+1).padStart(2,'0')}</span><span class="name">${escapeHtml(f.name)}</span><span class="camsel"><label>Camera type<select data-camera-type="${escapeHtml(f.path)}" aria-label="Camera type for ${escapeHtml(f.name)}">${[['auto','Automatic'],['360','360'],['fixed','Fixed camera'],['moving','Moving camera']].map(([value,label])=>`<option value="${value}" ${cameraTypeOf(f)===value?'selected':''}>${label}</option>`).join('')}</select></label></span></div>`).join('');
-  $$('[data-camera-type]').forEach(select=>select.onchange=()=>{const f=videos().find(v=>v.path===select.dataset.cameraType);f.cameraType=select.value;if(select.value==='auto')delete state.roles[f.path];else if(select.value!=='360')state.roles[f.path]=select.value==='fixed'?'fixed_rear':'handheld';renderCameras();});
+  renderMusicianRoster();
+  $('#cameraList').innerHTML=videos().filter(f=>f.usage!=='filler' && !state.syncExcluded.has(f.path)).map((f,index)=>`<div class="cam" data-musician-camera="${escapeHtml(f.path)}"><span class="kind video">${String(index+1).padStart(2,'0')}</span><span class="name">${escapeHtml(f.name)}</span><span class="hint">${escapeHtml(cameraTypeOf(f))} · set in Box</span><div class="musician-choices">${musicianChecks(state.cameraMusicians.cameras[f.path]||[],'data-camera-musician')}</div><button type="button" class="btn ghost small" data-all-musicians>Whole band</button><button type="button" class="btn ghost small" data-no-musicians>None identified</button></div>`).join('');
+  $$('#cameraList [data-musician-camera]').forEach(row=>{
+    const save=()=>{state.cameraMusicians.cameras[row.dataset.musicianCamera]=[...row.querySelectorAll('[data-camera-musician]:checked')].map(item=>item.dataset.cameraMusician);};
+    row.querySelectorAll('[data-camera-musician]').forEach(box=>box.onchange=save);
+    row.querySelector('[data-all-musicians]').onclick=()=>{row.querySelectorAll('[data-camera-musician]').forEach(box=>box.checked=true);save();};
+    row.querySelector('[data-no-musicians]').onclick=()=>{row.querySelectorAll('[data-camera-musician]').forEach(box=>box.checked=false);save();};
+  });
   const spheres=videos().filter(isSphere);
   $('#sphereList').innerHTML=spheres.map((f,index)=>`<div class="sphere" data-sphere="${index}"><h3><span class="kind video">360</span> ${escapeHtml(f.name)}</h3><p class="hint">Choose a viewpoint, click where it should look, and give it a name.</p><div class="sphere-body"><div class="sphere-slots"><ul class="slots"></ul><button type="button" class="btn ghost small add-point-of-view">+ Add Point of View</button></div><div class="pano-wrap"><div class="pano"><div class="pano-img"></div><span class="loading">Loading 360 frame…</span></div><p class="hint tiny">Drag to turn · click to place the viewpoint</p><div class="preview"><div class="pv"><img alt="" hidden draggable="false"></div><span class="hint">Drag to aim, scroll to zoom.</span></div></div></div></div>`).join('');
   spheres.forEach((f,index)=>setupSphere(f,$(`[data-sphere="${index}"]`)));
@@ -1491,6 +1534,7 @@ function setupSphere(file, root) {
         <input type="checkbox" ${view?.enabled ? "checked" : ""} title="Use this point of view">
         <input type="text" value="${escapeHtml(view?.subject || fallback)}" maxlength="24" title="Name">
         <select class="who" title="Who it shows">${WHO.map(([value, label]) => `<option value="${value}" ${whoOf(slot, view) === value ? "selected" : ""}>${label}</option>`).join("")}</select>
+        <details><summary>Named musicians</summary><div class="musician-choices">${musicianChecks(state.cameraMusicians.views[file.path]?.[slot]||[],'data-view-musician')}</div></details>
         <select class="zoom" title="Zoom">${ZOOMS.map(([value, label]) => `<option value="${value}" ${zoom === value ? "selected" : ""}>${label}</option>`).join("")}</select>
       </li>`;
     }).join("");
@@ -1504,6 +1548,12 @@ function setupSphere(file, root) {
       li.querySelector("input[type=text]").addEventListener("input", (e) => { if (views[slot]) { views[slot].subject = e.target.value; drawMarkers(); } });
       li.querySelector("input[type=text]").addEventListener("focus", () => { active = slot; root.querySelectorAll(".slot").forEach((x) => x.classList.toggle("on", x.dataset.slot === slot)); drawMarkers(); preview(); });
       li.querySelector("select.who").addEventListener("change", (e) => { if (views[slot]) views[slot].who = e.target.value; });
+      li.querySelectorAll('[data-view-musician]').forEach(box=>box.onchange=()=>{
+        const selected=[...li.querySelectorAll('[data-view-musician]:checked')].map(item=>item.dataset.viewMusician);
+        const visible=state.cameraMusicians.cameras[file.path]||[];
+        if(selected.some(id=>!visible.includes(id))){box.checked=false;return toast('First choose this musician for the camera.');}
+        (state.cameraMusicians.views[file.path] ||= {})[slot]=selected;
+      });
       li.querySelector("select.zoom").addEventListener("change", (e) => {
         if (!views[slot]) return;
         setZoom(slot, ZOOMS.find(([value]) => value === e.target.value));
@@ -2407,6 +2457,15 @@ async function saveCameras() {
   if (!cameras.length && videos().length) throw new Error("No registered cameras remain in this song. Return to Footage and select the matching cameras.");
   if(state.platform==='youtube')await api("/settings/video-light",{project_id:state.projectId,enabled:true});
   const priorEdit=project.settings?.edit || {};
+  if(state.platform==='youtube'){
+    const profile=state.cameraMusicians || {version:1,musicians:[],cameras:{},views:{}};
+    const registeredCameras=new Set(cameras.map(f=>f.path));
+    const saved={version:1,musicians:profile.musicians,
+      cameras:Object.fromEntries(Object.entries(profile.cameras).filter(([path])=>registeredCameras.has(path))),
+      views:Object.fromEntries(Object.entries(profile.views).filter(([path])=>registeredCameras.has(path)))};
+    if(JSON.stringify(saved)!==JSON.stringify(priorEdit.camera_musicians || {version:1,musicians:[],cameras:{},views:{}}))
+      await api('/settings/camera-musicians',{camera_musicians:saved});
+  }
   const types=Object.fromEntries(cameras.map(f=>[f.path,cameraTypeOf(f)]));
   const priorTypes=Object.fromEntries(cameras.map(f=>[f.path,priorEdit.camera_type_modes?.[f.path] || priorEdit.camera_types?.[f.path] ||
     (isSphere(f)?'360':(priorEdit.camera_roles?.[f.path] || project.inputs.videos.find(v=>v.path===f.path)?.camera_role)==='fixed_rear'?'fixed':'moving')]));
@@ -4354,6 +4413,7 @@ if(savedEdit?.project){
     // as the editable name shown to the person.
     const wizard=project.settings?.wizard || {}, edit=project.settings?.edit || {};
     state.roles={...Object.fromEntries(serverVideos.filter(f=>f.camera_role).map(f=>[f.path,f.camera_role])),...(edit.camera_roles || {})};state.subjects={...(edit.camera_subjects || {})};
+    state.cameraMusicians=structuredClone(edit.camera_musicians || {version:1,musicians:[],cameras:{},views:{}});
     for(const camera of serverVideos)camera.cameraType=edit.camera_type_modes?.[camera.path] ||
       edit.camera_types?.[camera.path] || (edit.camera_roles?.[camera.path]==='fixed_rear'?'fixed':
       edit.camera_roles?.[camera.path]==='handheld'?'moving':'auto');

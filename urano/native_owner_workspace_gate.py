@@ -51,7 +51,7 @@ _MEDIA_BODY = {
     "/api/v1/stages/sync/compare",
     *{
         "/api/v1/settings/" + key for key in (
-            "fillers", "video-light", "camera-types", "camera-subjects",
+            "fillers", "video-light", "camera-types", "camera-subjects", "camera-musicians",
             "camera-roles", "spherical-landmarks", "stage-performers"
         )
     },
@@ -432,6 +432,7 @@ class NativeOwnerWorkspaceGate:
         if path in (
             "/api/v1/settings/camera-types",
             "/api/v1/settings/camera-subjects",
+            "/api/v1/settings/camera-musicians",
             "/api/v1/settings/camera-roles",
         ):
             for key in ("camera_types","camera_subjects","camera_roles"):
@@ -440,6 +441,16 @@ class NativeOwnerWorkspaceGate:
                     raise UntrustedNativeWorkspace("Untrusted camera settings")
                 for native_path in mapping:
                     verified_private_media(self.root,native_path)
+            if path == "/api/v1/settings/camera-musicians":
+                profile=body.get("camera_musicians")
+                if not isinstance(profile,dict):
+                    raise UntrustedNativeWorkspace("Untrusted musician settings")
+                for key in ("cameras","views"):
+                    mapping=profile.get(key)
+                    if not isinstance(mapping,dict) or len(mapping)>200:
+                        raise UntrustedNativeWorkspace("Untrusted musician settings")
+                    for native_path in mapping:
+                        verified_private_media(self.root,native_path)
 
     @staticmethod
     def _missing(environ, start_response):
