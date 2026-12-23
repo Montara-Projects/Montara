@@ -51,7 +51,7 @@ class PanoramaProxyTests(unittest.TestCase):
                     # The engine recognizes it, and different viewpoints remain available.
                     previous_path = sys.path[:]
                     try:
-                        sys.path.insert(0, str(ROOT / "engine"))
+                        sys.path.insert(0, str(ROOT.parent / "engine-a10"))
                         from core.media_validation import projection
                     finally:
                         sys.path[:] = previous_path
