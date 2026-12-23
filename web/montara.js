@@ -1506,16 +1506,46 @@ function setupSphere(file, root) {
   const anchor = views.full_stage || Object.values(views).find((v) => v.enabled);
   let offset = anchor ? wrap(0.5 - (anchor.yaw + 180) / 360) : 0;
   const frame = new Image();
-  frame.onload = () => { pano.querySelector(".loading").hidden = true; panoImg.style.backgroundImage = `url("${frame.src}")`; place(); preview(); };
-  frame.onerror = () => { pano.querySelector(".loading").textContent = "Could not load the 360 frame."; };
-  // Share one local image between CSS and WebGL. A second URL fetch used to
-  // extract the same frame again and briefly leave the panorama black.
-  fetch(`/api/v1/wizard/spherical-source-frame?source=${encodeURIComponent(file.path)}`)
-    .then(response=>{if(!response.ok)throw new Error('Panorama unavailable');return response.blob();})
-    .then(blob=>{
-      if(!root.isConnected)return;
-      const url=URL.createObjectURL(blob);panoImg.dataset.objectUrl=url;frame.src=url;
-    }).catch(()=>frame.onerror());
+  const status = pano.querySelector('.loading');
+  const retry = document.createElement('button');
+  retry.type = 'button'; retry.className = 'btn ghost small';
+  retry.textContent = 'Retry 360 frame'; retry.hidden = true;
+  status.after(retry);
+  let attempt = 0;
+  let frameUrl = null;
+  const fail = () => {
+    if (!root.isConnected) return;
+    status.hidden = false;
+    status.textContent = 'Could not load the 360 frame.';
+    retry.hidden = false;
+  };
+  frame.onload = () => {
+    if (!root.isConnected) return;
+    status.hidden = true; retry.hidden = true;
+    panoImg.style.backgroundImage = `url("${frame.src}")`;
+    place(); preview();
+  };
+  frame.onerror = fail;
+  const loadFrame = async () => {
+    const request = ++attempt;
+    retry.hidden = true; status.hidden = false;
+    status.textContent = 'Loading 360 frame…';
+    try {
+      const response = await fetch(`/api/v1/wizard/spherical-source-frame?source=${encodeURIComponent(file.path)}`, {cache:'no-store'});
+      if (!response.ok) throw new Error('Panorama unavailable');
+      const blob = await response.blob();
+      if (!root.isConnected || request !== attempt) return;
+      const previous = frameUrl;
+      frameUrl = URL.createObjectURL(blob);
+      panoImg.dataset.objectUrl = frameUrl;
+      frame.src = frameUrl;
+      if (previous) URL.revokeObjectURL(previous);
+    } catch (_) {
+      if (request === attempt) fail();
+    }
+  };
+  retry.onclick = loadFrame;
+  loadFrame();
 
   function wrap(v) { return ((v % 1) + 1) % 1; }
   new ResizeObserver(() => place()).observe(pano);
