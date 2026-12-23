@@ -1,9 +1,8 @@
 """Single-song mix with the Zucker Mixer engine (submodule ./mixer, never edited here).
 
-The Zucker Mixer is built for multi-hour jam sessions: it detects songs, then
-mixes each one. Montara only ever has ONE song, so this adapter skips detection
-entirely: it registers the uploaded tracks as one song covering the whole
-length and then uses the mixer's own per-song analysis, auto-mix and render.
+The Zucker Mixer can detect multiple songs in a long session. This adapter
+handles one reviewed song window at a time, using the same per-song analysis,
+automatic mix and render for single- and multi-song sessions.
 
 Usage from Montara:
     job = SingleSongMix(tracks_dir, work_dir)

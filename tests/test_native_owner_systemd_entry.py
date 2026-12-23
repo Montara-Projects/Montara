@@ -163,6 +163,9 @@ class NativeRuntimeBundleRelationshipTests(unittest.TestCase):
             for path in (engine/'engine',engine/'site',jm,old):path.mkdir(parents=True,exist_ok=True)
             for package in _REQUIRED_SITE:(engine/'site'/package).mkdir()
             (jm/'app.py').write_text('# synthetic runtime relationship fixture')
+            (jm/'mixer').mkdir()
+            for name in ('jam_app.py','jam_mix_pipeline.py'):
+                (jm/'mixer'/name).write_text('# pinned mixer fixture')
             (jm/'engine').symlink_to(old,target_is_directory=True)
             with self.assertRaises(NativeSystemdOwnerError):
                 prepare_native_owner_runtime(engine_root=engine,jm_root=jm,proxy_limit_mib=256)

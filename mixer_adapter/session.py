@@ -17,6 +17,19 @@ import time
 from pathlib import Path
 
 
+def pinned_child_env():
+    """Make this reviewed JM package importable in Python -P children.
+
+    -P deliberately omits cwd from sys.path. The child must receive the
+    immutable package root explicitly, while retaining pinned vendor site.
+    """
+    root = str(Path(__file__).resolve().parents[1])
+    env = os.environ.copy()
+    existing = env.get('PYTHONPATH')
+    env['PYTHONPATH'] = root + (os.pathsep + existing if existing else '')
+    return env
+
+
 def save(path, value):
     path = Path(path)
     temporary = path.with_suffix('.tmp')
@@ -1108,7 +1121,7 @@ def execute(work, action):
             return
         with (work / 'extras.log').open('ab') as log:
             extras = subprocess.Popen([sys.executable, '-P', '-m', 'mixer_adapter.session', str(work), 'extras'], cwd=Path(__file__).resolve().parents[1],
-                                      stdout=log, stderr=log, start_new_session=True)
+                                      stdout=log, stderr=log, start_new_session=True, env=pinned_child_env())
         timelines = pipeline.ensure_detection_cache(stems)
         # Tracks with no sound in the whole session (a channel left open for another band):
         # never uploaded as originals, never mixed. The page shows them and can bring one back.
@@ -1247,7 +1260,7 @@ def execute(work, action):
                     while len(running) < slots and (song := next((s for s in pending if ready(s)), None)):
                         pending.remove(song)
                         running[song['id']] = (song, subprocess.Popen([sys.executable, '-P', '-m', 'mixer_adapter.session', str(work), 'render-song', str(song['id'])],
-                                                                      cwd=root, stdout=log, stderr=log))
+                                                                      cwd=root, stdout=log, stderr=log, env=pinned_child_env()))
                     count = len(received_originals(work))
                     if count != last_count:
                         last_arrival, last_count = time.time(), count

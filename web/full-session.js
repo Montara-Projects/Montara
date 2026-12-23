@@ -225,6 +225,22 @@ fullSession.mixes = fullSession.mixes || {};   // song id -> changes made in tha
 // clock() comes from montara.js (m:ss).
 const songList = () => fullSession.data.songs;
 
+function sessionSongFlow(data, mixes, forVideo) {
+  const songs=data.songs || [];
+  const oneSong=songs.length===1 && !forVideo;
+  const needsReview=oneSong && (songs[0].needs_review || data.detection?.needs_review);
+  return {
+    oneSong,
+    hint:oneSong ? (needsReview
+      ? 'One possible song was found. Listen and confirm its boundaries; split it if it contains more songs. Its automatic mix can be adjusted in Mixer.'
+      : 'One song was found. Listen and adjust its boundaries if needed, then open Mixer. Your fader moves are saved on top of the automatic mix.')
+      : 'Review the suggested boundaries and choose the songs. Each song gets its own automatic mix; your fader moves apply on top.',
+    button:forVideo ? 'Review this song’s mix' : data.cut_only ? (oneSong?'Export cut':'Export selected cuts') :
+      oneSong ? (mixes[songs[0].id]?'Export song':'Mix One Song') : 'Export selected songs',
+    openMixer:oneSong && !data.cut_only && !mixes[songs[0].id],
+  };
+}
+
 async function loadSessionWave() {
   if (sessionWave.id === fullSession.id && (sessionWave.data || sessionWave.loading)) return sessionWave.loading || sessionWave.data;
   sessionWave.id = fullSession.id; sessionWave.data = null;
@@ -275,6 +291,10 @@ function drawSessionSongs(songs) {
   if (songs) fullSession.data.songs = songs;
   stopSongPreview();
   const list = songList();
+  const flow=sessionSongFlow(fullSession.data,fullSession.mixes,fullSession.forVideo);
+  const oneSong = flow.oneSong;
+  if(oneSong)list[0].selected=true;
+  $('#sessionHint').textContent = flow.hint;
   let selection=document.querySelector('#sessionBulkSelection');
   if (!selection) {
     selection=document.createElement('div'); selection.id='sessionBulkSelection';
@@ -293,9 +313,10 @@ function drawSessionSongs(songs) {
   }
   selection.querySelector('[data-count]').textContent=
     list.filter(song=>song.selected).length+' / '+list.length+' selected · max 30';
+  selection.hidden=oneSong;
   $('#sessionSongs').innerHTML = list.map((song, i) => `<div class="session-song" data-session-song="${i}">
     <div class="song-head">
-      <input data-song-field="selected" type="checkbox" ${song.selected ? 'checked' : ''} aria-label="Export song ${i + 1}">
+      ${oneSong?'':`<input data-song-field="selected" type="checkbox" ${song.selected ? 'checked' : ''} aria-label="Export song ${i + 1}">`}
       <button class="song-play" type="button" data-song-play="${i}" aria-label="Listen to song ${i + 1}">▶</button>
       ${(fullSession.data.results || []).some(r=>r.id===song.id &&
         Math.abs(r.start-song.start)<.01 && Math.abs(r.end-song.end)<.01) ?
@@ -369,7 +390,7 @@ function drawSessionSongs(songs) {
   paintSessionOpusPolicy();
   warmSessionAudio();
   $('#sessionMix').hidden = false;
-  $('#sessionMix').textContent = fullSession.forVideo ? 'Review this song’s mix' : fullSession.data.cut_only ? 'Export selected cuts' : 'Export selected songs';
+  $('#sessionMix').textContent = flow.button;
   list.forEach((song,i)=>paintAuditionState(song,i));
   if(!fullSession.busy&&!$('#sessionReview').hidden)queueSavedAuditions(list);
 }
@@ -1183,7 +1204,11 @@ $('#sessionSongs').onclick = event => {
 };
 
 $('#sessionMix').onclick = () => {
-  if(!fullSession.forVideo)return renderFullSession();
+  if(!fullSession.forVideo){
+    const songs=songList();
+    if(sessionSongFlow(fullSession.data,fullSession.mixes,false).openMixer)return openSongMixer(0);
+    return renderFullSession();
+  }
   const selected=songList().filter(song=>song.selected);
   if(selected.length!==1)return toast('Choose one song for this video.',true);
   return openSongMixer(songList().findIndex(song=>song.id===selected[0].id));

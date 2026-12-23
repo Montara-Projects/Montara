@@ -119,6 +119,12 @@ def prepare_native_owner_runtime(*, engine_root: Path, jm_root: Path,
     if Path(jm_root).is_symlink():
         raise NativeSystemdOwnerError("Untrusted JM/Engine bundle relationship")
     jm = Path(jm_root).resolve(strict=True)
+    mixer = jm / "mixer"
+    if mixer.is_symlink() or not mixer.is_dir() or not all(
+        (mixer / name).is_file() and not (mixer / name).is_symlink()
+        for name in ("jam_app.py", "jam_mix_pipeline.py")
+    ):
+        raise NativeSystemdOwnerError("Pinned JM Mixer payload missing from bundle")
     # Two read-only systemd binds may expose one immutable Engine directory
     # under different absolute paths. Compare the underlying inode, not the
     # spelling of the mountpoint (resolve() gives different path strings).

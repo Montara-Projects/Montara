@@ -96,7 +96,7 @@ def verify_pinned_chema_manifest(
 
 
 def verify_jm_bundle_files(bundle_root: Path, manifest: dict) -> None:
-    """Check source hash of actual staged upload module before launching."""
+    """Check staged upload and pinned Mixer payload before launching."""
     root=Path(bundle_root)
     if (root.is_symlink() or not root.is_dir()
             or not (root/"app.py").is_file()
@@ -106,6 +106,12 @@ def verify_jm_bundle_files(bundle_root: Path, manifest: dict) -> None:
     actual=hashlib.sha256((root/"resumable_upload.py").read_bytes()).hexdigest()
     if actual != manifest.get("patched_resumable_sha256"):
         raise ValueError("JM private upload overlay changed after review")
+    mixer = root / "mixer"
+    if mixer.is_symlink() or not mixer.is_dir() or not all(
+        (mixer / name).is_file() and not (mixer / name).is_symlink()
+        for name in ("jam_app.py", "jam_mix_pipeline.py")
+    ):
+        raise ValueError("Pinned JM Mixer payload missing from bundle")
 
 
 def main():
