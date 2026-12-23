@@ -67,3 +67,31 @@ def test_photo_upload_route_creates_pack_and_removes_uploaded_originals(tmp_path
     assert result.status_code==200,result.json
     assert result.json['photo_story']['voice_loop'] is True
     assert not list((tmp_path/'PushPacks').glob('push-photos-*'))
+
+
+def test_export_photo_voice_loop_is_vertical_with_audio_and_two_distinct_frames(tmp_path):
+    import json
+    from push_pack import run
+    photos,audio=fixtures(tmp_path)
+    store=PushPacks(tmp_path,tmp_path/'fixtures')
+    doc=store.create_photo_story({'photos':photos,'audio':audio,'photo_speed':'fast','conversation_loop':True,'duration':20,'voice_loop':True,'conversation_anchor':2,'voice_end':4,'length':5})
+    deadline=time.monotonic()+45
+    while time.monotonic()<deadline:
+        doc=store.public(doc['id'])
+        if doc['status'] in {'ready','failed'}:break
+        time.sleep(.1)
+    assert doc['status']=='ready',doc['message']
+    data=store.load(doc['id']);reel=data['reels'][0]
+    store.render_one(data,reel)
+    exported=store.folder(doc['id'])/'reel-1.mp4'
+    info=json.loads(run(['ffprobe','-v','error','-show_streams','-of','json',str(exported)]).stdout)
+    video=next(s for s in info['streams'] if s['codec_type']=='video')
+    assert (video['width'],video['height'])==(720,1280)
+    assert any(s['codec_type']=='audio' for s in info['streams'])
+    source=Path(data['source'])
+    # Decode two samples from the composed source: red and blue photos should differ.
+    def sample(at):
+        return run([FFMPEG,'-v','error','-ss',str(at),'-i',str(source),'-frames:v','1','-vf','scale=1:1','-f','rawvideo','-pix_fmt','rgb24','-']).stdout
+    first,second=sample(.5),sample(2)
+    assert len(first)==len(second)==3
+    assert first[0]>first[2]+40 and second[2]>second[0]+40,(first,second)
