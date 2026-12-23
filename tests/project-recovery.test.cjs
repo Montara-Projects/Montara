@@ -2,7 +2,7 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 const source=fs.readFileSync('web/montara.js','utf8');
 function harness(){
  const saved=new Map(),requests=[];let rev=0;const data={projectId:'/owner/a',audioTask:null};const cap={list:[{text:'Stay',start:1,end:4,x:20,y:80,size:52,color:null,font:'',effect:'fade'}],style:'clean_bottom',timed:true};
- const ctx={state:data,cap,mix:{plan:null,sources:[]},JSON,Promise,setTimeout,clearTimeout,window:{addEventListener(){}},document:{addEventListener(){}},$(){return {value:'Encore'}},toast(){},audioSaveQueue:Promise.resolve(),api:async(path,body)=>{requests.push({path,body});if(!body)return {project_id:data.projectId,revision:String(rev),state:saved.get(data.projectId)||{}};assert.equal(body.project_id,data.projectId);assert.equal(body.revision,String(rev));saved.set(data.projectId,body.state);return {revision:String(++rev)};}};
+ const ctx={crypto:require('node:crypto').webcrypto,state:data,cap,mix:{plan:null,sources:[]},JSON,Promise,setTimeout,clearTimeout,window:{addEventListener(){}},document:{addEventListener(){}},$(){return {value:'Encore'}},toast(){},audioSaveQueue:Promise.resolve(),api:async(path,body)=>{requests.push({path,body});if(!body)return {project_id:data.projectId,revision:String(rev),state:saved.get(data.projectId)||{}};assert.equal(body.project_id,data.projectId);assert.equal(body.revision,String(rev));saved.set(data.projectId,body.state);return {revision:String(++rev)};}};
  vm.createContext(ctx);vm.runInContext(source.slice(source.indexOf('const recovery ='),source.indexOf('function rememberOpenEdit')),ctx);
  return {ctx,requests,saved,run:s=>vm.runInContext(s,ctx)};
 }
@@ -22,6 +22,6 @@ test('reopening does not save loading phase or overwrite saved captions',async()
  assert.ok(source.includes("if(phase==='captions'){openCaptions();return;}"));
  assert.ok(source.includes("showResult(current,{restored:true})"));
  assert.ok(source.includes("recovery.restoring=false;state.projectId=null; show('home')"));
- assert.ok(source.includes('async function openMixer(sessionTracks = null, restoredProject = null)'));
+ assert.ok(source.includes('async function openMixer(sessionTracks = null, restoredProject = null, previewKey = null)'));
  const bridge=fs.readFileSync('urano/native_owner_browser_bridge.js','utf8');assert.ok(bridge.includes("?resume=saved"));assert.ok(!bridge.includes("step:'footage',name:loaded.name"));
 });

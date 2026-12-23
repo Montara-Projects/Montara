@@ -20,7 +20,7 @@ test('Continue on a reopened private edit updates that edit and never creates an
  const calls=[];const nodes={'#continueFootage':{},'#videoName':{value:'Saved edit'}};
  const context=vm.createContext({state:{platform:'reel',projectId:'saved-private-project',files:[],syncExcluded:new Set(),branding:'none'},
   work:{cancelling:false},$:(id)=>nodes[id],videos:()=>[{path:'camera'}],audioTracks:()=>[{path:"master"}],mixerMode:()=>false,
-  audioOnly:()=>false,inputs:()=>({videos:['camera'],master:'master'}),montaraCompanion:{info:null},
+  resumePendingCameraTiming:async()=>false,audioOnly:()=>false,inputs:()=>({videos:['camera'],master:'master'}),montaraCompanion:{info:null},
   api:async(path,data)=>{calls.push({path,data});return{project_id:data.project_id}},
   renderCameras(){},openSongRange(){},show(){},isSphere:()=>false});
  vm.runInContext(body('async function registerProject(', '\n// ---------- cameras'),context);
