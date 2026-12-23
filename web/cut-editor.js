@@ -314,7 +314,7 @@ async function openMusicShot(index){
   const loading=document.createElement('p');loading.className='hint music-shot-loading-status';loading.setAttribute('role','status');loading.textContent='Opening Edit…';placeholder.append(loading);
   dialog.innerHTML='<h3>Camera / viewpoint</h3><button type="button" class="btn ghost">Cancel</button>';
   dialog.querySelector('button').before(placeholder);
-  dialog.querySelector('button').onclick=()=>dialog.close();dialog.onclose=()=>dialog.remove();
+  dialog.querySelector('button').onclick=()=>{releaseOpening();dialog.close();};dialog.onclose=()=>dialog.remove();
   document.body.append(dialog);dialog.showModal();
   try{const details=warmMusicShot(index) || api('/edit/shot?index='+index);
     // The saved timeline already knows the exact edit revision. The Owner

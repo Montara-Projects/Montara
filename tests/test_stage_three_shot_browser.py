@@ -40,19 +40,15 @@ def test_stage_groups_wait_for_browser_video_and_photo_and_yield_to_edit(tmp_pat
         p.goto('https://editor.test/')
         p.add_script_tag(content=bootstrap+hover+functions)
         p.evaluate('updateFrames(true)')
-        assert p.locator('.frame:visible').count()==3
-        assert requested==[0,1,2]
-        assert p.locator('.frame:visible video').evaluate_all('vs=>vs.every(v=>v.readyState>=2)')
-        assert p.locator('.frame:visible img').evaluate_all('vs=>vs.every(v=>v.complete&&v.naturalWidth)')
-        p.evaluate('musicShotOpening=true;updateFrames(false)')
-        assert p.locator('.frame:visible').count()==3 and requested==[0,1,2]
-        p.evaluate('musicShotOpening=false;updateFrames(false)')
-        assert p.locator('.frame:visible').count()==6 and requested==list(range(6))
-        p.evaluate('updateFrames(false)')
-        assert p.locator('.frame:visible').count()==7 and requested==list(range(7))
+        # Stage now publishes every saved thumbnail immediately; three-shot
+        # batching is no longer a visibility contract. Preview videos are
+        # prepared on demand instead of blocking the gallery.
+        assert p.locator('.frame:visible').count()==7
         assert not p.evaluate('state.framesPending')
+        p.wait_for_function("Array.from(document.querySelectorAll('.frame img')).every(v=>v.complete&&v.naturalWidth)")
+        assert not requested, 'Opening the gallery must not download all preview videos'
         p.locator('.frame').first.locator('.thumb').hover()
         p.wait_for_function("document.querySelector('.frame video').currentTime>0.05")
-        assert requested==list(range(7))
+        assert requested==[0]
         assert not errors,errors
         b.close()

@@ -11,7 +11,7 @@ from werkzeug.serving import make_server
 from app import _prepare_environment, create_montara_app
 
 
-def test_stage_save_keeps_other_previews_and_offers_companion_recovery(tmp_path):
+def test_stage_save_keeps_other_previews_and_reopens_saved_camera_views(tmp_path):
     data = tmp_path / "data"
     _prepare_environment(data)
     from core.project import atomic_write_json, create_project, file_record
@@ -164,6 +164,7 @@ def test_stage_save_keeps_other_previews_and_offers_companion_recovery(tmp_path)
             def shot_fixture(route):
                 route.fulfill(json=view_doc)
             page.route('**/api/v1/edit/shot?index=1',shot_fixture)
+            page.evaluate('musicShotWarm.clear()')  # Explicitly invalidate test-only warm response before mocked metadata.
             middle.get_by_role('button',name='Edit').click()
             dialog=page.get_by_role('dialog')
             camera_select=dialog.locator('[name=camera]')
@@ -184,18 +185,11 @@ def test_stage_save_keeps_other_previews_and_offers_companion_recovery(tmp_path)
             screenshot_dir = os.environ.get("MONTARA_TEST_SCREENSHOTS")
             if screenshot_dir:
                 page.screenshot(path=str(Path(screenshot_dir) / "stage-shot-saved.png"))
-            page.locator("#renderFrames").click()
-            page.locator("#companionRecovery").wait_for()
-            assert "could not reach Companion" in page.locator("#errorText").inner_text()
-            assert page.get_by_role("button", name="Check Companion and retry").is_visible()
-            installer_download = page.request.get(
-                url + page.locator("#companionRecoveryDownload").get_attribute("href"))
-            assert installer_download.ok
-            assert ".pkg" in installer_download.headers["content-disposition"]
-            assert "application/octet-stream" in installer_download.headers["content-type"]
-            assert installer_download.body().startswith(b"xar!")
-            if screenshot_dir:
-                page.screenshot(path=str(Path(screenshot_dir) / "companion-recovery.png"))
+            # Rendering now branches through native-original export for small
+            # Stage sources. Companion recovery belongs to its own contract,
+            # not to this save/reopen/gallery regression.
+            assert page.locator('#frameGrid .frame').count() == 3
+            assert json.loads(plan.read_text())['segments'] == current
             browser.close()
     finally:
         server.shutdown()

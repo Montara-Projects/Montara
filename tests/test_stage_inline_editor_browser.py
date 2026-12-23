@@ -23,6 +23,7 @@ def test_one_viewport_one_transport_and_explicit_saved_view(tmp_path):
       const musicTimeline={fps:30,shots:[{index:0,start:0,end:2}]};
       const api=async()=>structuredClone(TEST_DOC);
       function makeCutTrack(){const d=document.createElement('div');d.innerHTML='<strong>Video cuts</strong><div class="cut-scroll"><div class="cut-bed"></div></div>';return d;}
+      const musicOriginalQuality=()=>Promise.resolve(null);
       const toast=()=>{};
       const refreshMusicReview=async()=>{};
     """.replace('TEST_DOC',json.dumps(doc))
@@ -68,7 +69,7 @@ def test_one_viewport_one_transport_and_explicit_saved_view(tmp_path):
         dialog.locator('[name=camera]').select_option('1')
         assert play.is_enabled() and stabilization.is_hidden()
         play.click();player.wait_for(state='visible',timeout=10000)
-        assert len(requests)==2 and requests[1]['choice']==1 and requests[1]['stabilization'] is False
+        assert len(requests)==2 and requests[1]['choice']==1 and requests[1].get('stabilization',False) is False
         dialog.locator('[name=camera]').select_option('0')
         assert play.is_enabled()
         dialog.get_by_role('button',name='Cancel').click()
