@@ -285,6 +285,14 @@ class PushPacks:
         try:anchor=float(anchor)
         except (TypeError,ValueError):raise ValueError('Choose a valid conversation anchor.')
         if not math.isfinite(anchor) or anchor<0:raise ValueError('Choose a valid conversation anchor.')
+        voice_loop=body.get('voice_loop',False)
+        if not isinstance(voice_loop,bool):raise ValueError('Choose a valid voice loop setting.')
+        voice_end=body.get('voice_end')
+        if voice_loop:
+            try:voice_end=float(voice_end)
+            except (TypeError,ValueError):raise ValueError('Choose an end for the voice fragment.')
+            if not math.isfinite(voice_end) or not .3<=voice_end-anchor<=30:
+                raise ValueError('Choose a voice fragment between 0.3 and 30 seconds.')
         # Keep the audio master continuous: the optional visual loop repeats
         # the sequence of photographs, not the audio waveform.
         duration = len(photo_paths)*seconds
@@ -297,11 +305,14 @@ class PushPacks:
         audio_info=json.loads(run(['ffprobe','-v','error','-show_format','-show_streams','-of','json',str(audio)]).stdout)
         audio_duration=float(audio_info.get('format',{}).get('duration',0))
         has_audio=any(stream.get('codec_type')=='audio' for stream in audio_info.get('streams',[]))
-        if not has_audio or anchor + duration > audio_duration + .05:
+        if not has_audio or (voice_end if voice_loop else anchor+duration) > audio_duration + .05:
             raise ValueError('The audio master must cover the complete photo story after its start point.')
         folder=self.root/uuid.uuid4().hex
         folder.mkdir(mode=0o700)
         output=folder/'photo-story.mp4'
+        voice_clip=folder/'voice-loop.wav'
+        if voice_loop:
+            subprocess.run([FFMPEG,'-v','error','-nostdin','-y','-ss',str(anchor),'-i',str(audio),'-t',str(voice_end-anchor),'-vn','-ar','48000','-ac','2','-c:a','pcm_s16le',str(voice_clip)],check=True,capture_output=True,timeout=90)
         # concat demuxer with a private manifest and safely escaped filenames.
         # The first photo starts at t=0; the last file repeats to hold its duration.
         manifest=folder/'photos.ffconcat'
@@ -315,19 +326,20 @@ class PushPacks:
         manifest.write_text('ffconcat version 1.0\n'+'\n'.join(frames)+'\n')
         # Use the original master starting at the chosen anchor. No user media
         # is copied into the package; only a derived video is generated.
-        command=[FFMPEG,'-v','error','-nostdin','-y','-safe','0','-f','concat','-i',str(manifest),'-ss',str(anchor),'-i',str(audio),'-t',str(duration),'-map','0:v:0','-map','1:a:0','-vf','fps=30,scale=720:1280:force_original_aspect_ratio=decrease,pad=720:1280:(ow-iw)/2:(oh-ih)/2,format=yuv420p','-c:v','libx264','-preset','veryfast','-crf','23','-c:a','aac','-b:a','160k','-shortest','-movflags','+faststart',str(output)]
+        command=[FFMPEG,'-v','error','-nostdin','-y','-safe','0','-f','concat','-i',str(manifest),*(['-stream_loop','-1','-i',str(voice_clip)] if voice_loop else ['-ss',str(anchor),'-i',str(audio)]),'-t',str(duration),'-map','0:v:0','-map','1:a:0','-vf','fps=30,scale=720:1280:force_original_aspect_ratio=decrease,pad=720:1280:(ow-iw)/2:(oh-ih)/2,format=yuv420p','-c:v','libx264','-preset','veryfast','-crf','23','-c:a','aac','-b:a','160k','-shortest','-movflags','+faststart',str(output)]
         try:
             subprocess.run(command,cwd=folder,check=True,capture_output=True,timeout=900)
             if not output.is_file() or output.stat().st_size==0:
                 raise ValueError('The photo story was empty.')
             result=self.create({'source':str(output),'length':body.get('length',15),'format':body.get('format','9:16')})
             # The normal Push pipeline now owns editable cuts, captions and exports.
-            self.change(result['id'],lambda data:data.update(photo_story={'speed':speed,'count':len(photos),'conversation_loop':loop,'conversation_anchor':anchor}))
+            self.change(result['id'],lambda data:data.update(photo_story={'speed':speed,'count':len(photos),'conversation_loop':loop,'conversation_anchor':anchor,'voice_loop':voice_loop,'voice_end':voice_end if voice_loop else None}))
             return self.public(result['id'])
         except (subprocess.SubprocessError,OSError,ValueError) as exc:
             raise ValueError('Could not prepare the photo story. Check the audio and images.') from exc
         finally:
             manifest.unlink(missing_ok=True)
+            voice_clip.unlink(missing_ok=True)
 
     def create(self, body):
         if bool(body.get("url")) == bool(body.get("source")):
@@ -705,6 +717,41 @@ def register_push_pack(app, data_root, fixtures):
             return jsonify(action())
         except (ValueError, TypeError, KeyError, OverflowError) as exc:
             return jsonify(error={"message": str(exc)}), 400
+
+    @app.post('/montara/push/photo-stories/upload')
+    def upload_push_photo_story():
+        def create_from_upload():
+            if request.content_length is None or request.content_length > 80*1024*1024:
+                raise ValueError('Photo story uploads must be under 80 MB.')
+            photos=request.files.getlist('photos')
+            master=request.files.get('audio')
+            if not 1<=len(photos)<=80 or master is None:
+                raise ValueError('Choose photos and one audio master.')
+            with tempfile.TemporaryDirectory(prefix='push-photos-',dir=store.root) as directory:
+                root=Path(directory)
+                paths=[]
+                for index,upload in enumerate(photos):
+                    suffix=Path(upload.filename or '').suffix.lower()
+                    if suffix not in {'.jpg','.jpeg','.png','.webp'}:
+                        raise ValueError('Use JPG, PNG or WebP photos.')
+                    target=root/f'photo-{index:03d}{suffix}'
+                    upload.save(target)
+                    if not 0<target.stat().st_size<=10*1024*1024:
+                        raise ValueError('Each photo must be smaller than 10 MB.')
+                    paths.append(str(target))
+                suffix=Path(master.filename or '').suffix.lower()
+                if suffix not in {'.mp3','.wav','.m4a','.aac','.flac','.ogg'}:
+                    raise ValueError('Choose a supported audio file.')
+                audio=root/f'audio{suffix}'
+                master.save(audio)
+                if not 0<audio.stat().st_size<=40*1024*1024:
+                    raise ValueError('Audio must be smaller than 40 MB.')
+                settings={key:request.form[key] for key in ('photo_speed','conversation_anchor','voice_end','duration','length','format') if key in request.form}
+                settings['conversation_loop']=request.form.get('conversation_loop')=='true'
+                settings['voice_loop']=request.form.get('voice_loop')=='true'
+                settings.update(photos=paths,audio=str(audio))
+                return store.create_photo_story(settings)
+        return respond(create_from_upload)
 
     @app.post("/montara/push/photo-stories")
     def create_push_photo_story():

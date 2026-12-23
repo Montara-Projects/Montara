@@ -2,6 +2,33 @@
 const packUI={doc:null,selected:'1',timer:null,busy:false,dirty:false,signature:'',range:null,inputKey:'',pending:Promise.resolve()};
 const packOption=document.createElement('div');packOption.id='pushPackOption';packOption.hidden=true;
 packOption.innerHTML='<label class="opt pack-option"><input id="pushPackOn" type="checkbox"><span><b>4 reels from one video</b><small>One internet link or one uploaded music video.</small></span></label><div id="pushPackLink" hidden><label>Video link<input id="pushPackURL" type="url" placeholder="https://…" autocomplete="off"></label><p class="hint">Paste a public video link, or drop one video below. Each reel stays editable.</p><button id="pushPackExample" type="button" class="link">Use the included internet example</button><p id="pushPackInputStatus" class="hint" role="status"></p><button id="pushPackResume" type="button" class="btn ghost small" hidden>Resume saved reel pack</button></div>';
+const packPhotoForm=document.createElement('form');
+packPhotoForm.id='packPhotoForm';packPhotoForm.hidden=true;
+packPhotoForm.innerHTML=`<fieldset><legend>Photo story · audio and voice loop</legend>
+<label>Photos (JPG, PNG, WebP; up to 80)<input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple required></label>
+<label>Audio master<input name="audio" type="file" accept="audio/*,.wav,.mp3,.m4a,.aac,.flac,.ogg" required></label>
+<label>Photo speed<select name="photo_speed"><option value="normal">Normal · 3 s</option><option value="fast">Fast · 1.5 s</option><option value="slow">Slow · 5 s</option></select></label>
+<label><input name="conversation_loop" type="checkbox" checked> Repeat the photo sequence</label>
+<label>Story duration (seconds, 20–90)<input name="duration" type="number" min="20" max="90" value="30" required></label>
+<label><input name="voice_loop" type="checkbox"> Repeat a spoken audio fragment</label>
+<div id="packVoiceRange" hidden><label>Fragment start (seconds)<input name="conversation_anchor" type="number" min="0" step="0.1" value="0"></label><label>Fragment end (seconds)<input name="voice_end" type="number" min="0.3" step="0.1" value="3"></label></div>
+<button class="btn primary" type="submit">Create photo reels</button><p id="packPhotoStatus" class="hint" role="status"></p></fieldset>`;
+packOption.append(packPhotoForm);
+packPhotoForm.elements.voice_loop.onchange=()=>{$('#packVoiceRange').hidden=!packPhotoForm.elements.voice_loop.checked;};
+packPhotoForm.onsubmit=async event=>{
+ event.preventDefault();if(packUI.busy)return;
+ const status=$('#packPhotoStatus');const photos=[...packPhotoForm.elements.photos.files];const audio=packPhotoForm.elements.audio.files[0];
+ if(!photos.length||!audio)return;
+ packUI.busy=true;status.textContent='Preparing photographs and audio…';
+ const data=new FormData(packPhotoForm);data.set('conversation_loop',String(packPhotoForm.elements.conversation_loop.checked));data.set('voice_loop',String(packPhotoForm.elements.voice_loop.checked));data.set('length',$('#reelDuration').value);data.set('format',reelFormat());
+ try{
+  const response=await fetch('/montara/push/photo-stories/upload',{method:'POST',body:data});const result=await response.json();
+  if(!response.ok)throw new Error(result.error?.message||'Could not create photo story.');
+  packUI.doc=result;packUI.selected='1';packUI.signature='';packUI.dirty=false;packUI.inputKey='photo-story:'+result.id;
+  sessionStorage.setItem('montara-push-pack',JSON.stringify({id:result.id,name:'Photo story'}));
+  show('pushPack');renderPack();pollPack();status.textContent='Photo story created.';
+ }catch(error){status.textContent=error.message;}finally{packUI.busy=false;}
+};
 const nativeVideoDrop=$('[data-drop="video"]');nativeVideoDrop.before(packOption);
 const packScreen=document.createElement('section');packScreen.id='pushPack';packScreen.className='screen';packScreen.hidden=true;
 packScreen.innerHTML='<p class="eyebrow">PUSH · FOUR REELS</p><h2>One video. Four reels.</h2><p id="packStatus" class="lead small" role="status"></p><div id="packReview" hidden><div class="show-review-layout"><div><div class="show-player pack-player" id="packPlayer"><canvas id="packBackground" aria-hidden="true" width="160" height="90" hidden></canvas><video id="packVideo" controls playsinline preload="metadata"></video><div class="pack-caption-layer"><span id="packCaption" class="show-preview-caption"></span></div></div><div class="actions"><button id="packPlay" class="btn ghost small" type="button">Play this reel</button><button id="packAdjustFrame" class="btn ghost small" type="button">Adjust frame</button><span id="packNow" class="hint"></span></div></div><div><label>Layout<select id="packLayout"><option value="9:16">Vertical</option><option value="16:9">Horizontal</option><option value="mix">Mix</option><option value="mix_vertical_horizontal">Mix alternate</option></select></label><label id="packMixShareRow" hidden>Vertical / horizontal<select id="packMixShare"><option value="auto">Automatic</option><option value="0.75">75% vertical · 25% horizontal</option><option value="0.5">50% vertical · 50% horizontal</option><option value="0.25">25% vertical · 75% horizontal</option></select></label><div id="packChoices" class="pack-choices"></div><p class="hint">Select a reel to review it. Tick the reels you want to export.</p><p class="hint">Move the edges on the timeline. Right-click a reel to adjust its frame.</p></div></div><div id="packTimeline" class="show-editor-timeline"></div><p class="hint">Drag a region to move it; drag either edge to trim. No render runs while you edit.</p><div id="packCaptionEditor"><div class="actions"><label><input id="packCaptionsOn" type="checkbox"> Captions on this reel</label><label>Style<select id="packCaptionStyle"><option value="clean">Clean</option><option value="bold">Bold</option><option value="glow">Yellow glow</option><option value="words">Word by word</option></select></label><button id="packSyncWords" class="btn ghost small" type="button">Sync words to voice</button><button id="packUseDetected" class="btn ghost small" type="button" hidden>Replace with detected lyrics</button><button id="packReadLyrics" class="btn ghost small" type="button">Read lyrics again</button></div><p id="packLyricsStatus" class="hint" role="status"></p><div id="packCues"></div><div class="actions"><button id="packAddCue" class="btn ghost small" type="button">Add caption</button><button id="packSaveCaptions" class="btn ghost small" type="button">Save captions</button></div></div><div class="actions"><button id="packExport" class="btn primary" type="button">Export selected reels</button></div><div id="packDownloads" aria-live="polite"></div></div><div class="actions"><button id="packBack" class="btn ghost" type="button">Back to video</button><p id="packError" class="hint" role="status"></p></div>';
@@ -18,7 +45,7 @@ const packApi=(path,body,method)=>{
   return fetch('/montara/push/packs'+path,options).then(async response=>{const data=await response.json();if(!response.ok)throw new Error(data.error?.message || 'Could not update this reel pack.');return data;});
 };
 function packInput(){
-  packOption.hidden=state.platform!=='reel';const on=packEnabled();$('#pushPackLink').hidden=!on;$('#pushPackResume').hidden=!sessionStorage.getItem('montara-push-pack');
+  packOption.hidden=state.platform!=='reel';const on=packEnabled();$('#pushPackLink').hidden=!on;packPhotoForm.hidden=!on;$('#pushPackResume').hidden=!sessionStorage.getItem('montara-push-pack');
   if(on && state.files.length && state.files.every(f=>f.sample)){const next=$('#pushPackURL').value.trim()?[]:[videos()[0]].filter(Boolean);if(state.files.length!==next.length){state.files=next;$('#sampleNote').hidden=!next.length;packNativeFiles();}}
   $('[data-drop="audio"]').closest('.box').hidden=on;$('#footage .branding').hidden=on || !!state.audioTask;
   nativeVideoDrop.querySelector('strong').textContent=on?'Drop one music video':'Drop your videos';
