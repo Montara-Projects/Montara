@@ -257,6 +257,78 @@ class PushPacks:
             raise ValueError("Upload the video or choose one of Montara's example videos first.")
         return path
 
+    def create_photo_story(self, body):
+        """Render a photo sequence with an audio master into a normal editable Push pack.
+
+        Only server-owned uploaded/fixture files are accepted; ffmpeg is invoked
+        with argv, never a shell or client-supplied filter expression.
+        """
+        photos = body.get('photos')
+        if not isinstance(photos, list) or not 1 <= len(photos) <= 80:
+            raise ValueError('Choose between 1 and 80 photos.')
+        if not body.get('audio'):
+            raise ValueError('Choose an audio master for the photos.')
+        speed = body.get('photo_speed', 'normal')
+        if speed not in {'fast', 'normal', 'slow'}:
+            raise ValueError('Choose fast, normal or slow photo speed.')
+        seconds = {'fast':1.5, 'normal':3., 'slow':5.}[speed]
+        photo_paths = [self.local_source(item) for item in photos]
+        if any(path.suffix.lower() not in {'.jpg','.jpeg','.png','.webp'} for path in photo_paths):
+            raise ValueError('Use JPG, PNG or WebP photos.')
+        audio = self.local_source(body['audio'])
+        if audio.suffix.lower() not in {'.mp3','.wav','.m4a','.aac','.flac','.ogg'}:
+            raise ValueError('Choose a supported audio file.')
+        loop = body.get('conversation_loop', False)
+        if not isinstance(loop,bool):
+            raise ValueError('Conversation loop must be on or off.')
+        anchor = body.get('conversation_anchor',0)
+        try:anchor=float(anchor)
+        except (TypeError,ValueError):raise ValueError('Choose a valid conversation anchor.')
+        if not math.isfinite(anchor) or anchor<0:raise ValueError('Choose a valid conversation anchor.')
+        # Keep the audio master continuous: the optional visual loop repeats
+        # the sequence of photographs, not the audio waveform.
+        duration = len(photo_paths)*seconds
+        if loop:
+            duration = float(body.get('duration',max(20.,duration)))
+            if not math.isfinite(duration) or not 5<=duration<=90:
+                raise ValueError('Choose a loop duration between 5 and 90 seconds.')
+        if not 20 <= duration <= 600:
+            raise ValueError('Choose a photo story between 20 and 600 seconds.')
+        audio_info=json.loads(run(['ffprobe','-v','error','-show_format','-show_streams','-of','json',str(audio)]).stdout)
+        audio_duration=float(audio_info.get('format',{}).get('duration',0))
+        has_audio=any(stream.get('codec_type')=='audio' for stream in audio_info.get('streams',[]))
+        if not has_audio or anchor + duration > audio_duration + .05:
+            raise ValueError('The audio master must cover the complete photo story after its start point.')
+        folder=self.root/uuid.uuid4().hex
+        folder.mkdir(mode=0o700)
+        output=folder/'photo-story.mp4'
+        # concat demuxer with a private manifest and safely escaped filenames.
+        # The first photo starts at t=0; the last file repeats to hold its duration.
+        manifest=folder/'photos.ffconcat'
+        def quote(path):return str(path).replace("'", "'\\''")
+        frames=[]
+        count=math.ceil(duration/seconds)
+        for i in range(count):
+            photo=photo_paths[i%len(photo_paths)]
+            frames.extend(["file '"+quote(photo)+"'",f'duration {min(seconds,duration-i*seconds):.6f}'])
+        frames.append("file '"+quote(photo_paths[(count-1)%len(photo_paths)])+"'")
+        manifest.write_text('ffconcat version 1.0\n'+'\n'.join(frames)+'\n')
+        # Use the original master starting at the chosen anchor. No user media
+        # is copied into the package; only a derived video is generated.
+        command=[FFMPEG,'-v','error','-nostdin','-y','-safe','0','-f','concat','-i',str(manifest),'-ss',str(anchor),'-i',str(audio),'-t',str(duration),'-map','0:v:0','-map','1:a:0','-vf','fps=30,scale=720:1280:force_original_aspect_ratio=decrease,pad=720:1280:(ow-iw)/2:(oh-ih)/2,format=yuv420p','-c:v','libx264','-preset','veryfast','-crf','23','-c:a','aac','-b:a','160k','-shortest','-movflags','+faststart',str(output)]
+        try:
+            subprocess.run(command,cwd=folder,check=True,capture_output=True,timeout=900)
+            if not output.is_file() or output.stat().st_size==0:
+                raise ValueError('The photo story was empty.')
+            result=self.create({'source':str(output),'length':body.get('length',15),'format':body.get('format','9:16')})
+            # The normal Push pipeline now owns editable cuts, captions and exports.
+            self.change(result['id'],lambda data:data.update(photo_story={'speed':speed,'count':len(photos),'conversation_loop':loop,'conversation_anchor':anchor}))
+            return self.public(result['id'])
+        except (subprocess.SubprocessError,OSError,ValueError) as exc:
+            raise ValueError('Could not prepare the photo story. Check the audio and images.') from exc
+        finally:
+            manifest.unlink(missing_ok=True)
+
     def create(self, body):
         if bool(body.get("url")) == bool(body.get("source")):
             raise ValueError("Choose one internet link or one uploaded video.")
@@ -633,6 +705,10 @@ def register_push_pack(app, data_root, fixtures):
             return jsonify(action())
         except (ValueError, TypeError, KeyError, OverflowError) as exc:
             return jsonify(error={"message": str(exc)}), 400
+
+    @app.post("/montara/push/photo-stories")
+    def create_push_photo_story():
+        return respond(lambda: store.create_photo_story(request.get_json(silent=True) or {}))
 
     @app.post("/montara/push/packs")
     def create_push_pack():
