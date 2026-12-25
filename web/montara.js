@@ -1409,9 +1409,9 @@ async function registerProject({mixed = false} = {}) {
     // project even though /wizard/prepare briefly reports waiting_choice.
     // Keep selected cameras, filler choices and viewpoint edits in state.
     const existingProject = !mixed ? state.projectId : null;
-    if (!existingProject) await api("/wizard/projects/new", {});
     const draft = await api("/wizard/draft", { name, project_id: existingProject, platform: state.platform, audio_paths: data.master ? [data.master] : [], ...data });
     if (!mixed) {state.mixMaster = null;state.mixDownload = null;}
+    if (!draft.project_id) throw new Error("The server did not return a project identity.");
     state.projectId = draft.project_id;
   } finally {
     $("#continueFootage").disabled = false;
@@ -1439,9 +1439,9 @@ function renderMusicianRoster() {
   const root=$('#musicianRoster');
   root.hidden=state.platform!=='youtube';
   if(root.hidden)return;
-  root.innerHTML=`<h3>Musicians in this project</h3><p class="hint">Add names once. Camera selections are visibility hints, not proof that anyone is playing.</p>
-    <div class="musician-roster">${state.cameraMusicians.musicians.map(person=>`<div class="cam"><input data-musician-name="${person.id}" aria-label="Musician name" maxlength="80" value="${escapeHtml(person.name)}"><input data-musician-instrument="${person.id}" aria-label="Instrument for ${escapeHtml(person.name)}" placeholder="Instrument (optional)" maxlength="80" value="${escapeHtml(person.instrument)}"><button type="button" class="btn ghost small" data-remove-musician="${person.id}" aria-label="Remove ${escapeHtml(person.name)}">Remove</button></div>`).join('')}</div>
-    <label>Add musicians (names separated by commas)<input id="newMusicians" type="text" maxlength="1000" placeholder="Name, name, name"></label><button type="button" class="btn ghost small" id="addMusicians">Add</button>`;
+  root.innerHTML=`<h3>Which musicians appear in your videos?</h3><p class="hint">Enter instruments, roles or names once, then select who appears in each camera.</p>
+    <div class="musician-roster">${state.cameraMusicians.musicians.map(person=>`<div class="cam"><input data-musician-name="${person.id}" aria-label="Musician or instrument" maxlength="80" value="${escapeHtml(person.name)}"><input data-musician-instrument="${person.id}" aria-label="Instrument for ${escapeHtml(person.name)}" placeholder="Instrument (optional)" maxlength="80" value="${escapeHtml(person.instrument)}"><button type="button" class="btn ghost small" data-remove-musician="${person.id}" aria-label="Remove ${escapeHtml(person.name)}">Remove</button></div>`).join('')}</div>
+    <label>Musicians or instruments (separated by commas)<input id="newMusicians" type="text" maxlength="1000" placeholder="Singer, Drums, Bass, Guitar, Keys, Trumpet"></label><button type="button" class="btn ghost small" id="addMusicians">Add musicians</button>`;
   root.querySelectorAll('[data-musician-name]').forEach(input=>input.onchange=()=>{
     const person=state.cameraMusicians.musicians.find(p=>p.id===input.dataset.musicianName);
     if(person&&input.value.trim())person.name=input.value.trim();
@@ -1456,6 +1456,12 @@ function renderMusicianRoster() {
     for(const selected of Object.values(state.cameraMusicians.cameras))selected.splice(0,selected.length,...selected.filter(item=>item!==id));
     for(const slots of Object.values(state.cameraMusicians.views))for(const selected of Object.values(slots))selected.splice(0,selected.length,...selected.filter(item=>item!==id));
     renderCameras();
+  });
+  root.querySelector('#newMusicians').addEventListener('keydown', event=>{
+    if(event.key==='Enter'){
+      event.preventDefault();
+      root.querySelector('#addMusicians').click();
+    }
   });
   root.querySelector('#addMusicians').onclick=()=>{
     const names=root.querySelector('#newMusicians').value.split(',').map(s=>s.trim()).filter(Boolean);
@@ -1473,8 +1479,31 @@ function renderCameras() {
   $('#cameras>.lead').hidden=state.platform==='reel';
   $('#cameraList').hidden=state.platform==='reel';
   renderMusicianRoster();
-  $('#cameraList').innerHTML=videos().filter(f=>f.usage!=='filler' && !state.syncExcluded.has(f.path)).map((f,index)=>`<div class="cam" data-musician-camera="${escapeHtml(f.path)}"><span class="kind video">${String(index+1).padStart(2,'0')}</span><span class="name">${escapeHtml(f.name)}</span><span class="hint">${escapeHtml(cameraTypeOf(f))} · set in Box</span><div class="musician-choices">${musicianChecks(state.cameraMusicians.cameras[f.path]||[],'data-camera-musician')}</div><button type="button" class="btn ghost small" data-all-musicians>Whole band</button><button type="button" class="btn ghost small" data-no-musicians>None identified</button></div>`).join('');
+  $('#cameraList').innerHTML=videos().filter(f=>f.usage!=='filler' && !state.syncExcluded.has(f.path)).map((f,index)=>`<div class="cam" data-musician-camera="${escapeHtml(f.path)}"><span class="kind video">${String(index+1).padStart(2,'0')}</span><div class="camera-reference" style="width:100%;max-width:320px"><video data-camera-reference muted playsinline preload="none" style="display:none;width:100%;aspect-ratio:16/9;object-fit:contain;background:#111;border-radius:8px"></video><span data-camera-reference-status class="hint"></span></div><span class="name">${escapeHtml(f.name)}</span><span class="hint">${escapeHtml(cameraTypeOf(f))} · set in Box</span><div class="musician-choices" style="display:flex;flex-wrap:wrap;gap:8px">${musicianChecks(state.cameraMusicians.cameras[f.path]||[],'data-camera-musician')}</div><button type="button" class="btn ghost small" data-all-musicians style="font-size:12px;opacity:.8">Whole band</button><button type="button" class="btn ghost small" data-no-musicians>None identified</button></div>`).join('');
   $$('#cameraList [data-musician-camera]').forEach(row=>{
+    const file=videos().find(f=>f.path===row.dataset.musicianCamera);
+    const reference=row.querySelector('[data-camera-reference]');
+    const referenceStatus=row.querySelector('[data-camera-reference-status]');
+    if(file?.localFile && !isSphere(file)){
+      reference.muted=true;
+      reference.preload='metadata';
+      reference.onloadedmetadata=()=>{
+        reference.currentTime=Math.min(2,reference.duration/2 || 0);
+      };
+      reference.onseeked=()=>{
+        reference.style.display='block';
+        referenceStatus.textContent='';
+      };
+      reference.onerror=()=>{
+        reference.style.display='none';
+        referenceStatus.textContent='Reference frame unavailable';
+      };
+      reference.src=(file.objectUrl ||= URL.createObjectURL(file.localFile));
+    }else{
+      referenceStatus.textContent=file && isSphere(file)
+        ? '360° — reference below'
+        : 'Local reference unavailable';
+    }
     const save=()=>{state.cameraMusicians.cameras[row.dataset.musicianCamera]=[...row.querySelectorAll('[data-camera-musician]:checked')].map(item=>item.dataset.cameraMusician);};
     row.querySelectorAll('[data-camera-musician]').forEach(box=>box.onchange=save);
     row.querySelector('[data-all-musicians]').onclick=()=>{row.querySelectorAll('[data-camera-musician]').forEach(box=>box.checked=true);save();};
@@ -1559,13 +1588,12 @@ function setupSphere(file, root) {
   function renderSlots() {
     root.querySelector(".slots").innerHTML = slotEntries().map(([slot, fallback]) => {
       const view = views[slot];
-      const zoom = view ? zoomOf(view)[0] : "normal";
       return `<li class="slot ${slot === active ? "on" : ""} ${view?.enabled ? "set" : ""}" data-slot="${slot}">
         <input type="checkbox" ${view?.enabled ? "checked" : ""} title="Use this point of view">
         <input type="text" value="${escapeHtml(view?.subject || fallback)}" maxlength="24" title="Name">
         <select class="who" title="Who it shows">${WHO.map(([value, label]) => `<option value="${value}" ${whoOf(slot, view) === value ? "selected" : ""}>${label}</option>`).join("")}</select>
-        <details><summary>Named musicians</summary><div class="musician-choices">${musicianChecks(state.cameraMusicians.views[file.path]?.[slot]||[],'data-view-musician')}</div></details>
-        <select class="zoom" title="Zoom">${ZOOMS.map(([value, label]) => `<option value="${value}" ${zoom === value ? "selected" : ""}>${label}</option>`).join("")}</select>
+
+
       </li>`;
     }).join("");
     root.querySelectorAll(".slot").forEach((li) => {
@@ -1584,7 +1612,7 @@ function setupSphere(file, root) {
         if(selected.some(id=>!visible.includes(id))){box.checked=false;return toast('First choose this musician for the camera.');}
         (state.cameraMusicians.views[file.path] ||= {})[slot]=selected;
       });
-      li.querySelector("select.zoom").addEventListener("change", (e) => {
+      li.querySelector("select.zoom")?.addEventListener("change", (e) => {
         if (!views[slot]) return;
         setZoom(slot, ZOOMS.find(([value]) => value === e.target.value));
         if (slot === active) preview();
@@ -2467,7 +2495,9 @@ $("#useMix").addEventListener("click", async () => {
     if (audioOnly()) return showResult({ result: { audio: true, url: `/montara/mix/${mix.job}/result` } });
     // Register the finished master before presenting any song range.
     const data = inputs();
-    await api("/wizard/draft", { name: $("#videoName").value.trim() || todayName(), project_id: state.projectId, platform: state.platform, audio_paths: [data.master], ...data });
+    const draft = await api("/wizard/draft", { name: $("#videoName").value.trim() || todayName(), project_id: state.projectId, platform: state.platform, audio_paths: [data.master], ...data });
+    if (!draft.project_id) throw new Error("The server did not return a project identity.");
+    state.projectId = draft.project_id;
     renderCameras();
     openSongRange();
     show('cameras');
@@ -2494,7 +2524,7 @@ async function saveCameras() {
       cameras:Object.fromEntries(Object.entries(profile.cameras).filter(([path])=>registeredCameras.has(path))),
       views:Object.fromEntries(Object.entries(profile.views).filter(([path])=>registeredCameras.has(path)))};
     if(JSON.stringify(saved)!==JSON.stringify(priorEdit.camera_musicians || {version:1,musicians:[],cameras:{},views:{}}))
-      await api('/settings/camera-musicians',{camera_musicians:saved});
+      await api('/settings/camera-musicians',{project_id:state.projectId,camera_musicians:saved});
   }
   const types=Object.fromEntries(cameras.map(f=>[f.path,cameraTypeOf(f)]));
   const priorTypes=Object.fromEntries(cameras.map(f=>[f.path,priorEdit.camera_type_modes?.[f.path] || priorEdit.camera_types?.[f.path] ||

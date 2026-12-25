@@ -712,13 +712,20 @@ class PrivateR2S3Storage:
                     metadata_limit = 8 * 1024**2
                     if record.name == 'edit_plan.json' and record.parent.name == 'artifacts':
                         metadata_limit = 64 * 1024**2
-                    if record.is_symlink() or record.stat().st_size > metadata_limit:
-                        raise R2StorageConfigurationError('unsafe project metadata')
-                    stamp=_metadata_stamp(record)
-                    cached=_cached_metadata_references(record,prefix,stamp)
-                    if _metadata_stamp(record)!=stamp:
-                        raise R2StorageConfigurationError('project metadata changed during recovery; retry')
-                    refs(list(cached) if cached is not None else json.loads(record.read_text()))
+                    try:
+                        if record.is_symlink() or record.stat().st_size > metadata_limit:
+                            raise R2StorageConfigurationError('unsafe project metadata')
+                        stamp=_metadata_stamp(record)
+                        cached=_cached_metadata_references(record,prefix,stamp)
+                        if _metadata_stamp(record)!=stamp:
+                            raise R2StorageConfigurationError('project metadata changed during recovery; retry')
+                        refs(list(cached) if cached is not None else json.loads(record.read_text()))
+                    except FileNotFoundError:
+                        # A successful preview can remove its error sidecar.
+                        # Never ignore missing saved project metadata.
+                        if record.name.endswith('.error.json') and not record.is_symlink() and not record.exists():
+                            continue
+                        raise
             missing=[(r,self._media_path(r),data['files'][r])for r in wanted if not self._media_path(r).exists()]
             required=sum(v['size']for _,_,v in missing)
             if shutil.disk_usage(self._root).free<required+512*1024**2:raise R2StorageConfigurationError('insufficient processing scratch')

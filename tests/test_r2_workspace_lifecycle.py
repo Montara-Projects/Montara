@@ -644,3 +644,32 @@ def test_hydration_rejects_linked_edit_plan(tmp_path):
     (artifacts / 'edit_plan.json').symlink_to(target)
     with pytest.raises(R2StorageConfigurationError):
         storage.hydrate_workspace([artifacts.parent])
+
+
+@pytest.mark.parametrize("name,temporary", [
+    ("preview.error.json", True),
+    ("saved.json", False),
+])
+def test_metadata_disappears_during_hydration(tmp_path, monkeypatch, name, temporary):
+    root = tmp_path / "owner"
+    storage = setup(root)
+    project = root / "Projects" / "race.zuckervid"
+    project.mkdir(parents=True)
+    (project / "project.json").write_text("{}")
+    record = project / name
+    record.write_text("{}")
+    original = Path.stat
+    removed = False
+    def racing_stat(path, *args, **kwargs):
+        nonlocal removed
+        if path == record and not removed:
+            removed = True
+            record.unlink()
+        return original(path, *args, **kwargs)
+    monkeypatch.setattr(Path, "stat", racing_stat)
+    if temporary:
+        assert storage.hydrate_workspace([project]) == {"files": 0, "bytes": 0}
+    else:
+        with pytest.raises(FileNotFoundError):
+            storage.hydrate_workspace([project])
+    assert removed
