@@ -186,6 +186,8 @@ class PushPacks:
         self.allowed = [Path(data_root).resolve(), Path(fixtures).resolve()]
         self.lock = threading.RLock()
         self.render_lock = threading.Lock()
+        self.private_photo_lock = threading.Lock()
+        self.private_mode = False
         for manifest in self.root.glob('*/pack.json'):
             try:
                 data = json.loads(manifest.read_text())
@@ -257,7 +259,84 @@ class PushPacks:
             raise ValueError("Upload the video or choose one of Montara's example videos first.")
         return path
 
-    def create_photo_story(self, body):
+    def queue_private_photo(self, photos, master, settings):
+        """Stage bounded inputs in the Owner workspace before returning a job id."""
+        if not self.private_photo_lock.acquire(blocking=False):
+            raise ValueError('A photo story is already being prepared. Please wait.')
+        folder = None
+        try:
+            if shutil.disk_usage(self.root).free < 512 * 1024**2:
+                raise ValueError('Not enough free private workspace storage.')
+            pack_id = uuid.uuid4().hex
+            folder = self.folder(pack_id)
+            folder.mkdir(mode=0o700)
+            inputs = folder / 'inputs'
+            inputs.mkdir(mode=0o700)
+            paths = []
+            for i, upload in enumerate(photos):
+                suffix = Path(upload.filename or '').suffix.lower()
+                if suffix not in {'.jpg', '.jpeg', '.png', '.webp'}:
+                    raise ValueError('Use JPG, PNG or WebP photos.')
+                target = inputs / f'photo-{i:03d}{suffix}'
+                upload.save(target)
+                if not 0 < target.stat().st_size <= 10*1024**2:
+                    raise ValueError('Each photo must be smaller than 10 MB.')
+                paths.append(str(target))
+            suffix = Path(master.filename or '').suffix.lower()
+            if suffix not in {'.mp3', '.wav', '.m4a', '.aac', '.flac', '.ogg'}:
+                raise ValueError('Choose a supported audio file.')
+            audio = inputs / ('audio'+suffix)
+            master.save(audio)
+            if not 0 < audio.stat().st_size <= 40*1024**2:
+                raise ValueError('Audio must be smaller than 40 MB.')
+            settings = dict(settings, photos=paths, audio=str(audio))
+            speed = settings.get('photo_speed', 'normal')
+            if speed not in {'fast', 'normal', 'slow'}:
+                raise ValueError('Choose a valid photo speed.')
+            duration = (float(settings.get('duration', 20)) if settings['conversation_loop']
+                        else len(paths)*{'fast':1.5,'normal':3.,'slow':5.}[speed])
+            if not math.isfinite(duration) or not 20 <= duration <= 90:
+                raise ValueError('Choose a private photo reel between 20 and 90 seconds.')
+            data = dict(id=pack_id, status='preparing', message='Preparing photographs and audio…',
+                        title='Photo reel', source='', url='', duration=0, length=duration,
+                        format='9:16', mix_vertical_ratio=.5, layout_version=2, phase='preview',
+                        progress=None, reels=[], cues=[], captions_status='unavailable',
+                        captions_message='Add captions manually if desired.', revision=0,
+                        private_photo=True)
+            self.save(data)
+            threading.Thread(target=self.prepare_private_photo, args=(pack_id, settings), daemon=True).start()
+            return self.public(pack_id)
+        except Exception:
+            if folder is not None:
+                shutil.rmtree(folder, ignore_errors=True)
+            self.private_photo_lock.release()
+            raise
+
+    def prepare_private_photo(self, pack_id, settings):
+        try:
+            from PIL import Image, ImageOps
+            folder = self.folder(pack_id)
+            normalized = folder / 'normalized'
+            normalized.mkdir(mode=0o700)
+            paths = []
+            for i, source in enumerate(settings['photos']):
+                with Image.open(source) as image:
+                    if image.width * image.height > 40_000_000:
+                        raise ValueError('Photograph exceeds 40 megapixels.')
+                    image = ImageOps.exif_transpose(image).convert('RGB')
+                    image = ImageOps.fit(image, (720,1280), method=Image.Resampling.LANCZOS)
+                    dest = normalized / f'photo-{i:03d}.jpg'
+                    image.save(dest, quality=92)
+                    paths.append(str(dest))
+            self.create_photo_story(dict(settings, photos=paths), private_pack_id=pack_id)
+        except Exception as exc:
+            LOGGER.warning('Private photo preparation failed: %s', str(exc)[-500:])
+            self.change(pack_id, lambda d:d.update(status='failed', message='Could not prepare the photographs or audio. Check the files and duration.'))
+        finally:
+            shutil.rmtree(self.folder(pack_id)/'normalized', ignore_errors=True)
+            self.private_photo_lock.release()
+
+    def create_photo_story(self, body, *, private_pack_id=None):
         """Render a photo sequence with an audio master into a normal editable Push pack.
 
         Only server-owned uploaded/fixture files are accepted; ffmpeg is invoked
@@ -307,8 +386,8 @@ class PushPacks:
         has_audio=any(stream.get('codec_type')=='audio' for stream in audio_info.get('streams',[]))
         if not has_audio or (voice_end if voice_loop else anchor+duration) > audio_duration + .05:
             raise ValueError('The audio master must cover the complete photo story after its start point.')
-        folder=self.root/uuid.uuid4().hex
-        folder.mkdir(mode=0o700)
+        folder=self.folder(private_pack_id) if private_pack_id else self.root/uuid.uuid4().hex
+        if not private_pack_id:folder.mkdir(mode=0o700)
         output=folder/'photo-story.mp4'
         voice_clip=folder/'voice-loop.wav'
         if voice_loop:
@@ -328,9 +407,25 @@ class PushPacks:
         # is copied into the package; only a derived video is generated.
         command=[FFMPEG,'-v','error','-nostdin','-y','-safe','0','-f','concat','-i',str(manifest),*(['-stream_loop','-1','-i',str(voice_clip)] if voice_loop else ['-ss',str(anchor),'-i',str(audio)]),'-t',str(duration),'-map','0:v:0','-map','1:a:0','-vf','fps=30,scale=720:1280:force_original_aspect_ratio=decrease,pad=720:1280:(ow-iw)/2:(oh-ih)/2,format=yuv420p','-c:v','libx264','-preset','veryfast','-crf','23','-c:a','aac','-b:a','160k','-shortest','-movflags','+faststart',str(output)]
         try:
+            if private_pack_id:command[-1:-1]=['-threads','2']
             subprocess.run(command,cwd=folder,check=True,capture_output=True,timeout=900)
             if not output.is_file() or output.stat().st_size==0:
                 raise ValueError('The photo story was empty.')
+            if private_pack_id:
+                # The photos were normalized to the final portrait size before encoding.
+                # Reuse the generated video for playback; don't run the four-reel
+                # title-card/music/Whisper pipeline on a slideshow.
+                actual, _ = probe(output)
+                shutil.copyfile(output, folder/'preview.mp4')
+                reel=suggest_regions(actual,actual,[])[0]
+                reel.update(start=0.,end=round(min(actual,duration),3),captions_on=False,cuts_edited=False)
+                self.change(private_pack_id,lambda d:d.update(source=str(output),duration=actual,
+                    length=duration,status='ready',phase='ready',progress=100,reels=[reel],
+                    message='Photo reel ready. Review and export.',
+                    photo_story={'speed':speed,'count':len(photos),'conversation_loop':loop,
+                                 'conversation_anchor':anchor,'voice_loop':voice_loop,
+                                 'voice_end':voice_end if voice_loop else None}))
+                return self.public(private_pack_id)
             result=self.create({'source':str(output),'length':body.get('length',15),'format':body.get('format','9:16')})
             # The normal Push pipeline now owns editable cuts, captions and exports.
             self.change(result['id'],lambda data:data.update(photo_story={'speed':speed,'count':len(photos),'conversation_loop':loop,'conversation_anchor':anchor,'voice_loop':voice_loop,'voice_end':voice_end if voice_loop else None}))
@@ -560,6 +655,8 @@ class PushPacks:
             if not all(map(math.isfinite, [start, end])) or start < 0 or end > data["duration"] + .001 or not 1 <= end-start <= 90:
                 raise ValueError("Keep each reel inside the video, between 1 and 90 seconds long.")
             style = body.get("caption_style", reel["caption_style"])
+            if data.get("private_photo") and style=="words":
+                raise ValueError("Word sync is not enabled for private photo reels.")
             if style not in STYLES:
                 raise ValueError("Choose a supported caption style.")
             if reel.get('lyrics_status')=='running' and any(k in body for k in ('captions','start','end','use_detected_captions')):raise ValueError('Wait until this reel has been read.')
@@ -602,10 +699,11 @@ class PushPacks:
             data["revision"] += 1
         self.change(pack_id, update)
         reel=next(r for r in self.load(pack_id)['reels'] if r['id']==reel_id)
-        if 'captions' in body and any(not c.get('words') for c in reel['caption_edits'] or []):self.start_alignment(pack_id,reel_id)
+        if not self.load(pack_id).get('private_photo') and 'captions' in body and any(not c.get('words') for c in reel['caption_edits'] or []):self.start_alignment(pack_id,reel_id)
         return self.public(pack_id)
 
     def start_alignment(self,pack_id,reel_id,force=False):
+        if self.load(pack_id).get('private_photo'):raise ValueError('Word sync is not enabled for private photo reels.')
         def queue(data):
             reel=next(r for r in data['reels'] if r['id']==reel_id)
             if reel.get('lyrics_status')=='running':raise ValueError('Wait for this reel to finish reading.')
@@ -655,6 +753,8 @@ class PushPacks:
                 raise ValueError("Wait until the video is ready.")
             if any(r["render"]["status"] in {"queued", "running"} for r in data["reels"]):
                 raise ValueError("Wait for the current exports to finish.")
+            if not set(ids) <= {r["id"] for r in data["reels"]}:
+                raise ValueError("Select an existing reel.")
             for reel in data["reels"]:
                 if reel["id"] in ids:
                     if reel.get('lyrics_status')=='running':raise ValueError('Wait for this reel to finish reading.')
@@ -721,12 +821,21 @@ def register_push_pack(app, data_root, fixtures):
     @app.post('/montara/push/photo-stories/upload')
     def upload_push_photo_story():
         def create_from_upload():
+            request.max_content_length=80*1024*1024
             if request.content_length is None or request.content_length > 80*1024*1024:
                 raise ValueError('Photo story uploads must be under 80 MB.')
             photos=request.files.getlist('photos')
             master=request.files.get('audio')
             if not 1<=len(photos)<=80 or master is None:
                 raise ValueError('Choose photos and one audio master.')
+            if store.private_mode:
+                from urano.native_owner_product_http import valid_photo_story_upload
+                if not valid_photo_story_upload(request.files, request.form):
+                    raise ValueError('Invalid photographs or audio.')
+                settings={key:request.form[key] for key in ('photo_speed','conversation_anchor','voice_end','duration','length','format') if key in request.form}
+                settings['conversation_loop']=request.form.get('conversation_loop')=='true'
+                settings['voice_loop']=request.form.get('voice_loop')=='true'
+                return store.queue_private_photo(photos,master,settings)
             with tempfile.TemporaryDirectory(prefix='push-photos-',dir=store.root) as directory:
                 root=Path(directory)
                 paths=[]
@@ -761,12 +870,24 @@ def register_push_pack(app, data_root, fixtures):
     def create_push_pack():
         return respond(lambda: store.create(request.get_json(silent=True) or {}))
 
+    @app.get('/montara/push/private-photo/status')
+    def private_photo_status():
+        busy=store.private_photo_lock.locked()
+        for manifest in store.root.glob('*/pack.json'):
+            try:
+                data=store.load(manifest.parent.name)
+                if data.get('private_photo') and (data.get('status')=='preparing' or any(r.get('render',{}).get('status') in ('queued','running') for r in data.get('reels',[]))):
+                    busy=True
+            except (ValueError,KeyError,OSError):
+                continue
+        return jsonify(status='running' if busy else 'idle')
+
     @app.get('/montara/push/packs/latest')
     def latest_push_pack():
         for path in sorted(store.root.glob('*/pack.json'),key=lambda p:p.stat().st_mtime,reverse=True):
             try:
                 data=store.load(path.parent.name)
-                if data['status']=='ready':return jsonify(id=data['id'],url=data.get('url',''),source=data.get('source',''),name=data['title'])
+                if data['status']=='ready':return jsonify(id=data['id'],url=data.get('url',''),source='' if data.get('private_photo') else data.get('source',''),name=data['title'],private_photo=bool(data.get('private_photo')))
             except (ValueError,KeyError,OSError):continue
         return jsonify({})
 

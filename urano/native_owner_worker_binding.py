@@ -63,6 +63,9 @@ def bind_native_owner_application(*, app_factory: Callable,
             if selected:
                 private_media.hydrate_workspace([selected])
     app = app_factory(root, samples=False)
+    store = app.extensions.get("montara_push_packs")
+    if store is not None:
+        store.private_mode = True
     if private_media is not None:
         app.extensions['montara_r2_storage']=private_media
         app.config['MONTARA_STORAGE_BACKEND']='r2'

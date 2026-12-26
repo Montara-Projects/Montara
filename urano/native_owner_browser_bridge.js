@@ -54,6 +54,7 @@
     if(p==='/montara/music/import')return m==='POST';
     if(/^\/montara\/music\/file\/[a-f0-9]{64}$/.test(p))return m==='GET';
     if(/^\/montara\/music\/place\/[a-f0-9]{64}$/.test(p))return m==='POST';
+    if(p==='/montara/push/photo-stories/upload')return m==='POST';
     if(p==='/montara/push/packs')return m==='POST';
     if(p==='/montara/push/packs/latest')return m==='GET';
     if(/^\/montara\/push\/packs\/[a-f0-9]{32}$/.test(p))return ['GET','PATCH'].includes(m);

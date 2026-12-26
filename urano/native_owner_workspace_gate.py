@@ -181,8 +181,9 @@ class NativeOwnerWorkspaceGate:
         # every track here serializes polling and the Save Mix preflight.
         # Track/FX/result handlers still require the normal media recovery.
         status_only=(environ.get('REQUEST_METHOD')=='GET' and
-            (environ.get('PATH_INFO') in ('/montara/session/latest','/montara/recovery/latest','/montara/push/packs/latest') or
+            (environ.get('PATH_INFO') in ('/montara/session/latest','/montara/recovery/latest','/montara/push/packs/latest','/montara/push/private-photo/status') or
              re.fullmatch(r'/montara/(?:session|mix)/[a-f0-9]{12}',environ.get('PATH_INFO','')) or
+             re.fullmatch(r'/montara/push/packs/[a-f0-9]{32}',environ.get('PATH_INFO','')) or
              re.fullmatch(r'/montara/session/[a-f0-9]{12}/local-plan',environ.get('PATH_INFO',''))))
         if self.private_media is None or deleting or status_only:
             return self._dispatch(environ,start_response)
@@ -192,7 +193,9 @@ class NativeOwnerWorkspaceGate:
                 try:
                     path=environ.get('PATH_INFO','')
                     product_job=re.match(r'/montara/(?:mix|master|session)/[a-f0-9]{12}(?:/|$)',path)
-                    selected=None if product_job or (environ.get('REQUEST_METHOD')=='POST' and path=='/montara/mix') else self.current_project()
+                    photo_pack=re.match(r'/montara/push/packs/([a-f0-9]{32})(?:/|$)',path)
+                    selected=None if product_job or photo_pack or path=='/montara/push/photo-stories/upload' or (environ.get('REQUEST_METHOD')=='POST' and path=='/montara/mix') else self.current_project()
+                    if photo_pack:needed.append(self.root/'PushPacks'/photo_pack[1])
                     if selected:needed.append(selected)
                     metadata_save=False
                     document=None

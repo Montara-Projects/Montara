@@ -179,8 +179,8 @@ function mountStageReview(host,doc){
   const positions=globalThis.montaraStageReviewPositions ||= new Map();
   const project=state.projectId;
   const panel=document.createElement('section');panel.className='stage-edit-review';
-  const video=document.createElement('video');video.muted=true;video.playsInline=true;video.preload='auto';
-  video.setAttribute('aria-label','Continuous Stage edit review');video.hidden=true;
+  const makeDeck=()=>{const deck=document.createElement('video');deck.muted=true;deck.playsInline=true;deck.preload='auto';deck.setAttribute('aria-label','Continuous Stage edit review');deck.hidden=true;return deck;};
+  let video=makeDeck(),standby=makeDeck();
   const sound=new Audio();sound.preload='metadata';
   // Owner resolves the master into an authenticated blob asynchronously.
   // Starting the video first lets it advance against a stationary audio clock
@@ -197,8 +197,8 @@ function mountStageReview(host,doc){
   const button=document.createElement('button');button.type='button';button.className='btn ghost';button.textContent='Play edit';
   const seek=document.createElement('input');seek.type='range';seek.min=doc.shots[0].start;seek.max=doc.shots.at(-1).end;seek.step=1/doc.fps;seek.value=Math.max(Number(seek.min),Math.min(Number(seek.max),positions.get(project) ?? Number(seek.min)));seek.setAttribute('aria-label','Stage edit playback position');
   const status=document.createElement('p');status.className='hint';status.setAttribute('role','status');status.textContent='Review the saved cuts with the master song. Full-shot previews are prepared one ahead.';
-  panel.append(video,button,seek,status);host.prepend(panel);
-  let disposed=false,wanted=false,current=-1,serial=0,starting=false,cancelVideoLoad=null;
+  panel.append(video,standby,button,seek,status);host.prepend(panel);
+  let disposed=false,wanted=false,current=-1,serial=0,starting=false;
   const loaded=new Map();let pending=Promise.resolve();
   // Cut endpoints are serialized through different numeric paths. Compare
   // frame ticks for seeking; natural transitions carry the exact next index.
@@ -219,7 +219,33 @@ function mountStageReview(host,doc){
     });
     pending=task;loaded.set(index,task);task.catch(()=>loaded.delete(index));return task;
   };
-  const stop=()=>{if(!starting&&current>=0)seek.value=sound.currentTime;wanted=false;serial++;cancelVideoLoad?.();sound.pause();video.pause();button.textContent='Play edit';};
+  const deckLoads=new Map();
+  function loadDeck(deck,index,src){
+    const existing=deckLoads.get(deck);
+    if(existing?.index===index && existing.src===src)return existing.promise;
+    existing?.cancel?.();
+    deck.pause();
+    const record={index,src,ready:false,cancel:null,promise:null};
+    record.promise=new Promise((resolve,reject)=>{
+      const clear=()=>{deck.onloadeddata=null;deck.onerror=null;record.cancel=null;};
+      const ready=()=>{clear();record.ready=true;resolve(deck);};
+      deck.onloadeddata=ready;
+      deck.onerror=()=>{clear();reject(new Error('The shot preview could not be decoded.'));};
+      record.cancel=()=>{clear();const e=new Error('Preview selection changed');e.name='AbortError';reject(e);};
+      deck.src=src;deck.load();
+      if(deck.readyState>=2)ready();
+    });
+    deckLoads.set(deck,record);
+    record.promise.catch(()=>{if(deckLoads.get(deck)===record)deckLoads.delete(deck);});
+    return record.promise;
+  }
+  const prime=async index=>{
+    if(index>=doc.shots.length||disposed)return;
+    const target=standby,src=await prepare(index);
+    if(!src||disposed||target!==standby)return;
+    await loadDeck(target,index,src);
+  };
+  const stop=()=>{if(!starting&&current>=0)seek.value=sound.currentTime;wanted=false;serial++;starting=false;sound.pause();video.pause();standby.pause();button.textContent='Play edit';};
   const warmTimer=typeof setTimeout==='function'?setTimeout(()=>{const first=Math.max(0,shotAt(Number(seek.value)));for(let i=first;i<Math.min(doc.shots.length,first+3);i++)prepare(i).catch(()=>{});},400):null;
   const focusShot=event=>{if(event.detail?.project!==project)return;const shot=doc.shots.find(s=>s.index===event.detail.index);if(!shot)return;stop();current=-1;seek.value=shot.start;positions.set(project,shot.start);status.textContent='Shot '+(shot.index+1)+' selected. Play edit continues here.';};
   document.addEventListener('montara:music-shot-focus',focusShot);
@@ -227,30 +253,43 @@ function mountStageReview(host,doc){
   const playAt=async (time,nextIndex)=>{
     const token=++serial;let index=nextIndex ?? shotAt(time);
     if(index<0){time=doc.shots[0].start;index=0;}
-    cancelVideoLoad?.();starting=true;sound.pause();video.pause();button.textContent='Pause edit';status.textContent='Preparing shot '+(index+1)+'…';
+    const buffered=nextIndex!==undefined && deckLoads.get(standby)?.index===index && deckLoads.get(standby)?.ready && standby.readyState>=2;
+    starting=true;button.textContent='Pause edit';status.textContent='Preparing shot '+(index+1)+'…';
+    // At a warm cut, leave the audio clock running and the old picture
+    // visible until the predecoded next deck is playing. Never blank src.
+    if(!buffered){sound.pause();video.pause();}
     try{
-      // Build a bounded three-shot lead before starting/resuming. A cold wide
-      // view must not stall the music at every following short cut.
-      const [src]=await Promise.all([prepare(index),masterReady,...(nextIndex===undefined?[prepare(index+1),prepare(index+2)]:[])]);if(disposed||token!==serial||!wanted)return;
-      current=index;video.hidden=false;
-      await new Promise((resolve,reject)=>{
-        const clear=()=>{video.onloadedmetadata=null;video.onerror=null;cancelVideoLoad=null;};
-        const ready=()=>{clear();resolve();};
-        video.onloadedmetadata=ready;
-        video.onerror=()=>{clear();reject(new Error('The shot preview could not be decoded.'));};
-        cancelVideoLoad=()=>{clear();const error=new Error('Preview selection changed');error.name='AbortError';reject(error);};
-        // Install listeners before selecting a cached source. Explicitly load
-        // the next resource, including after the previous video has ended.
-        video.src=src;video.load();
-        if(video.readyState>=1)ready();
-      });
+      const [src]=await Promise.all([prepare(index),masterReady,...(nextIndex===undefined?[prepare(index+1),prepare(index+2)]:[])]);
       if(disposed||token!==serial||!wanted)return;
-      video.currentTime=Math.max(0,time-doc.shots[index].start);sound.currentTime=time;
-      await video.play();
+      const nextDeck=buffered?standby:(current<0?video:standby);
+      await loadDeck(nextDeck,index,src);
       if(disposed||token!==serial||!wanted)return;
-      starting=false;resumeAudio();
+      if(nextIndex===undefined && nextDeck===video)await prime(index+1);
+      if(disposed||token!==serial||!wanted)return;
+      let actual=buffered?Math.max(time,Math.min(sound.currentTime,doc.shots[index].end-1/doc.fps)):time;
+      if(!buffered){
+        sound.currentTime=actual;
+        // Metadata alone does not mean the absolute master seek has finished.
+        // Never let the picture run against a seeking, stationary song clock.
+        if(sound.seeking)await new Promise((resolve,reject)=>{
+          const timer=setTimeout(()=>{sound.onseeked=null;reject(new Error('Master seek timed out.'));},10000);
+          sound.onseeked=()=>{clearTimeout(timer);sound.onseeked=null;resolve();};
+          if(!sound.seeking){clearTimeout(timer);sound.onseeked=null;resolve();}
+        });
+        if(disposed||token!==serial||!wanted)return;
+        await sound.play();
+        if(disposed||token!==serial||!wanted){sound.pause();return;}
+        actual=sound.currentTime;
+      }
+      nextDeck.currentTime=Math.max(0,actual-doc.shots[index].start);
+      await nextDeck.play();
+      if(disposed||token!==serial||!wanted){nextDeck.pause();return;}
+      if(nextDeck!==video){const old=video;video=nextDeck;standby=old;video.hidden=false;old.hidden=true;old.pause();}
+      else video.hidden=false;
+      current=index;starting=false;if(sound.paused)resumeAudio();
       status.textContent='Playing shot '+(index+1)+' of '+doc.shots.length;button.textContent='Pause edit';
-      prepare(index+3).catch(error=>{if(!disposed&&wanted)status.textContent=error.message;});
+      prime(index+1).catch(error=>{if(!disposed&&wanted&&error.name!=='AbortError')status.textContent=error.message;});
+      prepare(index+2).catch(()=>{});prepare(index+3).catch(()=>{});
       for(const [old,task]of loaded)if(old<index-1||old>index+3){loaded.delete(old);task.then(url=>{if(url)URL.revokeObjectURL(url);}).catch(()=>{});}
     }catch(error){if(token===serial){stop();status.textContent=error.message;}}
   };
@@ -268,13 +307,16 @@ function mountStageReview(host,doc){
       video.currentTime=Math.max(0,sound.currentTime-doc.shots[current].start);
     }
   };
-  video.onended=()=>{if(wanted&&!starting&&!disposed){if(current<doc.shots.length-1)playAt(doc.shots[current+1].start,current+1);else finish();}};
+  const clockTimer=typeof setInterval==='function'?setInterval(()=>sound.ontimeupdate(),30):null;
   const resumeAudio=()=>sound.play().catch(error=>{if(error.name!=='AbortError'&&wanted){stop();status.textContent=error.message;}});
-  video.onwaiting=()=>{if(wanted&&!starting){sound.pause();status.textContent='Buffering shot '+(current+1)+'…';}};
-  video.onplaying=()=>{if(wanted&&!starting&&sound.paused)resumeAudio();};
+  for(const deck of [video,standby]){
+    deck.onended=()=>{if(deck===video&&wanted&&!starting&&!disposed){if(sound.currentTime<doc.shots[current].end-.04){if(sound.paused)resumeAudio();return;}if(current<doc.shots.length-1)playAt(doc.shots[current+1].start,current+1);else finish();}};
+    deck.onwaiting=()=>{if(deck===video&&wanted&&!starting){sound.pause();status.textContent='Buffering shot '+(current+1)+'…';}};
+    deck.onplaying=()=>{if(deck===video&&wanted&&!starting&&sound.paused)resumeAudio();};
+  }
   const pauseForEdit=event=>{if(event.target.closest('.cut-shot,.cut-handle') || (event.target.closest('button')&&!panel.contains(event.target)))stop();};
   document.addEventListener('pointerdown',pauseForEdit,true);
-  stageReviewCleanup=()=>{disposed=true;stop();positions.set(project,Number(seek.value));if(warmTimer!==null)clearTimeout(warmTimer);document.removeEventListener('montara:music-shot-focus',focusShot);document.removeEventListener('pointerdown',pauseForEdit,true);video.removeAttribute('src');video.load();sound.removeAttribute('src');sound.load();for(const task of loaded.values())task.then(url=>{if(url)URL.revokeObjectURL(url);}).catch(()=>{});};
+  stageReviewCleanup=()=>{disposed=true;stop();positions.set(project,Number(seek.value));if(warmTimer!==null)clearTimeout(warmTimer);if(clockTimer!==null)clearInterval(clockTimer);document.removeEventListener('montara:music-shot-focus',focusShot);document.removeEventListener('pointerdown',pauseForEdit,true);for(const deck of [video,standby]){deckLoads.get(deck)?.cancel?.();deck.removeAttribute('src');deck.load();}sound.removeAttribute('src');sound.load();for(const task of loaded.values())task.then(url=>{if(url)URL.revokeObjectURL(url);}).catch(()=>{});};
 }
 function renderMusicCuts(){
   stageReviewCleanup?.();stageReviewCleanup=null;

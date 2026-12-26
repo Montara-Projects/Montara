@@ -146,7 +146,7 @@ def native_owner_gateway_blueprint(
             pending=close_state.get('closing')is True
             if pending and close_state.get('generation')!=int(generation):
                 return jsonify(error="Private Engine generation changed"),409
-            for path in (() if pending or off else ('/api/v1/wizard/status','/api/v1/captions/auto-read/status')):
+            for path in (() if pending or off else ('/api/v1/wizard/status','/api/v1/captions/auto-read/status')+ (('/montara/push/private-photo/status',) if media_worker is not None else ())):
                 with closing(connect_worker(token,csrf,workspace.workspace_id,int(generation)))as conn:
                     conn.request('GET',path);reply=conn.getresponse();raw=reply.read(_MAX_REPLY+1)
                     if reply.status!=200 or len(raw)>_MAX_REPLY:return jsonify(error="Could not verify idle editor"),409
@@ -155,7 +155,7 @@ def native_owner_gateway_blueprint(
                 if path.endswith('/wizard/status'):
                     if state.get('status')not in ('done','completed','waiting_review','waiting_choice','idle','failed') or state.get('background_ingest')or state.get('project_lock'):
                         return jsonify(error="Editor has active work; close postponed"),409
-                elif state.get('status')=='running':return jsonify(error="Lyrics recognition is active; close postponed"),409
+                elif state.get('status')=='running':return jsonify(error="Background media work is active; close postponed"),409
             result=ensure_worker('close_owner_generation',token,csrf,workspace.workspace_id,generation=int(generation))
             if not isinstance(result,dict) or result.get('ok')is not True or result.get('state')not in('closing','stopped') or result.get('project_id')!=workspace.workspace_id:
                 return jsonify(error="Broker did not confirm closure"),503
@@ -292,6 +292,26 @@ def native_owner_gateway_blueprint(
             if length not in (None,0):
                 return jsonify(error="Body unsupported"),400
             body=None
+        elif kind=="photo-import":
+            from urano.native_owner_product_http import (
+                PHOTO_IMPORT_MAX_BYTES, valid_photo_story_upload
+            )
+            limit=PHOTO_IMPORT_MAX_BYTES
+            size=request.content_length
+            if type(size)is not int or not 0<size<=limit:
+                return jsonify(error="Invalid photo upload size"),413
+            if request.mimetype!="multipart/form-data" or not request.mimetype_params.get("boundary"):
+                return jsonify(error="Multipart photo upload required"),400
+            request.max_content_length=limit
+            body=request.get_data(cache=True)
+            if len(body)!=size or len(body)>limit:
+                return jsonify(error="Invalid photo upload body"),400
+            if not valid_photo_story_upload(request.files,request.form):
+                return jsonify(error="Invalid photographs or audio"),400
+            if media_worker is None:
+                return jsonify(error="Private photo storage unavailable"),503
+            # The exact validated multipart envelope is forwarded through the
+            # owner- and generation-checked worker connection below.
         elif kind=="audio-import":
             limit=100*1024*1024
             if (type(length)is not int or not 0<length<=limit or request.mimetype!="multipart/form-data" or not request.mimetype_params.get("boundary")):
@@ -473,7 +493,10 @@ def native_owner_gateway_blueprint(
                 '/api/v1/project','/api/v1/wizard/projects','/api/v1/wizard/status','/api/v1/wizard/editor-state')) or
             (upstream_method=='GET' and upstream_path=='/api/v1/edit/timeline' and query=='kind=music') or
             (upstream_method=='POST' and kind=='editor-state' and not query))
-        metadata_only=editor_control_metadata or ready_review_media or review_status_metadata or session_status_metadata or save_mix_metadata or session_controls_metadata or session_plan_metadata or project_delete or (upstream_method=='GET' and
+        photo_pack=re.match(r'/montara/push/packs/([a-f0-9]{32})(?:/|$)',upstream_path)
+        photo_operation=kind=='photo-import' or bool(photo_pack)
+        photo_status=bool(photo_pack and upstream_method=='GET' and upstream_path.endswith('/'+photo_pack[1]))
+        metadata_only=photo_status or kind=='photo-import' or editor_control_metadata or ready_review_media or review_status_metadata or session_status_metadata or save_mix_metadata or session_controls_metadata or session_plan_metadata or project_delete or (upstream_method=='GET' and
             re.fullmatch(r'/montara/(?:session|mix)/[a-f0-9]{12}',upstream_path))
         recovered_active=None
         try:
@@ -484,7 +507,7 @@ def native_owner_gateway_blueprint(
                 explicit_project=(upstream_path=='/api/v1/wizard/projects/open' or
                     (upstream_path=='/api/v1/wizard/status' and 'project_id' in parse_qs(query)))
                 upload_operation=upstream_path=='/montara/uploads' or upstream_path.startswith('/montara/uploads/')
-                references=[] if product_job or explicit_project or upload_operation or (upstream_method=='POST' and upstream_path=='/montara/mix') else ['@active']
+                references=[] if product_job or photo_operation or explicit_project or upload_operation or (upstream_method=='POST' and upstream_path=='/montara/mix') else ['@active']
                 # A resumable upload may be complete but cold in R2, even
                 # when no project references it. The route has already passed
                 # the exact upload-id, method, Owner and generation checks.
@@ -506,6 +529,7 @@ def native_owner_gateway_blueprint(
                         if value.startswith('/var/lib/'):references.append(value)
                 match=re.match(r'/montara/(mix|master|session)/([a-f0-9]{12})(?:/|$)',upstream_path)
                 if match:references.append({'mix':'Mixer','master':'Mastering','session':'Sessions'}[match[1]]+'/'+match[2])
+                if photo_pack and not photo_status:references.append('PushPacks/'+photo_pack[1])
                 audio_project=re.fullmatch(r'/montara/mix/projects/([a-f0-9]{32})',upstream_path)
                 if audio_project:references.append('AudioProjects/'+audio_project[1]+'.json')
                 if upstream_path=='/montara/music' or upstream_path.startswith('/montara/music/'):references.append('library')
@@ -577,7 +601,7 @@ def native_owner_gateway_blueprint(
                 # obtaining the owner-checked FD may a bounded media operation
                 # wait for slow upload chunks / local fsync / preview restore.
                 # Never widen timeouts for ordinary JSON control-plane RPCs.
-                if kind in ("upload-chunk", "upload-finish", "upload-direct", "shot-frame", "native-source", "native-master", "mix-media"):
+                if kind in ("upload-chunk", "upload-finish", "upload-direct", "shot-frame", "native-source", "native-master", "mix-media", "photo-import"):
                     conn.timeout = 95.0 if kind == "upload-finish" and upstream_method == "POST" else 35.0
                     if conn.sock is not None:
                         conn.sock.settimeout(35.0)
@@ -848,6 +872,24 @@ def native_owner_gateway_blueprint(
                     media_worker(token,csrf,workspace.workspace_id,int(generation),'archive',list(dict.fromkeys(saved[start:start+32])))
             except Exception:
                 return jsonify(error='Private cloud result could not be saved; retry. No local fallback.'),503
+        # The private photo job publishes only its own completed files. A
+        # ready status is not returned until the Owner's R2 archive confirms it.
+        if photo_pack and media_worker is not None and 200<=code<300 and content_type.startswith('application/json'):
+            try:
+                photo_doc=json.loads(reply)
+                if isinstance(photo_doc,dict) and photo_doc.get('private_photo') and photo_doc.get('id')==photo_pack[1] and photo_doc.get('status')=='ready' and not any(r.get('render',{}).get('status') in ('queued','running') for r in photo_doc.get('reels',[])):
+                    paths=['PushPacks/'+photo_pack[1]+'/pack.json',
+                           'PushPacks/'+photo_pack[1]+'/photo-story.mp4',
+                           'PushPacks/'+photo_pack[1]+'/preview.mp4']
+                    paths.extend('PushPacks/'+photo_pack[1]+'/reel-'+r['id']+'.mp4'
+                                 for r in photo_doc.get('reels',[]) if r.get('render',{}).get('status')=='ready' and r.get('id')=='1')
+                    # Archive original upload files as well, on the owner's scope.
+                    paths.append('PushPacks/'+photo_pack[1]+'/inputs')
+                    result=media_worker(token,csrf,workspace.workspace_id,int(generation),'archive',paths)
+                    if not isinstance(result,dict) or result.get('ok') is not True:
+                        raise ValueError('Private archive not confirmed')
+            except Exception:
+                return jsonify(error='Private photo reel storage could not be confirmed; retry.'),503
         empty_chunk_response=(
             kind=="upload-chunk" and 200<=code<300 and not reply)
         empty_delete_response=(

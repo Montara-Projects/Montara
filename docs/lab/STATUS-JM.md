@@ -1,6 +1,5 @@
 # STATUS — laboratorio Chema / JM
 Actualizado: 18/12/2026. Rama `fix/jmlab-large-edit-plan-20261216`.
-
 ## Runtime LAB-JM
 - Último bundle portal/broker: **e71252325a55ae3718077222a7d4ce82a9b6ff7f**; VM existente arrancada, servicios LAB-JM activos y entrada HTTPS responde 302 hacia Google.
 - Engine API desplegado: **c9a96b6ba576552ea2ad3388c02c4663038d0b40**; proof/manifest y metadatos del montaje verificados durante activación.
@@ -38,3 +37,4 @@ Actualizado: 18/12/2026. Rama `fix/jmlab-large-edit-plan-20261216`.
 - Disco original conectado y MP4 previo conservado; la mejora de luz sólo aparece en un nuevo render. Companion LAB-JM compatible sin reinstalación.
 - MAIN/FER, contratos Companion y DSP sin modificación; integración compartida y aceptación artística pendientes.
 - Informes: [editor y dirección](JM_EDITOR_DIRECTION_20261217.md), [calidad y tiempo](JM_STAGE_RENDER_QUALITY_20261218.md). Coordinación en #216.
+- **A12 local 26/12:** ExFAT publication, Photo Reel private/R2 simulation, borderless motion, review preloading and double-deck, reusable cache and 3 flat render lanes PASS locally; synthetic ExFAT 7.18→3.32 s. Pending Linux/R2 real/HTTPS, visual full render and cross-review. No deployment. [Acceptance](JM_A12_LOCAL_ACCEPTANCE_20261226.md).

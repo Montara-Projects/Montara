@@ -201,8 +201,20 @@ class PrivateR2S3Storage:
 
     # Engine persists normalized video/reel_framing sources under Owner Cache.
     # These remain fenced by the same workspace, symlink and media-type guards.
-    _MEDIA_ROOTS=frozenset(('AudioProjects','library','Cache','Projects','Exports','Uploads','Sessions','Mastering','Music','Mixer','WizardUploads','Branding'))
+    _MEDIA_ROOTS=frozenset(('AudioProjects','library','Cache','Projects','Exports','Uploads','Sessions','Mastering','Music','Mixer','WizardUploads','Branding','PushPacks'))
     _MEDIA_SUFFIXES=frozenset(('.mp4','.mov','.insv','.mkv','.webm','.wav','.mp3','.flac','.ogg','.opus','.wv','.m4a','.aif','.aiff','.png','.jpg','.jpeg'))
+
+    def archivable_workspace_file(self, path):
+        """Only the exact Owner-local Photo Reel manifest and media extensions."""
+        path=Path(path)
+        if path.suffix.lower() in self._MEDIA_SUFFIXES:
+            return True
+        parts=path.relative_to(self._root).parts
+        if len(parts)<3 or parts[0]!='PushPacks' or not re.fullmatch(r'[a-f0-9]{32}',parts[1]):
+            return False
+        if len(parts)==3 and parts[2]=='pack.json':
+            return not path.exists() or path.stat().st_size<=1024**2
+        return len(parts)==4 and parts[2]=='inputs' and path.suffix.lower() in ('.webp','.aac')
 
     def _media_path(self, relative):
         path=Path(relative)
@@ -641,7 +653,7 @@ class PrivateR2S3Storage:
                         identity_profile=(len(relative_path.parts)==3 and relative_path.parts[:2]==('Cache','musician_evidence')
                             and re.fullmatch(r'stage-map-[a-f0-9]{32}\.json',name) is not None
                             and path.stat().st_size<=8*1024**2)
-                        if (path.suffix.lower() not in self._MEDIA_SUFFIXES and not identity_profile) or not path.stat().st_size:continue
+                        if (not self.archivable_workspace_file(path) and not identity_profile) or not path.stat().st_size:continue
                         relative=str(path.relative_to(self._root));self._media_path(relative)
                         candidates.append((relative,path))
             if len(candidates)>50000:raise R2StorageConfigurationError('workspace media limit')
@@ -660,7 +672,7 @@ class PrivateR2S3Storage:
                     self.verify_remote_file(key,sha256=receipt['sha256'],size=receipt['size'])
                 receipt['mtime_ns']=before.st_mtime_ns
                 data['files'][relative]=receipt;self._save_catalogue(data)
-                if evict and path.suffix.lower() in self._MEDIA_SUFFIXES:
+                if evict and path.suffix.lower()!='.json' and self.archivable_workspace_file(path):
                     after=path.stat()
                     if not idle() or (before.st_ino,before.st_size,before.st_mtime_ns)!=(after.st_ino,after.st_size,after.st_mtime_ns):
                         raise R2StorageConfigurationError('media changed; local cache retained')

@@ -8,8 +8,8 @@ async function exercise({delayMaster=false,stopBeforeReady=false,failMaster=fals
   class Element {
     constructor(tag){this.tag=tag;this.children=[];this.paused=true;this.currentTime=0;this.plays=0;elements.push(this);}
     setAttribute(){} append(...children){this.children.push(...children);} prepend(child){this.children.unshift(child);}
-    removeAttribute(){} load(){if(this.tag==='video'&&this._src)queueMicrotask(()=>{this.readyState=1;this.onloadedmetadata?.();});} pause(){const wasPlaying=!this.paused;this.paused=true;if(this.tag==='audio'&&wasPlaying)queueMicrotask(()=>this.ontimeupdate?.());}
-    set src(value){this._src=value;if(this.tag==='audio'&&delayMaster)return;queueMicrotask(()=>{this.readyState=1;this.onloadedmetadata?.();});}
+    removeAttribute(){} load(){if(this.tag==='video'&&this._src)queueMicrotask(()=>{this.readyState=2;this.onloadedmetadata?.();this.onloadeddata?.();});} pause(){const wasPlaying=!this.paused;this.paused=true;if(this.tag==='audio'&&wasPlaying)queueMicrotask(()=>this.ontimeupdate?.());}
+    set src(value){this._src=value;if(this.tag==='audio'&&delayMaster)return;queueMicrotask(()=>{this.readyState=2;this.onloadedmetadata?.();this.onloadeddata?.();});}
     play(){this.plays++;this.paused=false;if(this.tag==='video'){this.onwaiting?.();this.onplaying?.();}return Promise.resolve();}
   }
   const listeners=new Map();let releaseAhead;const aheadReady=new Promise(resolve=>releaseAhead=resolve);const requests=[];
@@ -28,7 +28,7 @@ async function exercise({delayMaster=false,stopBeforeReady=false,failMaster=fals
   const from=source.indexOf('let stageReviewCleanup=null;'),to=source.indexOf('function renderMusicCuts(){',from);
   vm.runInContext(source.slice(from,to)+';globalThis.mount=mountStageReview;globalThis.cleanup=()=>stageReviewCleanup();',context);
   const host=new Element('host');const shots=roundedCuts?[{start:165.533333,end:175.333333},{start:175.33333333333334,end:183.46666733333333},{start:183.466667,end:192.066667}]:[{start:10,end:15},{start:15,end:20},{start:20,end:25}];context.mount(host,{fps:30,shots});
-  const video=elements.find(e=>e.tag==='video'),audio=elements.find(e=>e.tag==='audio'),button=elements.find(e=>e.tag==='button');
+  let video=elements.find(e=>e.tag==='video');const audio=elements.find(e=>e.tag==='audio'),button=elements.find(e=>e.tag==='button');
   assert.equal(video.hidden,true);
   button.onclick();await new Promise(resolve=>setImmediate(resolve));
   if(deferAhead){assert.equal(video.plays,0,'A cold third shot must be buffered before starting');assert.equal(requests.length,3);releaseAhead();await new Promise(resolve=>setImmediate(resolve));}
@@ -48,14 +48,14 @@ async function exercise({delayMaster=false,stopBeforeReady=false,failMaster=fals
   video.onwaiting();assert.equal(audio.paused,true);
   video.onplaying();await new Promise(resolve=>setImmediate(resolve));assert.equal(audio.paused,false);
   audio.currentTime=shots[0].end+.1;audio.ontimeupdate();await new Promise(resolve=>setImmediate(resolve));
-  assert.equal(audio.currentTime,shots[1].start);assert.equal(audio.paused,false);
-  video.onended();await new Promise(resolve=>setImmediate(resolve));
-  assert.equal(video.currentTime,0,'Natural transition must select the next shot, not the overlapping end of the previous shot');
+  video=elements.find(e=>e.tag==='video'&&!e.hidden);assert.ok(audio.currentTime>=shots[1].start && audio.currentTime<=shots[1].start+.11);assert.equal(audio.paused,false);
+  audio.currentTime=shots[1].end;video.onended();await new Promise(resolve=>setImmediate(resolve));
+  video=elements.find(e=>e.tag==='video'&&!e.hidden);assert.ok(Math.abs(video.currentTime)<.001,'Natural transition must select the next shot, not the overlapping end of the previous shot');
   assert.match(elements.find(e=>e.tag==='p').textContent,/Playing shot 3 of 3/);
   // A final timeupdate from Pause at a cut must not restart the transport.
   audio.currentTime=shots[2].start;button.onclick();await new Promise(resolve=>setImmediate(resolve));
   assert.equal(button.textContent,'Play edit');assert.equal(audio.paused,true);assert.equal(Number(elements.find(e=>e.tag==='input').value),shots[2].start,'Pause keeps the current master position rather than a stale timeupdate');
-  context.cleanup();assert.equal(audio.paused,true);assert.equal(video.paused,true);assert.equal(listeners.size,0);
+  context.cleanup();assert.equal(audio.paused,true);assert.ok(elements.filter(e=>e.tag==='video').every(e=>e.paused));assert.equal(listeners.size,0);
 }
 test('Stage starts the ready master and video and survives normal buffering',()=>exercise());
 test('Startup buffers a bounded three-shot lead before playback',()=>exercise({deferAhead:true}));

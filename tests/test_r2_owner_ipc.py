@@ -142,6 +142,9 @@ def test_archive_remote_receipt_after_idle_cleanup(tmp_path):
  target.parent.mkdir(parents=True);sha=hashlib.sha256(b'persisted-export').hexdigest()
  class Store:
   _root=root;_MEDIA_SUFFIXES={'.mp4'}
+  def archivable_workspace_file(self,path):
+   from urano.r2_private_s3 import PrivateR2S3Storage
+   return PrivateR2S3Storage.archivable_workspace_file(self,path)
   def _media_path(self,relative):
    p=Path(relative)
    if p.is_absolute() or '..' in p.parts:raise ValueError('outside owner')
@@ -166,6 +169,9 @@ def test_archive_remote_receipt_rejects_missing_unregistered_and_linked(tmp_path
  root=tmp_path/'owner';folder=root/'Projects'/'edit.zuckervid';folder.mkdir(parents=True)
  class Store:
   _root=root;_MEDIA_SUFFIXES={'.mp4'}
+  def archivable_workspace_file(self,path):
+   from urano.r2_private_s3 import PrivateR2S3Storage
+   return PrivateR2S3Storage.archivable_workspace_file(self,path)
   def _media_path(self,relative):
    p=root/relative
    if p.is_symlink():raise ValueError('linked')

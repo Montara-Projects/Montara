@@ -22,6 +22,7 @@ def product_target(method,path,query=''):
  if path in ('/montara/music/link','/montara/music/more') and method=='POST':return result('product-write')
  if re.fullmatch('/montara/music/file/'+TRACK,path) and method=='GET':return result('mix-media')
  if re.fullmatch('/montara/music/place/'+TRACK,path) and method=='POST':return result('product-write')
+ if path=='/montara/push/photo-stories/upload' and method=='POST':return result('photo-import')
  if path=='/montara/push/packs' and method=='POST':return result('registered-source')
  if path=='/montara/push/packs/latest' and method=='GET':return result()
  if re.fullmatch('/montara/push/packs/'+ID,path):
@@ -73,3 +74,79 @@ def registered_upload(body,path):
 def completed_source_matches(source,document):
  if not isinstance(document,dict):return False
  return any(isinstance(item,dict) and item.get('path')==source for kind in ('songs','master','videos')for item in (document.get(kind)if isinstance(document.get(kind),list)else []))
+
+
+PHOTO_IMPORT_MAX_BYTES = 80 * 1024 * 1024
+PHOTO_IMPORT_MAX_COUNT = 80
+
+def valid_photo_story_upload(files, form):
+    from pathlib import Path
+
+    if set(files.keys()) != {"photos", "audio"}:
+        return False
+
+    photos = files.getlist("photos")
+    audio = files.getlist("audio")
+
+    if not 1 <= len(photos) <= PHOTO_IMPORT_MAX_COUNT:
+        return False
+
+    if len(audio) != 1:
+        return False
+
+    allowed = {
+        "photo_speed", "duration", "length", "format",
+        "conversation_loop", "conversation_anchor", "voice_loop", "voice_end"
+    }
+
+    if not set(form.keys()) <= allowed:
+        return False
+
+    if any(len(form.getlist(k)) != 1 for k in form):
+        return False
+
+    if any(len(str(v)) > 128 for v in form.values()):
+        return False
+
+    import math
+    if form.get("photo_speed", "normal") not in {"fast", "normal", "slow"}:
+        return False
+    if any(form.get(k, "false") not in {"true","false"} for k in ("conversation_loop","voice_loop")):
+        return False
+    if form.get("format", "9:16") not in {"9:16","16:9","mix","mix_vertical_horizontal"}:
+        return False
+    for k in ("duration","length","conversation_anchor","voice_end"):
+        if k in form and form[k] != "":
+            try:
+                v=float(form[k])
+                if not math.isfinite(v) or v < 0: return False
+            except ValueError: return False
+    def valid_file(item, suffixes, max_bytes):
+        name = item.filename or ""
+        if not name or len(name) > 255:
+            return False
+        if "/" in name or chr(92) in name:
+            return False
+        if any(ord(c) < 32 for c in name):
+            return False
+        if Path(name).suffix.lower() not in suffixes:
+            return False
+        try:
+            item.stream.seek(0, 2)
+            size=item.stream.tell()
+            item.stream.seek(0)
+        except (OSError, ValueError, AttributeError):
+            return False
+        return 0 < size <= max_bytes
+
+    if not all(
+        valid_file(f, {".jpg", ".jpeg", ".png", ".webp"}, 10*1024**2)
+        for f in photos
+    ):
+        return False
+
+    return valid_file(
+        audio[0],
+        {".wav", ".mp3", ".m4a", ".aac",
+         ".flac", ".ogg"}, 40*1024**2
+    )

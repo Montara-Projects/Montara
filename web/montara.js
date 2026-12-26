@@ -3133,7 +3133,7 @@ function pollFrames() {
       state.waitingFrames=false;state.framesPending=false;fail(error);return;
     }
     if(state.framesPending)pollFrames();
-  },state.reviewShotCount > 100 ? 12000 : 3000);
+  },state.waitingFrames?1500:(state.reviewShotCount > 100 ? 8000 : 3000));
 }
 async function checkReviewJob() {
   const current=await status();
@@ -3182,6 +3182,32 @@ function stageReadyPrefix(items){
     count+=batch.length;
   }
   return count;
+}
+// Small edits can have every picture and short preview ready before entering
+// Frames. A long concert starts with three and reports remaining preparation.
+const stagePreviewSettled=item=>item.thumbnail_status==='failed' || Boolean(item.thumbnail && (item.preview_ready || item.preview_error));
+function stageStartupItems(items){
+  return items.slice(0,items.length<=12?items.length:3);
+}
+async function warmStageStartup(grid,items,current){
+  for(let start=0;start<items.length;start+=3){
+    if(!current())return;
+    await Promise.all(items.slice(start,start+3).map(async item=>{
+      if(!item.thumbnail || !current())return;
+      const fig=grid.querySelector('[data-index="'+item.index+'"]');
+      if(!fig)return;
+      const thumb=fig.querySelector('.thumb'),img=thumb.querySelector('img'),video=thumb.querySelector('video');
+      if(frameThumbObserver)frameThumbObserver.unobserve(img);
+      const photo=img.dataset.loadedThumbnail===item.thumbnail && img.complete && img.naturalWidth>0 || await waitCardMedia(img,item.thumbnail,false);
+      if(!current())return;
+      if(photo)img.dataset.loadedThumbnail=item.thumbnail;
+      if(item.preview_ready && video.dataset.loadedPreview!==thumb.dataset.preview){
+        const expected=thumb.dataset.preview;
+        const ready=await waitCardMedia(video,expected,true);
+        if(current() && ready && thumb.dataset.preview===expected)video.dataset.loadedPreview=expected;
+      }
+    }));
+  }
 }
 function waitCardMedia(element,source,isVideo){
   return new Promise(resolve=>{
@@ -3255,7 +3281,7 @@ async function updateFrames(first,index) {
   if (stage && !partial) {
     // Publish the saved edit at once; only visible pictures are downloaded.
     // A 106-shot edit must not wait through 35 twelve-second batches.
-    pending=all.filter(item=>!stageMediaReady(item)).length;
+    pending=all.filter(item=>!stagePreviewSettled(item)).length;
   } else if (!stage && !partial) {
     let ready = 0;
     for (let start=0;start<all.length;start+=3) {
@@ -3354,14 +3380,23 @@ async function updateFrames(first,index) {
   }
   if(stage && !partial){
     for(const fig of grid.children)fig.hidden=false;
-    if(state.waitingFrames){state.waitingFrames=false;show('frames');}
-    state.framesPending=all.some(item=>!stageMediaReady(item));
-    $("#framesHint").textContent=state.framesPending
-      ? `Preparing pictures in the background… ${all.length-waitingPhotos} of ${all.length}`
-      : `${all.length} shots`;
+    const startup=stageStartupItems(all),prepared=all.filter(stagePreviewSettled).length;
+    state.framesPending=prepared<all.length;
+    const pictures=all.length-waitingPhotos;
+    $("#framesHint").textContent='Pictures '+pictures+'/'+all.length+' · previews '+prepared+'/'+all.length;
+    if(state.waitingFrames){
+      setProgress(all.length?Math.round(100*prepared/all.length):100,'Preparing your shots…',
+        'Pictures '+pictures+'/'+all.length+' · previews '+prepared+'/'+all.length);
+      if(startup.every(stagePreviewSettled)){
+        const current=()=>generation===work.generation && project===state.projectId && !work.cancelled;
+        await warmStageStartup(grid,startup,current);
+        if(!current())return;
+        state.waitingFrames=false;show('frames');
+      }
+    }
   }else if(stage&&partial){
     const item=all[0],fig=item&&grid.querySelector('[data-index="'+item.index+'"]');
-    if(fig&&!stageMediaReady(item))state.framesPending=true;
+    if(fig&&!stagePreviewSettled(item))state.framesPending=true;
     if(fig&&stageMediaReady(item)&&!musicShotOpening&&!document.querySelector('dialog.cut-dialog[open]')){
       await prepareStageCard(fig,item);
     }

@@ -12,21 +12,34 @@ packPhotoForm.innerHTML=`<fieldset><legend>Photo story · audio and voice loop</
 <label>Story duration (seconds, 20–90)<input name="duration" type="number" min="20" max="90" value="30" required></label>
 <label><input name="voice_loop" type="checkbox"> Repeat a spoken audio fragment</label>
 <div id="packVoiceRange" hidden><label>Fragment start (seconds)<input name="conversation_anchor" type="number" min="0" step="0.1" value="0"></label><label>Fragment end (seconds)<input name="voice_end" type="number" min="0.3" step="0.1" value="3"></label></div>
-<button class="btn primary" type="submit">Create photo reels</button><p id="packPhotoStatus" class="hint" role="status"></p></fieldset>`;
+<button class="btn primary" type="submit">Create photo reel</button><button id="packPhotoResume" class="btn ghost small" type="button" hidden>Resume saved photo reel</button><p id="packPhotoStatus" class="hint" role="status"></p></fieldset>`;
 packOption.append(packPhotoForm);
+const a12PhotoMode=document.createElement('label');
+a12PhotoMode.style.display='block';
+a12PhotoMode.style.margin='12px 0';
+a12PhotoMode.innerHTML=
+    '<input type="checkbox" id="a12PhotoMode"> '+
+    'Photo Reel — photographs and music';
+packOption.prepend(a12PhotoMode);
+
+const a12PhotoEnabled=()=>
+    state.platform==='reel' &&
+    document.getElementById('a12PhotoMode').checked;
+
+
 packPhotoForm.elements.voice_loop.onchange=()=>{$('#packVoiceRange').hidden=!packPhotoForm.elements.voice_loop.checked;};
 packPhotoForm.onsubmit=async event=>{
  event.preventDefault();if(packUI.busy)return;
  const status=$('#packPhotoStatus');const photos=[...packPhotoForm.elements.photos.files];const audio=packPhotoForm.elements.audio.files[0];
  if(!photos.length||!audio)return;
  packUI.busy=true;status.textContent='Preparing photographs and audio…';
- const data=new FormData(packPhotoForm);data.set('conversation_loop',String(packPhotoForm.elements.conversation_loop.checked));data.set('voice_loop',String(packPhotoForm.elements.voice_loop.checked));data.set('length',$('#reelDuration').value);data.set('format',reelFormat());
+ const data=new FormData(packPhotoForm);data.set('conversation_loop',String(packPhotoForm.elements.conversation_loop.checked));data.set('voice_loop',String(packPhotoForm.elements.voice_loop.checked));data.set('length',$('#reelDuration').value);data.set('format','9:16');
  try{
   const response=await fetch('/montara/push/photo-stories/upload',{method:'POST',body:data});const result=await response.json();
-  if(!response.ok)throw new Error(result.error?.message||'Could not create photo story.');
+  if(!response.ok)throw new Error(result.error?.message||(typeof result.error==='string'?result.error:'Could not create photo story.'));
   packUI.doc=result;packUI.selected='1';packUI.signature='';packUI.dirty=false;packUI.inputKey='photo-story:'+result.id;
-  sessionStorage.setItem('montara-push-pack',JSON.stringify({id:result.id,name:'Photo story'}));
-  show('pushPack');renderPack();pollPack();status.textContent='Photo story created.';
+  sessionStorage.setItem('montara-push-pack',JSON.stringify({id:result.id,name:'Photo story',private_photo:true}));
+  show('pushPack');renderPack();pollPack();status.textContent='Photo story submitted.';
  }catch(error){status.textContent=error.message;}finally{packUI.busy=false;}
 };
 const nativeVideoDrop=$('[data-drop="video"]');nativeVideoDrop.before(packOption);
@@ -42,23 +55,48 @@ function applyPackView(reel,position){const video=$('#packVideo'),framed=packFra
 const packEnabled=()=>state.platform==='reel' && $('#pushPackOn').checked;
 const packApi=(path,body,method)=>{
   const options=body===undefined?{}:{method:method || 'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)};
-  return fetch('/montara/push/packs'+path,options).then(async response=>{const data=await response.json();if(!response.ok)throw new Error(data.error?.message || 'Could not update this reel pack.');return data;});
+  return fetch('/montara/push/packs'+path,options).then(async response=>{const data=await response.json();if(!response.ok)throw new Error(data.error?.message || (typeof data.error==='string'?data.error:'Could not update this reel pack.'));return data;});
 };
 function packInput(){
-  packOption.hidden=state.platform!=='reel';const on=packEnabled();$('#pushPackLink').hidden=!on;packPhotoForm.hidden=!on;$('#pushPackResume').hidden=!sessionStorage.getItem('montara-push-pack');
+  packOption.hidden=state.platform!=='reel';
+const on=packEnabled();
+const photo=a12PhotoEnabled();
+nativeVideoDrop.hidden=photo;
+document.getElementById('pushPackOn').disabled=photo;
+$('#pushPackLink').hidden=!on || photo;packPhotoForm.hidden=!a12PhotoEnabled();$('#pushPackResume').hidden=!sessionStorage.getItem('montara-push-pack');
   if(on && state.files.length && state.files.every(f=>f.sample)){const next=$('#pushPackURL').value.trim()?[]:[videos()[0]].filter(Boolean);if(state.files.length!==next.length){state.files=next;$('#sampleNote').hidden=!next.length;packNativeFiles();}}
-  $('[data-drop="audio"]').closest('.box').hidden=on;$('#footage .branding').hidden=on || !!state.audioTask;
+  $('[data-drop="audio"]').closest('.box').hidden=on || photo;$('#footage .branding').hidden=on || !!state.audioTask;
   nativeVideoDrop.querySelector('strong').textContent=on?'Drop one music video':'Drop your videos';
   nativeVideoDrop.querySelector('span').textContent=on?'One video, with the song in its audio track.':'Every camera of the performance: phone, camera, 360. They don’t need to start together.';
+  let savedPhoto=false;try{savedPhoto=JSON.parse(sessionStorage.getItem('montara-push-pack'))?.private_photo===true;}catch{}
+  $('#packPhotoResume').hidden=!photo||!savedPhoto;
+  if(photo)$('#continueFootage').disabled=true;
   if(on){const ready=!!$('#pushPackURL').value.trim() || videos().length===1;$('#continueFootage').disabled=state.uploads>0 || !ready;$('#pushPackInputStatus').textContent=state.uploads?'Uploading your video…':videos().length>1?'Choose a single video for the four-reel pack.':'';}
 }
+
+document.getElementById('a12PhotoMode').onchange=()=>{
+    if(a12PhotoEnabled()){
+        document.getElementById('pushPackOn').checked=false;
+    }
+    renderFiles();
+};
+
 const packNativeFiles=renderFiles;renderFiles=function(){packNativeFiles();packInput();};
 const packNativeShow=show;show=function(id){if(id!=='pushPack'){$('#packVideo').pause();clearTimeout(packUI.timer);}packNativeShow(id);packInput();};
-const packNativeAdd=addFiles;addFiles=function(files,handles){if(packEnabled()){if(rejectRaw360(files))return;if(files.length!==1 || !files[0].type.startsWith('video/'))return toast('Choose one music video for this pack.',true);$('#pushPackURL').value='';state.files=[];$('#sampleNote').hidden=true;packUI.doc=null;}packNativeAdd(files,handles);};
+const packNativeAdd=addFiles;
+addFiles=function(files,handles){
+    if(a12PhotoEnabled()){
+        return toast(
+            'Use the Photo Reel form to select photographs and music.',
+            true
+        );
+    }
+if(packEnabled()){if(rejectRaw360(files))return;if(files.length!==1 || !files[0].type.startsWith('video/'))return toast('Choose one music video for this pack.',true);$('#pushPackURL').value='';state.files=[];$('#sampleNote').hidden=true;packUI.doc=null;}packNativeAdd(files,handles);};
 $('#pushPackOn').onchange=()=>{if(packEnabled() && state.files.every(f=>f.sample)){const first=videos()[0];state.files=first?[first]:[];}renderFiles();if(!packEnabled() && !state.files.length)loadSamples().catch(console.warn);};
 $('#pushPackURL').oninput=()=>{packUI.doc=null;renderFiles();};
 const packNativeRegister=registerProject;
 registerProject=async function(...args){
+  if(a12PhotoEnabled())return toast('Use Create photo reel to import photos and music.',true);
   if(!packEnabled())return packNativeRegister(...args);
   const url=$('#pushPackURL').value.trim();if(!url && videos().length!==1)return toast('Choose one video or paste one link.',true);
   const inputKey=JSON.stringify([url || videos()[0].path,$('#reelDuration').value,reelFormat(),$('#mixShare').value]);
@@ -78,9 +116,13 @@ function patchPackReel(id,changes){
 }
 function renderPack(){
   const doc=packUI.doc;if(!doc || $('#pushPack').hidden)return;
-  $('#packStatus').textContent=doc.status==='ready'?doc.title+(doc.cached_source?' · included original, processed into four editable reels.':' · four suggested moments. Check the cuts and lyrics.'):doc.message;
+  packScreen.querySelector('.eyebrow').textContent=doc.private_photo?'PUSH · PHOTO REEL':'PUSH · FOUR REELS';
+  packScreen.querySelector('h2').textContent=doc.private_photo?'Photo reel':'One video. Four reels.';
+  $('#packStatus').textContent=doc.private_photo?doc.message:doc.status==='ready'?doc.title+(doc.cached_source?' · included original, processed into four editable reels.':' · four suggested moments. Check the cuts and lyrics.'):doc.message;
   paintPackLoading(doc);
   $('#packReview').hidden=doc.status!=='ready';if(doc.status!=='ready')return;
+  $('#packSyncWords').hidden=!!doc.private_photo;$('#packReadLyrics').hidden=!!doc.private_photo;
+  $('#packCaptionStyle').querySelector('option[value="words"]').disabled=!!doc.private_photo;
   $('#packLyricsStatus').textContent=[selectedPackReel()?.lyrics_message || doc.captions_message,selectedPackReel()?.alignment_message].filter(Boolean).join(' · ');
   $('#packSyncWords').disabled=selectedPackReel()?.alignment_status==='running'||selectedPackReel()?.lyrics_status==='running';
   $('#packSaveCaptions').disabled=selectedPackReel()?.alignment_status==='running'||selectedPackReel()?.lyrics_status==='running';
@@ -131,7 +173,7 @@ async function pollPack(){
   clearTimeout(packUI.timer);if(!packUI.doc||$('#pushPack').hidden)return;
   try{if(!packUI.busy){packUI.doc=await packApi('/'+packUI.doc.id);if(packUI.networkError){$('#packError').textContent='';packUI.networkError=false;}renderPack();}}
   catch(error){packUI.networkError=true;$('#packError').textContent='Reconnecting… Your saved reels are preserved.';}
-  if(!$('#pushPack').hidden)packUI.timer=setTimeout(pollPack,1000);
+  if(!$('#pushPack').hidden&&(!packUI.doc.private_photo||packUI.networkError||packUI.doc.status==='preparing'||packUI.doc.reels.some(r=>['running','queued'].includes(r.render.status))))packUI.timer=setTimeout(pollPack,1000);
 }
 function paintPackCaption(){
   const reel=selectedPackReel();if(!reel)return;const video=$('#packVideo'),time=video.currentTime-reel.start,caption=$('#packCaption');$('#packNow').textContent=`Reel ${reel.id} · ${Math.max(0,time).toFixed(1)} / ${(reel.end-reel.start).toFixed(1)}s`;
@@ -151,10 +193,11 @@ $('#packCues').onclick=event=>{if(event.target.closest('[data-cue-remove]')){eve
 $('#packAddCue').onclick=()=>{const cues=$$('#packCues .pack-cue').map(row=>({start:Number(row.querySelector('[data-cue-start]').value),end:Number(row.querySelector('[data-cue-end]').value),text:row.querySelector('textarea').value}));const start=Math.min(selectedPackReel().end-selectedPackReel().start-1,cues.at(-1)?.end || 0);cues.push({start:Math.max(0,start),end:Math.min(selectedPackReel().end-selectedPackReel().start,start+2),text:''});renderPackCues(cues);packUI.dirty=true;};
 $('#packSaveCaptions').onclick=async()=>{const changes={captions_on:$('#packCaptionsOn').checked,caption_style:$('#packCaptionStyle').value,captions:$$('#packCues .pack-cue').map(row=>({start:Number(row.querySelector('[data-cue-start]').value),end:Number(row.querySelector('[data-cue-end]').value),text:row.querySelector('textarea').value}))};try{await patchPackReel(packUI.selected,changes);packUI.dirty=false;packUI.signature='';renderPack();toast('Captions saved.');}catch{}};
 $('#packReadLyrics').onclick=async()=>{try{await packUI.pending;packUI.doc=await packApi('/'+packUI.doc.id+'/reels/'+packUI.selected+'/lyrics',{});packUI.dirty=false;packUI.signature='';renderPack();}catch(error){$('#packError').textContent=error.message;}};
-$('#packExport').onclick=async()=>{if(packUI.dirty)return toast('Save your captions before exporting.',true);try{await packUI.pending;packUI.doc=await packApi('/'+packUI.doc.id+'/export',{ids:packUI.doc.reels.filter(r=>r.selected).map(r=>r.id)});renderPack();}catch(error){$('#packError').textContent=error.message;}};
+$('#packExport').onclick=async()=>{if(packUI.dirty)return toast('Save your captions before exporting.',true);try{await packUI.pending;packUI.doc=await packApi('/'+packUI.doc.id+'/export',{ids:packUI.doc.reels.filter(r=>r.selected).map(r=>r.id)});renderPack();pollPack();}catch(error){$('#packError').textContent=error.message;}};
 $('#packBack').onclick=()=>{show('footage');};
 
-$('#pushPackResume').onclick=async()=>{try{const saved=JSON.parse(sessionStorage.getItem('montara-push-pack'));packUI.doc=await packApi('/'+saved.id);$('#pushPackURL').value=saved.url || '';if(saved.source)state.files=[{id:crypto.randomUUID(),name:saved.name,kind:'video',path:saved.source,sample:false}];$('#reelDuration').value=packUI.doc.length;const format=document.querySelector(`input[name=format][value="${packUI.doc.format}"]`);if(format)format.checked=true;packUI.inputKey=JSON.stringify([saved.url || saved.source,$('#reelDuration').value,reelFormat(),$('#mixShare').value]);packUI.signature='';packUI.dirty=false;show('pushPack');renderPack();pollPack();}catch(error){toast(error.message,true);}};
+$('#packPhotoResume').onclick=()=>$('#pushPackResume').onclick();
+$('#pushPackResume').onclick=async()=>{try{const saved=JSON.parse(sessionStorage.getItem('montara-push-pack'));packUI.doc=await packApi('/'+saved.id);packUI.selected='1';$('#pushPackURL').value=saved.url || '';if(saved.source)state.files=[{id:crypto.randomUUID(),name:saved.name,kind:'video',path:saved.source,sample:false}];$('#reelDuration').value=packUI.doc.length;const format=document.querySelector(`input[name=format][value="${packUI.doc.format}"]`);if(format)format.checked=true;packUI.inputKey=JSON.stringify([saved.url || saved.source,$('#reelDuration').value,reelFormat(),$('#mixShare').value]);packUI.signature='';packUI.dirty=false;show('pushPack');renderPack();pollPack();}catch(error){toast(error.message,true);}};
 document.addEventListener('DOMContentLoaded',async()=>{
   const id=new URLSearchParams(location.search).get('push_pack');if(!id || !/^[0-9a-f]{32}$/.test(id))return;
   state.platform='reel';$('#modeLabel').textContent='Push';$('#pushPackOn').checked=true;show('pushPack');$('#packStatus').textContent='Opening your saved reel pack…';

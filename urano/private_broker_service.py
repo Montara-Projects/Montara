@@ -183,7 +183,7 @@ class DemoBroker:
             selected=[]
             for path in paths:
                 if path.is_dir():
-                    selected.extend(p for p in path.rglob('*') if p.is_file() and not p.is_symlink() and p.suffix.lower()in media._MEDIA_SUFFIXES)
+                    selected.extend(p for p in path.rglob('*') if p.is_file() and not p.is_symlink() and media.archivable_workspace_file(p))
                 else:selected.append(path)
             if len(selected)>512:raise ValueError('Too many completed media objects')
             # Engine JSON may contain already-persisted output references.
@@ -193,7 +193,7 @@ class DemoBroker:
             catalogue=None
             archived=0
             for path in selected:
-                if path.suffix.lower() not in media._MEDIA_SUFFIXES:
+                if not media.archivable_workspace_file(path):
                     raise ValueError('Registered media required')
                 relative=str(path.relative_to(media._root))
                 media._media_path(relative)  # rejects traversal and symlinks
