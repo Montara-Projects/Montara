@@ -143,17 +143,30 @@ def cut_plan(duration, seconds, count, beats=(), *, repeat=False, photo_count=1,
 
 
 def render_circular_audio(path, destination, ffmpeg, start, duration):
-    """Preserve real audio, blending only 25 ms over the chosen loop seam.
-    Output starts just after the chosen head and ends by fading into that head.
-    The equal-duration clip can wrap without a waveform step at the boundary.
-    """
-    a=float(start);b=a+float(duration);f=SEAM
-    expr=(f'[0:a:0]asplit=3[m][t][h];'
-          f'[m]atrim=start={a+f:.9f}:end={b:.9f},asetpts=PTS-STARTPTS[mid];'
-          f'[t]atrim=start={b:.9f}:end={b+f:.9f},asetpts=PTS-STARTPTS[tail];'
-          f'[h]atrim=start={a:.9f}:end={a+f:.9f},asetpts=PTS-STARTPTS[head];'
-          f'[tail][head]acrossfade=d={f}:c1=tri:c2=tri[seam];'
-          f'[mid][seam]concat=n=2:v=0:a=1[out]')
-    subprocess.run([ffmpeg,'-v','error','-nostdin','-y','-i',str(path),'-filter_complex',expr,'-map','[out]',
-                    '-ar','48000','-c:a','pcm_s16le',str(destination)],
-                   check=True,capture_output=True,timeout=120)
+    """Sample-exact circular crossfade, independent of FFmpeg filter version."""
+    import tempfile
+    import soundfile as sf
+    from pathlib import Path
+
+    rate=48000
+    total=round(float(duration)*rate)
+    fade=round(SEAM*rate)
+    if total <= fade:
+        raise ValueError("Loop too short for crossfade")
+    # Decode with 100 ms read-ahead for packetized AAC timestamp rounding.
+    # Only the exact sample interval below is retained.
+    with tempfile.TemporaryDirectory(prefix="photo-loop-",dir=Path(destination).parent) as td:
+        source=Path(td)/"source.wav"
+        subprocess.run([ffmpeg,"-v","error","-nostdin","-y","-ss",str(start),
+                        "-i",str(path),"-map","0:a:0","-t",f"{(total+fade)/rate+.10:.9f}",
+                        "-ar",str(rate),"-c:a","pcm_s16le",str(source)],
+                       check=True,capture_output=True,timeout=120)
+        pcm,sr=sf.read(source,dtype="int16",always_2d=True)
+        if sr!=rate or len(pcm)<total+fade:
+            raise ValueError("Audio master cannot cover the selected loop seam")
+        # Start after the head; blend the end into that same head.
+        mix=np.linspace(0.,1.,fade,dtype=np.float64)[:,None]
+        seam=np.rint(pcm[total:total+fade]*(1.-mix)+pcm[:fade]*mix)
+        result=np.concatenate((pcm[fade:total],np.clip(seam,-32768,32767).astype(np.int16)))
+        assert len(result)==total
+        sf.write(destination,result,rate,subtype="PCM_16",format="WAV")
