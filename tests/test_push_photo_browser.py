@@ -49,7 +49,7 @@ def test_photo_story_form_real_brave_upload_and_voice_loop(tmp_path):
             page.locator('[name=conversation_anchor]').fill('2')
             page.locator('[name=voice_end]').fill('4')
             page.locator('[name=duration]').fill('20')
-            page.get_by_role('button',name='Create photo reels').click()
+            page.locator('#packPhotoForm button[type=submit]').click()
             page.wait_for_function('window.saved && window.saved.id',timeout=90000)
             assert page.evaluate('packUI.doc.photo_story.voice_loop') is True
             assert page.evaluate('packUI.doc.photo_story.speed')=='normal'

@@ -4,12 +4,14 @@ const packOption=document.createElement('div');packOption.id='pushPackOption';pa
 packOption.innerHTML='<label class="opt pack-option"><input id="pushPackOn" type="checkbox"><span><b>4 reels from one video</b><small>One internet link or one uploaded music video.</small></span></label><div id="pushPackLink" hidden><label>Video link<input id="pushPackURL" type="url" placeholder="https://…" autocomplete="off"></label><p class="hint">Paste a public video link, or drop one video below. Each reel stays editable.</p><button id="pushPackExample" type="button" class="link">Use the included internet example</button><p id="pushPackInputStatus" class="hint" role="status"></p><button id="pushPackResume" type="button" class="btn ghost small" hidden>Resume saved reel pack</button></div>';
 const packPhotoForm=document.createElement('form');
 packPhotoForm.id='packPhotoForm';packPhotoForm.hidden=true;
-packPhotoForm.innerHTML=`<fieldset><legend>Photo story · audio and voice loop</legend>
+packPhotoForm.innerHTML=`<fieldset><legend>Photo Reel · photographs and music</legend><p class="hint">Choose or drop your photographs and one song here. Nothing is uploaded until Create photo reel.</p>
 <label>Photos (JPG, PNG, WebP; up to 80)<input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple required></label>
 <label>Audio master<input name="audio" type="file" accept="audio/*,.wav,.mp3,.m4a,.aac,.flac,.ogg" required></label>
-<label>Photo speed<select name="photo_speed"><option value="normal">Normal · 3 s</option><option value="fast">Fast · 1.5 s</option><option value="slow">Slow · 5 s</option></select></label>
-<label><input name="conversation_loop" type="checkbox" checked> Repeat the photo sequence</label>
-<label>Story duration (seconds, 20–90)<input name="duration" type="number" min="20" max="90" value="30" required></label>
+<label>Photo speed<select name="photo_speed"><option value="normal">Normal · ~3 s</option><option value="fast">Fast · ~1.5 s</option><option value="slow">Slow · ~5 s</option></select></label>
+<label><input name="beat_sync" type="checkbox" checked> Change photos on the music beat</label>
+<label><input name="music_loop" type="checkbox" checked> Find a natural music loop (duration may adjust slightly)</label>
+<label><input name="conversation_loop" type="checkbox" checked> Repeat the photo sequence to reach the selected duration</label>
+<label>Story duration (seconds, 20–90)<input name="duration" type="number" min="20" max="90" value="20" required></label>
 <label><input name="voice_loop" type="checkbox"> Repeat a spoken audio fragment</label>
 <div id="packVoiceRange" hidden><label>Fragment start (seconds)<input name="conversation_anchor" type="number" min="0" step="0.1" value="0"></label><label>Fragment end (seconds)<input name="voice_end" type="number" min="0.3" step="0.1" value="3"></label></div>
 <button class="btn primary" type="submit">Create photo reel</button><button id="packPhotoResume" class="btn ghost small" type="button" hidden>Resume saved photo reel</button><p id="packPhotoStatus" class="hint" role="status"></p></fieldset>`;
@@ -27,13 +29,19 @@ const a12PhotoEnabled=()=>
     document.getElementById('a12PhotoMode').checked;
 
 
-packPhotoForm.elements.voice_loop.onchange=()=>{$('#packVoiceRange').hidden=!packPhotoForm.elements.voice_loop.checked;};
+packPhotoForm.elements.voice_loop.onchange=()=>{const voice=packPhotoForm.elements.voice_loop.checked;$('#packVoiceRange').hidden=!voice;packPhotoForm.elements.beat_sync.disabled=voice;packPhotoForm.elements.music_loop.disabled=voice;};
 packPhotoForm.onsubmit=async event=>{
  event.preventDefault();if(packUI.busy)return;
  const status=$('#packPhotoStatus');const photos=[...packPhotoForm.elements.photos.files];const audio=packPhotoForm.elements.audio.files[0];
  if(!photos.length||!audio)return;
+ const repeat=packPhotoForm.elements.conversation_loop.checked;
+ const seconds={fast:1.5,normal:3,slow:5}[packPhotoForm.elements.photo_speed.value];
+ if(!repeat && (photos.length*seconds<20 || photos.length*seconds>90)){
+  status.textContent='Without repetition, the number of photos and photo speed must give 20–90 seconds. Enable Repeat the photo sequence to choose the duration.';
+  return;
+ }
  packUI.busy=true;status.textContent='Preparing photographs and audio…';
- const data=new FormData(packPhotoForm);data.set('conversation_loop',String(packPhotoForm.elements.conversation_loop.checked));data.set('voice_loop',String(packPhotoForm.elements.voice_loop.checked));data.set('length',$('#reelDuration').value);data.set('format','9:16');
+ const data=new FormData(packPhotoForm);data.set('conversation_loop',String(packPhotoForm.elements.conversation_loop.checked));data.set('voice_loop',String(packPhotoForm.elements.voice_loop.checked));data.set('beat_sync',String(!packPhotoForm.elements.voice_loop.checked&&packPhotoForm.elements.beat_sync.checked));data.set('music_loop',String(!packPhotoForm.elements.voice_loop.checked&&packPhotoForm.elements.music_loop.checked));data.set('length',$('#reelDuration').value);data.set('format','9:16');
  try{
   const response=await fetch('/montara/push/photo-stories/upload',{method:'POST',body:data});const result=await response.json();
   if(!response.ok)throw new Error(result.error?.message||(typeof result.error==='string'?result.error:'Could not create photo story.'));
@@ -70,28 +78,75 @@ $('#pushPackLink').hidden=!on || photo;packPhotoForm.hidden=!a12PhotoEnabled();$
   nativeVideoDrop.querySelector('span').textContent=on?'One video, with the song in its audio track.':'Every camera of the performance: phone, camera, 360. They don’t need to start together.';
   let savedPhoto=false;try{savedPhoto=JSON.parse(sessionStorage.getItem('montara-push-pack'))?.private_photo===true;}catch{}
   $('#packPhotoResume').hidden=!photo||!savedPhoto;
-  if(photo)$('#continueFootage').disabled=true;
+  if(photo){$('#continueFootage').disabled=true;$('#modeLabel').textContent='Photo Reel';$('#footage .small-note').hidden=true;}else if(state.platform==='reel'){$('#modeLabel').textContent='Push';$('#footage .small-note').textContent='For photographs, choose Photo Reel above or drop them here.';}
   if(on){const ready=!!$('#pushPackURL').value.trim() || videos().length===1;$('#continueFootage').disabled=state.uploads>0 || !ready;$('#pushPackInputStatus').textContent=state.uploads?'Uploading your video…':videos().length>1?'Choose a single video for the four-reel pack.':'';}
 }
 
-document.getElementById('a12PhotoMode').onchange=()=>{
-    if(a12PhotoEnabled()){
-        document.getElementById('pushPackOn').checked=false;
-    }
+function setPhotoMode(enabled){
+    $('#a12PhotoMode').checked=enabled;
+    if(enabled)$('#pushPackOn').checked=false;
     renderFiles();
+}
+$('#a12PhotoMode').onchange=()=>setPhotoMode($('#a12PhotoMode').checked);
+
+// A first-class entry beside Stage, Push and Show. The native platform
+// remains reel, so the existing private workspace/route contract is unchanged.
+const pushModeCard=$('#videoChoices [data-platform="reel"]');
+const photoModeCard=document.createElement('button');
+photoModeCard.type='button';photoModeCard.className='mode';photoModeCard.id='photoReelMode';
+photoModeCard.innerHTML='<h3>Photo Reel</h3><small class="mode-hint">Photographs and music, in a vertical reel.</small>';
+pushModeCard.after(photoModeCard);
+let enteringPhotoMode=false;
+pushModeCard.addEventListener('click',()=>{if(!enteringPhotoMode)$('#a12PhotoMode').checked=false;},true);
+photoModeCard.onclick=()=>{
+    enteringPhotoMode=true;
+    try{pushModeCard.click();}
+    finally{enteringPhotoMode=false;}
+    if(state.platform==='reel' && !$('#footage').hidden)setPhotoMode(true);
 };
+
+const photoCandidate=file=>!photoAudio(file)&&(/^image\//i.test(file.type||'')||/\.(jpe?g|png|webp|heic|heif|gif|bmp|tiff?|avif|dng)$/i.test(file.name||''));
+const photoAccepted=file=>/\.(jpe?g|png|webp)$/i.test(file.name||'');
+const photoAudio=file=>/\.(wav|mp3|m4a|aac|flac|ogg)$/i.test(file.name||'');
+function stagePhotoFiles(files){
+    const photographs=files.filter(photoCandidate);
+    const music=files.filter(photoAudio);
+    if(photographs.some(f=>!photoAccepted(f)) || files.some(f=>!photoCandidate(f)&&!photoAudio(f))){
+        toast('Photo Reel accepts JPG, PNG, WebP and one supported audio file. Convert other images first.',true);return;
+    }
+    if(music.length>1){toast('Choose exactly one song for the Photo Reel.',true);return;}
+    const combined=[...packPhotoForm.elements.photos.files,...photographs];
+    const unique=[...new Map(combined.map(f=>[JSON.stringify([f.name,f.size,f.lastModified]),f])).values()];
+    if(unique.length>80){toast('Photo Reel accepts up to 80 photographs.',true);return;}
+    if(unique.some(f=>f.size>10*1024*1024||!f.size)||music.some(f=>f.size>40*1024*1024||!f.size)){
+        toast('Photographs must be under 10 MiB and audio under 40 MiB.',true);return;
+    }
+    const audio=music[0]||packPhotoForm.elements.audio.files[0];
+    if(unique.reduce((n,f)=>n+f.size,0)+(audio?.size||0)>=80*1024*1024){
+        toast('The total Photo Reel upload must be under 80 MiB.',true);return;
+    }
+    if(photographs.length){const transfer=new DataTransfer();for(const f of unique)transfer.items.add(f);packPhotoForm.elements.photos.files=transfer.files;}
+    if(music.length){const transfer=new DataTransfer();transfer.items.add(music[0]);packPhotoForm.elements.audio.files=transfer.files;}
+    $('#packPhotoStatus').textContent=unique.length+' photographs selected'+(audio?' · '+audio.name:' · choose your song')+'.';
+}
+packPhotoForm.addEventListener('dragover',e=>e.preventDefault());
+packPhotoForm.addEventListener('drop',e=>{e.preventDefault();e.stopPropagation();stagePhotoFiles([...e.dataTransfer.files]);});
 
 const packNativeFiles=renderFiles;renderFiles=function(){packNativeFiles();packInput();};
 const packNativeShow=show;show=function(id){if(id!=='pushPack'){$('#packVideo').pause();clearTimeout(packUI.timer);}packNativeShow(id);packInput();};
 const packNativeAdd=addFiles;
 addFiles=function(files,handles){
-    if(a12PhotoEnabled()){
-        return toast(
-            'Use the Photo Reel form to select photographs and music.',
-            true
-        );
+    const incoming=[...files];
+    if(state.platform==='reel' && (a12PhotoEnabled() || incoming.some(photoCandidate))){
+        setPhotoMode(true);
+        stagePhotoFiles(incoming);
+        return;
     }
-if(packEnabled()){if(rejectRaw360(files))return;if(files.length!==1 || !files[0].type.startsWith('video/'))return toast('Choose one music video for this pack.',true);$('#pushPackURL').value='';state.files=[];$('#sampleNote').hidden=true;packUI.doc=null;}packNativeAdd(files,handles);};
+    if(incoming.some(photoCandidate)){
+        toast('Photographs belong in Photo Reel. Choose Video → Photo Reel.',true);
+        return;
+    }
+if(packEnabled()){if(rejectRaw360(files))return;if(incoming.some(photoAudio))return toast('For a photo reel, select Photo Reel and add photographs plus your audio master.',true);if(files.length!==1 || !montaraCompanion.isVideo(files[0]))return toast('Choose one music video for this pack.',true);$('#pushPackURL').value='';state.files=[];$('#sampleNote').hidden=true;packUI.doc=null;}packNativeAdd(files,handles);};
 $('#pushPackOn').onchange=()=>{if(packEnabled() && state.files.every(f=>f.sample)){const first=videos()[0];state.files=first?[first]:[];}renderFiles();if(!packEnabled() && !state.files.length)loadSamples().catch(console.warn);};
 $('#pushPackURL').oninput=()=>{packUI.doc=null;renderFiles();};
 const packNativeRegister=registerProject;
@@ -119,6 +174,14 @@ function renderPack(){
   packScreen.querySelector('.eyebrow').textContent=doc.private_photo?'PUSH · PHOTO REEL':'PUSH · FOUR REELS';
   packScreen.querySelector('h2').textContent=doc.private_photo?'Photo reel':'One video. Four reels.';
   $('#packStatus').textContent=doc.private_photo?doc.message:doc.status==='ready'?doc.title+(doc.cached_source?' · included original, processed into four editable reels.':' · four suggested moments. Check the cuts and lyrics.'):doc.message;
+  const rhythm=doc.photo_story?.rhythm;
+  if(doc.private_photo && doc.status==='ready' && rhythm){
+    const detail=[];
+    if(rhythm.requested_sync)detail.push(rhythm.sync_status==='synced'||rhythm.sync_status==='partial'?`${rhythm.aligned_cuts.length}/${rhythm.cut_count} changes aligned to beats${rhythm.tempo_bpm?` · ${rhythm.tempo_bpm} BPM`:''}`:'No reliable beats found; regular photo timing');
+    if(rhythm.requested_loop)detail.push(rhythm.loop_status==='matched'?`Musical loop · ${rhythm.loop_beats} beats`:'No suitable loop found; original audio kept');
+    if(rhythm.loop_status==='matched'&&doc.reels[0]?.cuts_edited)detail.push('Trimming may change the loop seam');
+    if(detail.length)$('#packStatus').textContent=doc.message+' '+detail.join(' · ');
+  }
   paintPackLoading(doc);
   $('#packReview').hidden=doc.status!=='ready';if(doc.status!=='ready')return;
   $('#packSyncWords').hidden=!!doc.private_photo;$('#packReadLyrics').hidden=!!doc.private_photo;
@@ -140,7 +203,10 @@ function renderPack(){
   packUI.signature=signature;
   $('#packCaptionsOn').checked=selected.captions_on;$('#packCaptionStyle').value=selected.caption_style;
   renderPackCues(selected.captions);
-  const video=$('#packVideo');if(video.getAttribute('src')!==doc.source_url){video.src=doc.source_url;video.onloadedmetadata=()=>{video.currentTime=selectedPackReel().start;};}else if(video.currentTime<selected.start || video.currentTime>selected.end)video.currentTime=selected.start;
+  const video=$('#packVideo');
+  video.loop=!!(doc.private_photo&&rhythm?.loop_status==='matched'&&!selected.cuts_edited&&Math.abs(selected.start)<.002&&Math.abs(selected.end-doc.duration)<.002);
+  $('#packPlay').textContent=video.loop?'Play loop':'Play this reel';
+  if(video.getAttribute('src')!==doc.source_url){video.src=doc.source_url;video.onloadedmetadata=()=>{video.currentTime=selectedPackReel().start;};}else if(video.currentTime<selected.start || video.currentTime>selected.end)video.currentTime=selected.start;
   applyPackView(selected,Math.max(0,video.currentTime-selected.start));
   renderPackTimeline();paintPackCaption();
 }
@@ -158,7 +224,7 @@ function renderPackCues(cues){
   });
 }
 function renderPackTimeline(){
-  const doc=packUI.doc,host=$('#packTimeline');host.innerHTML=`<div class="show-timeline-heading"><h3>Your four reels · original video</h3><output>${doc.duration.toFixed(1)}s</output></div><div class="show-timeline-ruler"><span>0s</span><span>${(doc.duration/2).toFixed(1)}s</span><span>${doc.duration.toFixed(1)}s</span></div>${doc.reels.map(r=>`<div class="show-track"><span>Reel ${r.id}</span><div class="show-track-bed" data-pack-bed="${r.id}"><button class="show-effect-bar" data-pack-region="${r.id}" type="button" style="left:${r.start/doc.duration*100}%;width:${(r.end-r.start)/doc.duration*100}%" aria-label="Move reel ${r.id}"><i data-pack-edge="left" role="slider" tabindex="0" aria-label="Start of reel ${r.id}" aria-valuemin="0" aria-valuemax="${doc.duration}" aria-valuenow="${r.start}"></i><b>Reel ${r.id}</b><i data-pack-edge="right" role="slider" tabindex="0" aria-label="End of reel ${r.id}" aria-valuemin="0" aria-valuemax="${doc.duration}" aria-valuenow="${r.end}"></i></button></div></div>`).join('')}`;
+  const doc=packUI.doc,host=$('#packTimeline');host.innerHTML=`<div class="show-timeline-heading"><h3>${doc.private_photo?'Photo reel':'Your four reels · original video'}</h3><output>${doc.duration.toFixed(1)}s</output></div><div class="show-timeline-ruler"><span>0s</span><span>${(doc.duration/2).toFixed(1)}s</span><span>${doc.duration.toFixed(1)}s</span></div>${doc.reels.map(r=>`<div class="show-track"><span>Reel ${r.id}</span><div class="show-track-bed" data-pack-bed="${r.id}"><button class="show-effect-bar" data-pack-region="${r.id}" type="button" style="left:${r.start/doc.duration*100}%;width:${(r.end-r.start)/doc.duration*100}%" aria-label="Move reel ${r.id}"><i data-pack-edge="left" role="slider" tabindex="0" aria-label="Start of reel ${r.id}" aria-valuemin="0" aria-valuemax="${doc.duration}" aria-valuenow="${r.start}"></i><b>Reel ${r.id}</b><i data-pack-edge="right" role="slider" tabindex="0" aria-label="End of reel ${r.id}" aria-valuemin="0" aria-valuemax="${doc.duration}" aria-valuenow="${r.end}"></i></button></div></div>`).join('')}`;
   host.querySelectorAll('[data-pack-region]').forEach(bar=>{
     const reel=doc.reels.find(r=>r.id===bar.dataset.packRegion);let moved=false;bar.oncontextmenu=event=>openPackMenu(event,reel.id);
     bar.onpointerdown=event=>{if(event.button!==0||packUI.busy||['queued','running'].includes(reel.render.status))return;if(packUI.dirty){event.preventDefault();toast('Save your captions before moving this cut.',true);return;}event.preventDefault();$('#packVideo').pause();moved=false;packUI.range={id:reel.id,x:event.clientX,start:reel.start,end:reel.end,edge:event.target.dataset.packEdge,width:bar.parentElement.getBoundingClientRect().width};bar.setPointerCapture(event.pointerId);};
@@ -183,7 +249,7 @@ function paintPackCaption(){
   caption.textContent=text;caption.dataset.style=reel.caption_style;
   const bg=$('#packBackground');if(!bg.hidden&&video.readyState>=2)bg.getContext('2d').drawImage(video,0,0,160,90);
 }
-$('#packVideo').ontimeupdate=()=>{const reel=selectedPackReel();if(!reel)return;if($('#packVideo').currentTime>=reel.end && !$('#packVideo').paused){$('#packVideo').pause();$('#packVideo').currentTime=reel.end;}paintPackCaption();};
+$('#packVideo').ontimeupdate=()=>{const reel=selectedPackReel();if(!reel)return;if(!$('#packVideo').loop && $('#packVideo').currentTime>=reel.end && !$('#packVideo').paused){$('#packVideo').pause();$('#packVideo').currentTime=reel.end;}paintPackCaption();};
 $('#packVideo').onplay=()=>{const reel=selectedPackReel(),video=$('#packVideo');if(reel&&(video.currentTime<reel.start || video.currentTime>=reel.end-.05))video.currentTime=reel.start;};
 $('#packPlay').onclick=()=>{const video=$('#packVideo');if(video.paused)video.play().catch(error=>{$('#packError').textContent=error.message;});else video.pause();};
 $('#packChoices').onclick=event=>{const button=event.target.closest('[data-pack-select]');if(button)selectPackReel(button.dataset.packSelect);};

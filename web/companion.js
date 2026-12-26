@@ -144,7 +144,7 @@ const montaraCompanion = (() => {
       } catch { info = null; detection = (await loopbackPermissionState()) === 'denied' ? 'blocked' : 'unreachable'; }
       return info;
     },
-    isVideo(file) { return !!file && (/^video\//.test(file.type || "") || /\.(mp4|mov|m4v|mts|mkv|avi|webm)$/i.test(file.name || "")); },
+    isVideo(file) { return !!file && !/\.m4a$/i.test(file.name || "") && (/^video\//.test(file.type || "") || /\.(mp4|mov|m4v|mts|mkv|avi|webm)$/i.test(file.name || "")); },
     isAudio(file) { return !!file && /\.(wav|aiff?)$/i.test(file.name || ""); },
     helps(file) { return this.isVideo(file) || (this.isAudio(file) && !!info?.lossless_audio); },
     /* Asks on the computer where to keep the project; resolves to {id, folder} or null. */

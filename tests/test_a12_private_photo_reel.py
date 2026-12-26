@@ -137,7 +137,7 @@ def test_photo_gateway_authenticated_contract_without_linux_socket():
         h.client=app.test_client()
         auth=h.user(h.a);scope={**auth,'X-Montara-Engine-Generation':'1'}
         def payload():
-            return {'photos':(io.BytesIO(b'jpeg'),'photo.jpg'),'audio':(io.BytesIO(b'wav'),'song.wav'),'photo_speed':'normal','conversation_anchor':'0'}
+            return {'photos':(io.BytesIO(b'jpeg'),'photo.jpg'),'audio':(io.BytesIO(b'wav'),'song.wav'),'photo_speed':'normal','conversation_anchor':'0','beat_sync':'true','music_loop':'true'}
         route='montara/push/photo-stories/upload'
         assert h.rpc('POST',route,{**scope,'X-Urano-CSRF':'0'*64},data=payload()).status_code==403
         assert h.rpc('POST',route,scope,data={**payload(),'project_id':'/other'}).status_code==400
@@ -145,6 +145,7 @@ def test_photo_gateway_authenticated_contract_without_linux_socket():
         response=h.rpc('POST',route,scope,data=payload())
         assert response.status_code==200,response.data
         assert response.json['status']=='preparing' and calls[-1][0:3]==('owner-a','POST','/'+route)
+        assert b'name="beat_sync"' in calls[-1][3] and b'name="music_loop"' in calls[-1][3]
         response=h.rpc('GET','montara/push/packs/'+packid,scope)
         assert response.status_code==200,response.data
         assert archives[-1][0:2]==('owner-a','archive')

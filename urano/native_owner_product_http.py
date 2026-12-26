@@ -96,7 +96,7 @@ def valid_photo_story_upload(files, form):
 
     allowed = {
         "photo_speed", "duration", "length", "format",
-        "conversation_loop", "conversation_anchor", "voice_loop", "voice_end"
+        "conversation_loop", "conversation_anchor", "voice_loop", "voice_end", "beat_sync", "music_loop"
     }
 
     if not set(form.keys()) <= allowed:
@@ -111,7 +111,7 @@ def valid_photo_story_upload(files, form):
     import math
     if form.get("photo_speed", "normal") not in {"fast", "normal", "slow"}:
         return False
-    if any(form.get(k, "false") not in {"true","false"} for k in ("conversation_loop","voice_loop")):
+    if any(form.get(k, "false") not in {"true","false"} for k in ("conversation_loop","voice_loop","beat_sync","music_loop")):
         return False
     if form.get("format", "9:16") not in {"9:16","16:9","mix","mix_vertical_horizontal"}:
         return False

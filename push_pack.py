@@ -77,12 +77,12 @@ def horizontal_filter(width,height,frame):
     return f"split=2[bg][fg];[bg]scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height},boxblur=20[back];[fg]scale={math.ceil(width*zoom/2)*2}:{math.ceil(height*zoom/2)*2}:force_original_aspect_ratio=decrease[front];[back][front]overlay=(W-w)*{x}:(H-h)*{y},setsar=1"
 
 
-def probe(path):
+def probe(path, *, minimum_duration=20):
     data = json.loads(run(["ffprobe", "-v", "error", "-show_format", "-show_streams", "-of", "json", str(path)]).stdout)
-    if not any(s.get("codec_type") == "video" for s in data["streams"]):
+    if not any(s.get("codec_type") == "video" and not s.get("disposition", {}).get("attached_pic", 0) for s in data["streams"]):
         raise ValueError("Choose a video, with the song in its audio track.")
     duration = float(data["format"].get("duration", 0))
-    if not math.isfinite(duration) or not 20 <= duration <= 7200:
+    if not math.isfinite(duration) or not minimum_duration <= duration <= 7200:
         raise ValueError("For four reels, choose a video between 20 seconds and two hours.")
     return duration, any(s.get("codec_type") == "audio" for s in data["streams"])
 
@@ -364,6 +364,10 @@ class PushPacks:
         try:anchor=float(anchor)
         except (TypeError,ValueError):raise ValueError('Choose a valid conversation anchor.')
         if not math.isfinite(anchor) or anchor<0:raise ValueError('Choose a valid conversation anchor.')
+        beat_sync=body.get('beat_sync',False)
+        music_loop=body.get('music_loop',False)
+        if not isinstance(beat_sync,bool) or not isinstance(music_loop,bool):
+            raise ValueError('Choose valid music sync and loop settings.')
         voice_loop=body.get('voice_loop',False)
         if not isinstance(voice_loop,bool):raise ValueError('Choose a valid voice loop setting.')
         voice_end=body.get('voice_end')
@@ -383,13 +387,70 @@ class PushPacks:
             raise ValueError('Choose a photo story between 20 and 600 seconds.')
         audio_info=json.loads(run(['ffprobe','-v','error','-show_format','-show_streams','-of','json',str(audio)]).stdout)
         audio_duration=float(audio_info.get('format',{}).get('duration',0))
-        has_audio=any(stream.get('codec_type')=='audio' for stream in audio_info.get('streams',[]))
-        if not has_audio or (voice_end if voice_loop else anchor+duration) > audio_duration + .05:
+        streams=audio_info.get('streams',[])
+        has_audio=any(stream.get('codec_type')=='audio' for stream in streams)
+        has_video=any(stream.get('codec_type')=='video' and not stream.get('disposition',{}).get('attached_pic',0) for stream in streams)
+        if not has_audio or has_video:
+            raise ValueError('Choose an audio master without a video track (cover art is allowed).')
+        if (voice_end if voice_loop else anchor+duration) > audio_duration + .05:
             raise ValueError('The audio master must cover the complete photo story after its start point.')
         folder=self.folder(private_pack_id) if private_pack_id else self.root/uuid.uuid4().hex
         if not private_pack_id:folder.mkdir(mode=0o700)
         output=folder/'photo-story.mp4'
         voice_clip=folder/'voice-loop.wav'
+        music_clip=folder/'music-loop.wav'
+        rhythm=None
+        music_source=audio
+        music_anchor=anchor
+        original_duration=duration
+        analysis=None
+        detected=[]
+        if beat_sync or music_loop:
+            from photo_rhythm import analyze_audio,find_music_loop,cut_plan,render_circular_audio,SEAM
+            rhythm={'requested_sync':beat_sync,'requested_loop':music_loop,'sync_status':'unavailable' if beat_sync else 'off',
+                    'loop_status':'unavailable' if music_loop else 'off','tempo_bpm':None,
+                    'target_duration':original_duration,'source_start_sec':anchor,'source_end_sec':anchor+duration}
+            if voice_loop:
+                rhythm.update(sync_status='voice_mode' if beat_sync else 'off',loop_status='voice_mode' if music_loop else 'off')
+            else:
+                try:
+                    if private_pack_id:
+                        self.change(private_pack_id,lambda d:d.update(message='Analyzing music beats and loop boundaries…'))
+                    analysis=analyze_audio(audio,FFMPEG,anchor,audio_duration-anchor,duration)
+                    if analysis:
+                        rhythm['tempo_bpm']=analysis['tempo']
+                        rhythm['analysis_window_sec']=round(analysis['duration'],3)
+                        if music_loop:
+                            chosen=find_music_loop(analysis,duration,90. if private_pack_id else 600.)
+                            if chosen:
+                                loop_start=anchor+chosen['start']
+                                # Align the loop length to output frames. The
+                                # adjustment is at most half a frame; the audio
+                                # crossfade still preserves exact total length.
+                                loop_end=loop_start+round((chosen['end']-chosen['start'])*30)/30
+                                if loop_end+SEAM>audio_duration:
+                                    loop_end=loop_start+math.floor((chosen['end']-chosen['start'])*30)/30
+                                render_circular_audio(audio,music_clip,FFMPEG,loop_start,loop_end-loop_start)
+                                music_source=music_clip
+                                music_anchor=0.
+                                duration=loop_end-loop_start
+                                rhythm.update(loop_status='matched',loop_start_sec=round(loop_start,6),
+                                    loop_end_sec=round(loop_end,6),source_start_sec=round(loop_start+SEAM,6),
+                                    source_end_sec=round(loop_end+SEAM,6),loop_beats=chosen['beats'],
+                                    loop_match_score=chosen['similarity'],crossfade_ms=round(SEAM*1000))
+                        detected=[float(b)+anchor-rhythm['source_start_sec'] for b in analysis['beats']]
+                except Exception as exc:
+                    LOGGER.warning('Local photo music analysis unavailable: %s',str(exc)[-300:])
+                    # Retain the original continuous audio if a rhythmic loop
+                    # cannot be prepared. Never invent beats or claim success.
+                    analysis=None
+                    detected=[]
+                    music_source=audio
+                    music_anchor=anchor
+                    duration=original_duration
+                    music_clip.unlink(missing_ok=True)
+                    rhythm.update(loop_status='unavailable' if music_loop else 'off',
+                                  source_start_sec=anchor,source_end_sec=anchor+duration)
         if voice_loop:
             subprocess.run([FFMPEG,'-v','error','-nostdin','-y','-ss',str(anchor),'-i',str(audio),'-t',str(voice_end-anchor),'-vn','-ar','48000','-ac','2','-c:a','pcm_s16le',str(voice_clip)],check=True,capture_output=True,timeout=90)
         # concat demuxer with a private manifest and safely escaped filenames.
@@ -397,16 +458,41 @@ class PushPacks:
         manifest=folder/'photos.ffconcat'
         def quote(path):return str(path).replace("'", "'\\''")
         frames=[]
-        count=math.ceil(duration/seconds)
+        count=math.ceil(duration/seconds) if loop else len(photo_paths)
+        if rhythm is not None and not voice_loop and ((analysis is not None and beat_sync) or rhythm['loop_status']=='matched'):
+            # Without visual repetition, retain exactly one appearance of
+            # each selected photograph even when the musical duration changes.
+            edges,matched=cut_plan(duration,seconds,count,detected if beat_sync else (),
+                                    repeat=loop,photo_count=len(photo_paths),aligned=True)
+            count=len(edges)-1
+            if beat_sync:
+                rhythm['sync_status']='synced' if matched and len(matched)==count-1 else 'partial' if matched else 'unavailable'
+            rhythm.update(cut_times_sec=[round(t,6) for t in edges[1:-1]],aligned_cuts=matched,
+                          cut_count=count-1,photo_sequence_count=count)
+        else:
+            edges=[min(duration,i*seconds) for i in range(count)]+[duration]
+            if rhythm is not None:
+                rhythm.update(cut_times_sec=[round(t,6) for t in edges[1:-1]],aligned_cuts=[],
+                              cut_count=count-1,photo_sequence_count=count)
         for i in range(count):
             photo=photo_paths[i%len(photo_paths)]
-            frames.extend(["file '"+quote(photo)+"'",f'duration {min(seconds,duration-i*seconds):.6f}'])
+            frames.extend(["file '"+quote(photo)+"'",f'duration {edges[i+1]-edges[i]:.6f}'])
         frames.append("file '"+quote(photo_paths[(count-1)%len(photo_paths)])+"'")
+        story_meta={'speed':speed,'count':len(photos),'conversation_loop':loop,
+                    'conversation_anchor':anchor,'voice_loop':voice_loop,'voice_end':voice_end if voice_loop else None}
+        if rhythm is not None:
+            rhythm['actual_duration']=round(duration,6)
+            story_meta['rhythm']=rhythm
         manifest.write_text('ffconcat version 1.0\n'+'\n'.join(frames)+'\n')
         # Use the original master starting at the chosen anchor. No user media
         # is copied into the package; only a derived video is generated.
-        command=[FFMPEG,'-v','error','-nostdin','-y','-safe','0','-f','concat','-i',str(manifest),*(['-stream_loop','-1','-i',str(voice_clip)] if voice_loop else ['-ss',str(anchor),'-i',str(audio)]),'-t',str(duration),'-map','0:v:0','-map','1:a:0','-vf','fps=30,scale=720:1280:force_original_aspect_ratio=decrease,pad=720:1280:(ow-iw)/2:(oh-ih)/2,format=yuv420p','-c:v','libx264','-preset','veryfast','-crf','23','-c:a','aac','-b:a','160k','-shortest','-movflags','+faststart',str(output)]
+        command=[FFMPEG,'-v','error','-nostdin','-y','-safe','0','-f','concat','-i',str(manifest),*(['-stream_loop','-1','-i',str(voice_clip)] if voice_loop else ['-ss',str(music_anchor),'-i',str(music_source)]),'-t',str(duration),'-map','0:v:0','-map','1:a:0','-vf','fps=30,scale=720:1280:force_original_aspect_ratio=decrease,pad=720:1280:(ow-iw)/2:(oh-ih)/2,format=yuv420p','-c:v','libx264','-preset','veryfast','-crf','23','-c:a','aac','-b:a','160k','-shortest','-movflags','+faststart',str(output)]
         try:
+            if music_source==music_clip:
+                # Keep exactly the selected frame-aligned length; -shortest
+                # can otherwise remove the final video/audio frame at the seam.
+                command[command.index('-vf')+1]=command[command.index('-vf')+1].replace('fps=30,','fps=30,tpad=stop_mode=clone:stop_duration=0.1,',1)
+                command.remove('-shortest')
             if private_pack_id:command[-1:-1]=['-threads','2']
             subprocess.run(command,cwd=folder,check=True,capture_output=True,timeout=900)
             if not output.is_file() or output.stat().st_size==0:
@@ -415,26 +501,30 @@ class PushPacks:
                 # The photos were normalized to the final portrait size before encoding.
                 # Reuse the generated video for playback; don't run the four-reel
                 # title-card/music/Whisper pipeline on a slideshow.
-                actual, _ = probe(output)
+                # AAC and the 30 fps slideshow can end up one frame short.
+                # Keep the external Push threshold strict; allow only bounded
+                # rounding on a slideshow generated from a validated duration.
+                actual, has_audio = probe(output, minimum_duration=duration-.1)
+                if not has_audio or abs(actual-duration) > .1:
+                    raise ValueError('Photo reel output duration or audio is invalid.')
                 shutil.copyfile(output, folder/'preview.mp4')
                 reel=suggest_regions(actual,actual,[])[0]
                 reel.update(start=0.,end=round(min(actual,duration),3),captions_on=False,cuts_edited=False)
                 self.change(private_pack_id,lambda d:d.update(source=str(output),duration=actual,
                     length=duration,status='ready',phase='ready',progress=100,reels=[reel],
                     message='Photo reel ready. Review and export.',
-                    photo_story={'speed':speed,'count':len(photos),'conversation_loop':loop,
-                                 'conversation_anchor':anchor,'voice_loop':voice_loop,
-                                 'voice_end':voice_end if voice_loop else None}))
+                    photo_story=story_meta))
                 return self.public(private_pack_id)
             result=self.create({'source':str(output),'length':body.get('length',15),'format':body.get('format','9:16')})
             # The normal Push pipeline now owns editable cuts, captions and exports.
-            self.change(result['id'],lambda data:data.update(photo_story={'speed':speed,'count':len(photos),'conversation_loop':loop,'conversation_anchor':anchor,'voice_loop':voice_loop,'voice_end':voice_end if voice_loop else None}))
+            self.change(result['id'],lambda data:data.update(photo_story=story_meta))
             return self.public(result['id'])
         except (subprocess.SubprocessError,OSError,ValueError) as exc:
             raise ValueError('Could not prepare the photo story. Check the audio and images.') from exc
         finally:
             manifest.unlink(missing_ok=True)
             voice_clip.unlink(missing_ok=True)
+            music_clip.unlink(missing_ok=True)
 
     def create(self, body):
         if bool(body.get("url")) == bool(body.get("source")):
@@ -798,6 +888,20 @@ class PushPacks:
             fit += f",ass=reel-{reel['id']}.ass"
         target = folder / f"reel-{reel['id']}.mp4"
         temporary = target.with_suffix(".part.mp4")
+        rhythm=data.get('photo_story',{}).get('rhythm',{})
+        if (data.get('private_photo') and rhythm.get('loop_status')=='matched'
+                and data['format']=='9:16' and not reel.get('cuts_edited')
+                and not reel['captions_on'] and frame=={'x':.5,'y':.5,'zoom':1.}
+                and abs(reel['start'])<.002 and abs(reel['end']-data['duration'])<.002):
+            # Already final-sized/encoded: preserve exact loop seam and avoid
+            # a second AAC encode unless the user actually edited the reel.
+            try:
+                shutil.copyfile(data['source'],temporary)
+                temporary.replace(target)
+                return
+            except OSError as exc:
+                temporary.unlink(missing_ok=True)
+                raise ValueError('Could not copy the completed photo reel.') from exc
         command = [FFMPEG, "-v", "error", "-nostdin", "-y", "-ss", str(reel["start"]), "-i", data["source"], "-t", str(reel["end"]-reel["start"]), "-map", "0:v:0", "-map", "0:a:0?", "-vf", fit,
                    "-c:v", "libx264", "-preset", "veryfast", "-crf", "22", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", str(temporary)]
         try:
@@ -835,6 +939,10 @@ def register_push_pack(app, data_root, fixtures):
                 settings={key:request.form[key] for key in ('photo_speed','conversation_anchor','voice_end','duration','length','format') if key in request.form}
                 settings['conversation_loop']=request.form.get('conversation_loop')=='true'
                 settings['voice_loop']=request.form.get('voice_loop')=='true'
+                for key in ('beat_sync','music_loop'):
+                    if request.form.get(key,'false') not in {'true','false'}:
+                        raise ValueError('Choose valid music sync and loop settings.')
+                    settings[key]=request.form.get(key)=='true'
                 return store.queue_private_photo(photos,master,settings)
             with tempfile.TemporaryDirectory(prefix='push-photos-',dir=store.root) as directory:
                 root=Path(directory)
@@ -858,6 +966,10 @@ def register_push_pack(app, data_root, fixtures):
                 settings={key:request.form[key] for key in ('photo_speed','conversation_anchor','voice_end','duration','length','format') if key in request.form}
                 settings['conversation_loop']=request.form.get('conversation_loop')=='true'
                 settings['voice_loop']=request.form.get('voice_loop')=='true'
+                for key in ('beat_sync','music_loop'):
+                    if request.form.get(key,'false') not in {'true','false'}:
+                        raise ValueError('Choose valid music sync and loop settings.')
+                    settings[key]=request.form.get(key)=='true'
                 settings.update(photos=paths,audio=str(audio))
                 return store.create_photo_story(settings)
         return respond(create_from_upload)
