@@ -50,5 +50,5 @@ function mountFlatCamera(host,initial={},options={}){
     };
   }
   image.onload=()=>{loading.hidden=true;draw();};image.onerror=()=>{loading.hidden=false;loading.textContent='Could not load this frame. You can still adjust the zoom.';};draw();
-  return {destroy:()=>{image.onload=image.onerror=null;image.removeAttribute('src');},get:()=>({...value}),set:next=>{value={zoom:1,x:.5,y:.5,...next};draw();},setImage:url=>{loading.hidden=false;loading.textContent='Loading camera frame…';image.src=url;},setSourceQuality:next=>{sourceQuality=next;draw();}};
+  return {destroy:()=>{image.onload=image.onerror=null;image.removeAttribute('src');},get:()=>({...value}),set:next=>{value={zoom:1,x:.5,y:.5,...next};draw();},setImage:(url,kind)=>{loading.hidden=false;loading.textContent=kind==='photo'?'Loading photo…':'Loading camera frame…';image.alt=kind==='photo'?'Photo: click or drag to choose the visible area':'Camera frame: click or drag to choose the visible area';image.src=url;},setSourceQuality:next=>{sourceQuality=next;draw();}};
 }
