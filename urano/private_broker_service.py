@@ -262,6 +262,13 @@ class DemoBroker:
                                           owner_id=owner_id if self.jm_bundle is not None else None)
             if getattr(self,'private_media_factory',None) is not None:
                 props=(*props,'Environment=MONTARA_JM_DEFER_VIDEO_RECOVERY=1')
+            if self.ledger.instance.name == 'jmlab':
+                # Pin the already installed, root-owned read-only model. A
+                # private worker must never try to download another copy.
+                props=(*props,
+                       'Environment=MONTARA_WHISPER_SMALL_DIR=/opt/montara/models/jmlab-whisper-small-536b0662742c',
+                       'Environment=HF_HUB_OFFLINE=1',
+                       'Environment=HF_HUB_DISABLE_TELEMETRY=1')
             command=["/usr/bin/systemd-run","--system","--no-block","--collect",
                 "--quiet","--unit="+unit]
             for prop in props:

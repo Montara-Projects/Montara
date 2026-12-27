@@ -1422,7 +1422,7 @@ async function registerProject({mixed = false} = {}) {
   }
   if (state.platform === "show") return makeShow();
   if (mixerMode() && !state.mixMaster) return openMixer();
-  const needsCameras = videos().length > 0;
+  const needsCameras = visuals().length > 0;
   if (!needsCameras) return afterCameras();
   renderCameras();
   openSongRange();
@@ -1479,7 +1479,7 @@ function renderMusicianRoster() {
 }
 function renderCameras() {
   $$('#sphereList .pano-img[data-object-url]').forEach(node=>URL.revokeObjectURL(node.dataset.objectUrl));
-  $('#cameras>h2').textContent=state.platform==='reel'?'Your reel':'Your cameras';
+  $('#cameras>h2').textContent=state.platform==='reel'?'Choose the music':'Your cameras';
   $('#cameras>.lead').hidden=state.platform==='reel';
   $('#cameraList').hidden=state.platform==='reel';
   renderMusicianRoster();
@@ -3347,8 +3347,8 @@ async function updateFrames(first,index) {
       status.hidden = true;
     }
     const landmark = viewpointName(item);
-    const type=item.camera_type || (item.pose && Object.keys(item.pose).length?"360":"moving");
-    const label = `${{fixed:"Fixed",moving:"Moving","360":"360"}[type]}${type==="360" && landmark?" · "+landmark:""}`;
+    const type=item.media_kind==='photo'?'photo':item.camera_type || (item.pose && Object.keys(item.pose).length?"360":"moving");
+    const label = `${{fixed:"Fixed",moving:"Moving","360":"360",photo:"Photo"}[type]}${type==="360" && landmark?" · "+landmark:""}`;
     if (item.thumbnail && img.dataset.reviewThumbnail !== item.thumbnail) {
       if(img.dataset.reviewThumbnail)img.src=''; // Cancel a prior Owner resolution, not an empty new image.
       img.dataset.reviewThumbnail=item.thumbnail;
@@ -3380,7 +3380,7 @@ async function updateFrames(first,index) {
     // visible while Companion/FFmpeg prepares only the changed video preview.
     fig.classList.toggle("busy", !unavailable && (!item.thumbnail || swapping.has(item.index)));
     fig.querySelector(".dur").textContent = `${Number(item.duration_sec).toFixed(1)} s`;
-    fig.querySelector(".swap").disabled = item.candidate_count !== undefined && item.candidate_count < 2;
+    fig.querySelector(".swap").disabled = item.candidate_count !== undefined && item.candidate_count < (item.media_kind==="photo"?1:2);
   }
   if(stage && !partial){
     for(const fig of grid.children)fig.hidden=false;

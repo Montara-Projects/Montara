@@ -91,7 +91,8 @@ def speech_model(name=None):
     from faster_whisper import WhisperModel
     name=name or os.environ.get('MONTARA_WHISPER_MODEL','small')
     if name not in ASR_MODELS:
-        ASR_MODELS[name]=WhisperModel(name,device='cpu',compute_type='int8',cpu_threads=int(os.environ.get('MONTARA_WHISPER_THREADS','2')),download_root=os.environ.get('HF_HUB_CACHE'),local_files_only=bool(os.environ.get('MONTARA_SHARED_MODELS')))
+        installed=os.environ.get('MONTARA_WHISPER_SMALL_DIR') if name=='small' else None
+        ASR_MODELS[name]=WhisperModel(installed or name,device='cpu',compute_type='int8',cpu_threads=int(os.environ.get('MONTARA_WHISPER_THREADS','2')),download_root=os.environ.get('HF_HUB_CACHE'),local_files_only=bool(installed or os.environ.get('MONTARA_SHARED_MODELS') or os.environ.get('HF_HUB_OFFLINE')=='1'))
     return ASR_MODELS[name]
 
 

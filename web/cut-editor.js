@@ -403,6 +403,10 @@ async function openMusicShot(index){
       stabilizationTouched=false;
       const selected=doc.choices[Number(field('camera').value)];
       const available=doc.stabilization_supported===true && selected?.kind==='moving' && !selected.spherical;
+      const photo=selected?.kind==='photo';
+      field('playback_speed').closest('label').hidden=photo;
+      field('playback_speed').disabled=photo;
+      if(photo){field('playback_speed').value=1;field('playback_speed').oninput();}
       stabilizationToggle.hidden=!available;field('stabilization').disabled=!available;
       field('stabilization').checked=available&&selected.stabilization===true;
     };
