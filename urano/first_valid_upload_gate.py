@@ -23,7 +23,8 @@ _DIGEST = re.compile(r"[a-f0-9]{64}\Z")
 _SUPPORTED = frozenset({".mp4", ".mov", ".m4v", ".mts", ".m2ts",
                         ".mkv", ".avi", ".webm", ".wav", ".aif",
                         ".aiff", ".mp3", ".flac", ".opus", ".wv",
-                        ".m4a", ".ogg"})
+                        ".m4a", ".ogg", ".jpg", ".jpeg", ".png", ".webp"})
+_STILLS = frozenset({".jpg", ".jpeg", ".png", ".webp"})
 
 
 def valid_first_upload(environ, *, max_proxy_bytes: int = 256 * 1024**2,
@@ -61,6 +62,8 @@ def valid_first_upload(environ, *, max_proxy_bytes: int = 256 * 1024**2,
             return reject("invalid_media_name")
         if Path(name).suffix.lower() not in _SUPPORTED:
             return reject("unsupported_media_extension")
+        if Path(name).suffix.lower() in _STILLS and length > 10*1024**2:
+            return reject("media_exceeds_private_transfer_limit")
         return True
     if method == "POST" and path == "/montara/uploads":
         if not 0 < length <= 8192:
@@ -102,6 +105,8 @@ def valid_first_upload(environ, *, max_proxy_bytes: int = 256 * 1024**2,
         allowed_size = (max_proxy_bytes if is_video_proxy
                         or lossless_audio_derivative or compact_audio_derivative
                         else 256 * 1024**2)
+        if Path(name).suffix.lower() in _STILLS:
+            allowed_size = min(allowed_size, 10*1024**2)
         if size > allowed_size:
             return reject("media_exceeds_private_transfer_limit")
         if not isinstance(fingerprint,str) or not _DIGEST.fullmatch(fingerprint):

@@ -43,8 +43,8 @@ const footageMemory = (() => {
     async pick(kind) {
       const accept = kind === 'audio'
         ? {'audio/*': ['.wav', '.mp3', '.m4a', '.aif', '.aiff', '.flac', '.ogg']}
-        : {'video/*': ['.mp4', '.mov', '.mts', '.m4v', '.mkv', '.webm', '.avi']};
-      const handles = await window.showOpenFilePicker({multiple: true, types: [{description: kind === 'audio' ? 'Audio' : 'Video', accept}]});
+        : {'video/*': ['.mp4', '.mov', '.mts', '.m4v', '.mkv', '.webm', '.avi'], ...(kind==='visual'?{'image/*':['.jpg','.jpeg','.png','.webp']}:{})};
+      const handles = await window.showOpenFilePicker({multiple: true, types: [{description: kind === 'audio' ? 'Audio' : kind === 'visual' ? 'Videos and photos' : 'Video', accept}]});
       return {handles, files: await Promise.all(handles.map(handle => handle.getFile()))};
     },
     save(record) { return run('readwrite', store => store.put({...record, savedAt: Date.now()})); },

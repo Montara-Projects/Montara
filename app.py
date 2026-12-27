@@ -168,7 +168,7 @@ def create_montara_app(data_root: Path = DEFAULT_DATA, samples: bool = True):
     from mastering import register_mastering
     register_mastering(app, data_root, FIXTURES)
     from resumable_upload import register_resumable_upload
-    register_resumable_upload(app, data_root, classify_paths)
+    register_resumable_upload(app, data_root, lambda paths: classify_paths(paths, allow_still=True))
     from montara_ai import AIService
     app.extensions['montara_ai'] = AIService(data_root)
     app.static_folder = str(WEB)

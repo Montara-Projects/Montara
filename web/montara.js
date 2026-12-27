@@ -270,6 +270,7 @@ function todayName() {
 }
 
 const videos = () => state.platform === 'youtube' && $('#stageAudioOnly').checked ? [] : state.files.filter((f) => f.kind === "video" && f.usage !== "asset");
+const visuals = () => state.platform === "reel" ? state.files.filter(f => ["video","photo"].includes(f.kind) && f.usage !== "asset") : videos();
 const audioTracks = () => state.files.filter((f) => f.kind === "master" || f.kind === "songs");
 // Several audio files on Stage = separate instrument/mic tracks -> the mixer makes the master.
 const audioOnly = () => state.platform === "youtube" && videos().length === 0 && audioTracks().length > 0;
@@ -386,7 +387,7 @@ function resetFlow() {
   state.localProject = null;state.masterId=null;state.masterJob=null;state.masterStart=null;
   state.lastNativeJob=null;
   state.savedLocally = false;
-  range.start = 0; range.end = null;
+  range.start = 0; range.end = null; range.manual=false;
   state.platform = null;state.audioTask=null;state.syncExcluded.clear();state.automaticSyncReady=null;
   $('#stageAudioOnly').checked=false;$('#fullSessionOn').checked=false;chooseQuestion('root',false);
   state.files.forEach(releaseCameraAudioPreview);
@@ -464,7 +465,7 @@ $$("[data-drop]").forEach((drop) => {
   // Chrome/Edge: the system picker returns handles, so an interrupted upload can resume later.
   if (footageMemory.pickerAvailable) drop.querySelector(".drop-prompt")?.addEventListener("click", async (e) => {
     e.preventDefault();
-    try { const {files, handles} = await footageMemory.pick(drop.dataset.drop); addFiles(files, handles); }
+    try { const {files, handles} = await footageMemory.pick(drop.dataset.drop === "video" && state.platform === "reel" ? "visual" : drop.dataset.drop); addFiles(files, handles); }
     catch (error) { if (error.name !== "AbortError") toast(error.message, true); }
   });
 });
@@ -509,7 +510,7 @@ setInterval(()=>{
 },15000);
 
 // ---------- song range: choose the part of the song the video covers ----------
-const range = { start: 0, end: null, duration: 0 };
+const range = { start: 0, end: null, duration: 0, manual:false };
 let rangeSourcesList = [];
 // Store only bounded, temporary Companion video proxies for camera-audio
 // audition. Originals never enter this cache and it is never an export master.
@@ -594,12 +595,12 @@ function openSongRange() {
   select.hidden = rangeSourcesList.length < 2;
   $("#songRange .hint").textContent=rangeSourcesList[0]?.cameraEntry
     ? "Listen to audio embedded in the camera preview. This is not a Master and does not change your mix."
-    : state.platform==='reel' ? "Choose the part of your audio for this reel."
+    : state.platform==='reel' ? "Push finds a natural musical loop automatically. Select a range only to restrict the search."
     : "Play the song and mark where the video starts and ends.";
-  $("#rangeReset").textContent=state.platform==='reel' ? "First "+$("#reelDuration").value+" seconds" : "Whole song";
+  $("#rangeReset").textContent=state.platform==='reel' ? "Automatic loop" : "Whole song";
   const url = audioUrl(rangeSourcesList[Number(select.value)]);
   if ($("#rangeAudio").dataset.url !== url) {
-    if(range.savedSource!==rangeSourcesList[Number(select.value)]?.path){range.start=0;range.end=state.platform==='reel'?Number($('#reelDuration').value):null;}
+    if(range.savedSource!==rangeSourcesList[Number(select.value)]?.path){range.start=0;range.end=state.platform==='reel'?Number($('#reelDuration').value):null;range.manual=false;}
     range.duration=0;$("#rangeAudio").src=url;$("#rangeAudio").dataset.url=url;
   }
   drawRange();
@@ -618,10 +619,10 @@ $("#rangeTrack").addEventListener("change", () => {
   audio.src = url; audio.dataset.url = url;
   audio.addEventListener("loadedmetadata", () => { audio.currentTime = t; }, { once: true });
 });
-$("#rangeAudio").addEventListener("loadedmetadata", () => { range.duration = $("#rangeAudio").duration || 0; if(state.platform==='reel')range.end=Math.min(range.duration,range.start+Number($("#reelDuration").value));drawRange(); });
+$("#rangeAudio").addEventListener("loadedmetadata", () => { range.duration = $("#rangeAudio").duration || 0; if(state.platform==='reel' && !range.manual)range.end=Math.min(range.duration,range.start+Number($("#reelDuration").value));drawRange(); });
 $("#rangeAudio").addEventListener("timeupdate", drawRange);
 $("#rangeStart").addEventListener("click", () => {
-  range.start = $("#rangeAudio").currentTime || 0;
+  range.manual=true; range.start = $("#rangeAudio").currentTime || 0;
   if(state.platform==='reel')range.end=Math.min(range.duration||Infinity,range.start+Number($("#reelDuration").value));
   else if (range.end !== null && range.end <= range.start + 1) range.end = null;
   drawRange();
@@ -629,15 +630,15 @@ $("#rangeStart").addEventListener("click", () => {
 $("#rangeEnd").addEventListener("click", () => {
   const t = $("#rangeAudio").currentTime || 0;
   if (t <= range.start + 1) return toast("Mark the end after the start.", true);
-  range.end = t; drawRange();
+  range.manual=true; range.end = t; drawRange();
 });
-$("#rangeReset").addEventListener("click", () => { range.start = 0; range.end = state.platform==='reel'?Math.min(range.duration||Infinity,Number($("#reelDuration").value)):null; drawRange(); });
+$("#rangeReset").addEventListener("click", () => { range.manual=false; range.start = 0; range.end = state.platform==='reel'?Math.min(range.duration||Infinity,Number($("#reelDuration").value)):null; drawRange(); });
 $("#rangeBar").addEventListener("click", (e) => {
   const audio = $("#rangeAudio"), d = range.duration || audio.duration || 0, box = $("#rangeBar").getBoundingClientRect();
   if(d){
     const at=Math.max(0,Math.min(d,((e.clientX-box.left)/box.width)*d));
     if(state.platform==='reel'){
-      range.start=Math.min(at,Math.max(0,d-Number($('#reelDuration').value)));
+      range.manual=true;range.start=Math.min(at,Math.max(0,d-Number($('#reelDuration').value)));
       range.end=Math.min(d,range.start+Number($('#reelDuration').value));
       audio.currentTime=range.start;drawRange();
     }else audio.currentTime=at;
@@ -926,11 +927,11 @@ function upload(file, entry) {
       entry.kind = "error";
       entry.error = data.error?.message || "Upload failed";
     } else {
-      const found = ["videos", "master", "songs", "ignored"].map((kind) => [kind, (data[kind] || [])[0]]).find(([, item]) => item);
+      const found = ["videos", "photos", "master", "songs", "ignored"].map((kind) => [kind, (data[kind] || [])[0]]).find(([, item]) => item);
       if (found) {
-        entry.kind = found[0] === "videos" ? "video" : found[0];
+        entry.kind = found[0] === "videos" ? "video" : found[0] === "photos" ? (entry.memory?.platform === "reel" ? "photo" : "ignored") : found[0];
         entry.path = found[1].path;
-        entry.reason = found[1].reason || found[1].note;
+        entry.reason = entry.kind==="ignored" && found[0]==="photos" ? "Photos are available in Push." : found[1].reason || found[1].note;
         entry.projection = found[1].projection;
         entry.duration = Number(found[1].duration) || 0;
         entry.error = null; entry.diagnosis = null; entry.repairSourceId = null; entry.wholeFile = null;
@@ -954,10 +955,10 @@ async function uploadInParts(file, entry) {
   try {
     const extra = companionVideoFiles.has(file) && entry.original ? {video_preview:true,original:{name:entry.original.name,size:entry.original.size,fingerprint:entry.original.fingerprint}} : entry.manualOriginalUpload === file ? {original_video_consent:true} : /\.opus$/i.test(file.name) && entry.original ? {original: {name: entry.original.name, size: entry.original.size, fingerprint: entry.original.fingerprint}, compact_preview:(entry.memory?.platform || state.platform)==='youtube' && ((entry.memory?.task || state.audioTask)==='session' || state.files.some(f=>f.kind==='video'||/\.(mp4|mov|mkv|mts|m2ts|webm|avi|m4v)$/i.test(f.name)))} : {};
     const data = await sendResumableUpload(file, (progress, phase) => { entry.progress = progress; if(phase)entry.phase=phase; renderFiles(); }, id => {entry.uploadId = id; if (!entry.removed) remember(entry);}, () => entry.removed, extra, controller.signal);
-    const found = ['videos', 'master', 'songs', 'ignored'].map(kind => [kind, (data[kind] || [])[0]]).find(([, item]) => item);
+    const found = ['videos', 'photos', 'master', 'songs', 'ignored'].map(kind => [kind, (data[kind] || [])[0]]).find(([, item]) => item);
     if (!found) throw new Error('Not a usable media file');
-    entry.kind = found[0] === 'videos' ? 'video' : found[0];
-    entry.path = found[1].path; entry.reason = found[1].reason || found[1].note; entry.projection = found[1].projection;
+    entry.kind = found[0] === 'videos' ? 'video' : found[0] === 'photos' ? (entry.memory?.platform === 'reel' ? 'photo' : 'ignored') : found[0];
+    entry.path = found[1].path; entry.reason = entry.kind==="ignored" && found[0]==="photos" ? "Photos are available in Push." : found[1].reason || found[1].note; entry.projection = found[1].projection;
     entry.duration = Number(found[1].duration) || 0;
     entry.error = null; entry.diagnosis = null; entry.repairSourceId = null; entry.wholeFile = null;
     remember(entry);
@@ -970,7 +971,7 @@ async function uploadInParts(file, entry) {
   } finally { delete entry.uploadController; state.uploads -= 1; renderFiles(); }
 }
 
-const KIND_LABEL = { video: "VIDEO", master: "AUDIO", songs: "SONGS", ignored: "SKIPPED", uploading: "UPLOAD", error: "ERROR" };
+const KIND_LABEL = { photo: "PHOTO", video: "VIDEO", master: "AUDIO", songs: "SONGS", ignored: "SKIPPED", uploading: "UPLOAD", error: "ERROR" };
 const isAudioEntry = (f) => f.kind === "master" || f.kind === "songs" || (f.kind !== "video" && /\.(wav|mp3|m4a|aiff?|flac|ogg)$/i.test(f.name));
 function fileLabel(f) {
   if (f.kind === "video" && f.usage === "asset") return "ASSET";
@@ -1224,7 +1225,7 @@ document.addEventListener('click', event => {
   entry.uploadController?.abort();
   footageMemory.forget(entry.id);
   if (entry.xhr && entry.kind === 'uploading') entry.xhr.abort();
-  if (!entry.uploadController && entry.uploadId && entry.kind !== 'video' && entry.kind !== 'master' && entry.kind !== 'songs') {
+  if (!entry.uploadController && entry.uploadId && entry.kind !== 'video' && entry.kind !== 'photo' && entry.kind !== 'master' && entry.kind !== 'songs') {
     fetch(`/montara/uploads/${entry.uploadId}`, {method: 'DELETE'}).catch(() => {});
   }
   state.files = state.files.filter(f => f !== entry);
@@ -1252,10 +1253,13 @@ function renderFiles() {
     $("#videoFiles").innerHTML = state.files.filter((f) => !isAudioEntry(f)).map(fileRow).join("");
   const master = state.files.find((f) => f.kind === "master");
   let hint = "";
-  let ready = (videos().length > 0 || audioOnly()) && state.uploads === 0;
+  const visualInput=$('[data-drop="video"] input');
+  visualInput.accept=state.platform==="reel"?"video/*,.mov,.mp4,.mts,image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp":"video/*,.mov,.mp4,.mts";
+  let ready = (visuals().length > 0 || audioOnly()) && state.uploads === 0;
   if (mixerMode()) hint = `${audioTracks().length} separate tracks: Montara will mix them for you, then you can adjust every fader.`;
   else if (state.platform === "youtube" && !master) { hint = "Stage needs the master audio (one mixed track of the song) to sync every camera."; ready = false; }
   if (state.platform === "reel" && !master && videos().length > 1) hint = "Tip: add the song so the reel cuts on the music.";
+  if (state.platform === "reel" && visuals().some(f=>f.kind==="photo") && !master) {hint="Add an audio master for the photographs.";ready=false;}
   if (state.platform === "reel" && master) hint = "The reel uses your song master. Camera sound is muted.";
   if (state.platform === "reel" && state.files.some(f=>f.sample) && !master) { hint = "The example song master is missing. Reopen the example."; ready = false; }
   if (state.uploads) hint = state.platform === "youtube" && !state.audioTask ? "Files are preparing in the background. You can name the project and choose camera types now." : "Uploading…";
@@ -1366,7 +1370,7 @@ function inputs() {
   return {
     master: master?.path || "",
     songs: mixerMode() ? "" : state.files.find((f) => f.kind === "songs")?.path || "",
-    videos: videos().map((f) => f.path),
+    videos: visuals().map((f) => f.path),
   };
 }
 
@@ -1749,7 +1753,7 @@ async function afterCameras() {
   // reopen that plan instead of starting a new automatic edit.
   if(state.projectId){
     const project=await api('/project');
-    if(savedEditMatches(project,{platform:state.platform,start:range.start,end:range.end,
+    if(savedEditMatches(project,{platform:state.platform,start:range.start,end:state.platform==="reel"&&!range.manual?null:range.end,
       duration:Number($('#reelDuration').value),aspect:engineReelFormat(),
       ratio:reelFormat()==='mix'?$('#mixShare').value:'auto'})){
       const sync=await api('/artifacts/sync');
@@ -2846,7 +2850,7 @@ async function make() {
     project_id: state.projectId, page_id:pageWork.id, name, platform, ...data,
     reel_duration_sec: platform === "reel" ? Number($("#reelDuration").value) : undefined,
     trim_start_sec: ["youtube","reel"].includes(platform) && range.start > 0 ? range.start : undefined,
-    trim_end_sec: ["youtube","reel"].includes(platform) && range.end !== null ? range.end : undefined,
+    trim_end_sec: ["youtube","reel"].includes(platform) && range.end !== null && (platform!=="reel" || range.manual) ? range.end : undefined,
     reel_aspect: platform === "reel" ? engineReelFormat() : undefined,
     reel_mix_vertical_ratio: platform === "reel" ? (reelFormat() === "mix" ? $("#mixShare").value : "auto") : undefined,
   });
@@ -4502,7 +4506,7 @@ if(savedEdit?.project){
     const remembered=new Map(state.files.map(f=>[f.path,f]));
     const sourceAudio=state.files.filter(isAudioEntry);
     state.audioTask=savedEdit.audioTask || null;$('#stageAudioOnly').checked=!!state.audioTask;$('#fullSessionOn').checked=state.audioTask==='session';
-    const serverVideos=(project.inputs?.videos||[]).map(f=>({...f,id:crypto.randomUUID(),name:f.path.split('/').pop(),kind:'video',path:f.path,small:/\.small\.mp4$/i.test(f.path),...remembered.get(f.path)}));
+    const serverVideos=(project.inputs?.videos||[]).map(f=>({...f,id:crypto.randomUUID(),name:f.path.split('/').pop(),kind:f.media_kind==='photo'?'photo':'video',path:f.path,small:/\.small\.mp4$/i.test(f.path),...remembered.get(f.path)}));
     // Recover persisted, per-camera 360 POV names and geometry after a page
     // refresh. Server profiles store 'subject' as musician identity and 'label'
     // as the editable name shown to the person.
@@ -4531,7 +4535,7 @@ if(savedEdit?.project){
     for(const radio of $$('input[name=format]'))radio.checked=radio.value===savedFormat;
     if(wizard.reel_mix_vertical_ratio!==undefined)$('#mixShare').value=wizard.reel_mix_vertical_ratio;
     $('#mixShareRow').hidden=reelFormat()!=='mix';
-    if(wizard.audio_trim){range.start=Number(wizard.audio_trim.start_sec || 0);range.end=wizard.audio_trim.end_sec ?? null;range.savedSource=project.inputs?.master?.path;}
+    if(wizard.audio_trim){range.manual=Boolean(wizard.audio_trim.start_sec||wizard.audio_trim.end_sec);range.start=Number(wizard.audio_trim.start_sec || 0);range.end=wizard.audio_trim.end_sec ?? null;range.savedSource=project.inputs?.master?.path;}
     const savedSphereProfiles=project.settings?.spherical_landmarks_by_source || {};
     for(const camera of serverVideos){
       const profile=savedSphereProfiles[camera.path];

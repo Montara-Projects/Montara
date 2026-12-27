@@ -868,6 +868,15 @@ def native_owner_gateway_blueprint(
                                       if upstream_path == '/api/v1/wizard/draft' and isinstance(document,dict)
                                       else document)
                     completed_media(media_document)
+                    # Stills are verified by the ordinary Engine importer. Only
+                    # archive typed upload results, not arbitrary image paths
+                    # in metadata, and retain the existing Owner-root proof.
+                    if kind in ('upload-finish','upload-direct') and isinstance(document,dict):
+                        for item in document.get('photos') or []:
+                            if not isinstance(item,dict) or item.get('media_kind')!='photo':continue
+                            path=item.get('path')
+                            if isinstance(path,str) and path.startswith('/var/lib/') and re.search(r'\.(?:jpg|jpeg|png|webp)$',path,re.I):
+                                saved.append(path)
                 for start in range(0,len(saved),32):
                     media_worker(token,csrf,workspace.workspace_id,int(generation),'archive',list(dict.fromkeys(saved[start:start+32])))
             except Exception:

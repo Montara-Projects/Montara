@@ -2,54 +2,6 @@
 const packUI={doc:null,selected:'1',timer:null,busy:false,dirty:false,signature:'',range:null,inputKey:'',pending:Promise.resolve()};
 const packOption=document.createElement('div');packOption.id='pushPackOption';packOption.hidden=true;
 packOption.innerHTML='<label class="opt pack-option"><input id="pushPackOn" type="checkbox"><span><b>4 reels from one video</b><small>One internet link or one uploaded music video.</small></span></label><div id="pushPackLink" hidden><label>Video link<input id="pushPackURL" type="url" placeholder="https://…" autocomplete="off"></label><p class="hint">Paste a public video link, or drop one video below. Each reel stays editable.</p><button id="pushPackExample" type="button" class="link">Use the included internet example</button><p id="pushPackInputStatus" class="hint" role="status"></p><button id="pushPackResume" type="button" class="btn ghost small" hidden>Resume saved reel pack</button></div>';
-const packPhotoForm=document.createElement('form');
-packPhotoForm.id='packPhotoForm';packPhotoForm.hidden=true;
-packPhotoForm.innerHTML=`<fieldset><legend>Photo Reel · photographs and music</legend><p class="hint">Choose or drop your photographs and one song here. Nothing is uploaded until Create photo reel.</p>
-<label>Photos (JPG, PNG, WebP; up to 80)<input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple required></label>
-<label>Audio master<input name="audio" type="file" accept="audio/*,.wav,.mp3,.m4a,.aac,.flac,.ogg" required></label>
-<label>Photo speed<select name="photo_speed"><option value="normal">Normal · ~3 s</option><option value="fast">Fast · ~1.5 s</option><option value="slow">Slow · ~5 s</option></select></label>
-<label><input name="beat_sync" type="checkbox" checked> Change photos on the music beat</label>
-<label><input name="music_loop" type="checkbox" checked> Find a natural music loop (duration may adjust slightly)</label>
-<label><input name="conversation_loop" type="checkbox" checked> Repeat the photo sequence to reach the selected duration</label>
-<label>Story duration (seconds, 20–90)<input name="duration" type="number" min="20" max="90" value="20" required></label>
-<label><input name="voice_loop" type="checkbox"> Repeat a spoken audio fragment</label>
-<div id="packVoiceRange" hidden><label>Fragment start (seconds)<input name="conversation_anchor" type="number" min="0" step="0.1" value="0"></label><label>Fragment end (seconds)<input name="voice_end" type="number" min="0.3" step="0.1" value="3"></label></div>
-<button class="btn primary" type="submit">Create photo reel</button><button id="packPhotoResume" class="btn ghost small" type="button" hidden>Resume saved photo reel</button><p id="packPhotoStatus" class="hint" role="status"></p></fieldset>`;
-packOption.append(packPhotoForm);
-const a12PhotoMode=document.createElement('label');
-a12PhotoMode.style.display='block';
-a12PhotoMode.style.margin='12px 0';
-a12PhotoMode.innerHTML=
-    '<input type="checkbox" id="a12PhotoMode"> '+
-    'Photo Reel — photographs and music';
-packOption.prepend(a12PhotoMode);
-
-const a12PhotoEnabled=()=>
-    state.platform==='reel' &&
-    document.getElementById('a12PhotoMode').checked;
-
-
-packPhotoForm.elements.voice_loop.onchange=()=>{const voice=packPhotoForm.elements.voice_loop.checked;$('#packVoiceRange').hidden=!voice;packPhotoForm.elements.beat_sync.disabled=voice;packPhotoForm.elements.music_loop.disabled=voice;};
-packPhotoForm.onsubmit=async event=>{
- event.preventDefault();if(packUI.busy)return;
- const status=$('#packPhotoStatus');const photos=[...packPhotoForm.elements.photos.files];const audio=packPhotoForm.elements.audio.files[0];
- if(!photos.length||!audio)return;
- const repeat=packPhotoForm.elements.conversation_loop.checked;
- const seconds={fast:1.5,normal:3,slow:5}[packPhotoForm.elements.photo_speed.value];
- if(!repeat && (photos.length*seconds<20 || photos.length*seconds>90)){
-  status.textContent='Without repetition, the number of photos and photo speed must give 20–90 seconds. Enable Repeat the photo sequence to choose the duration.';
-  return;
- }
- packUI.busy=true;status.textContent='Preparing photographs and audio…';
- const data=new FormData(packPhotoForm);data.set('conversation_loop',String(packPhotoForm.elements.conversation_loop.checked));data.set('voice_loop',String(packPhotoForm.elements.voice_loop.checked));data.set('beat_sync',String(!packPhotoForm.elements.voice_loop.checked&&packPhotoForm.elements.beat_sync.checked));data.set('music_loop',String(!packPhotoForm.elements.voice_loop.checked&&packPhotoForm.elements.music_loop.checked));data.set('length',$('#reelDuration').value);data.set('format','9:16');
- try{
-  const response=await fetch('/montara/push/photo-stories/upload',{method:'POST',body:data});const result=await response.json();
-  if(!response.ok)throw new Error(result.error?.message||(typeof result.error==='string'?result.error:'Could not create photo story.'));
-  packUI.doc=result;packUI.selected='1';packUI.signature='';packUI.dirty=false;packUI.inputKey='photo-story:'+result.id;
-  sessionStorage.setItem('montara-push-pack',JSON.stringify({id:result.id,name:'Photo story',private_photo:true}));
-  show('pushPack');renderPack();pollPack();status.textContent='Photo story submitted.';
- }catch(error){status.textContent=error.message;}finally{packUI.busy=false;}
-};
 const nativeVideoDrop=$('[data-drop="video"]');nativeVideoDrop.before(packOption);
 const packScreen=document.createElement('section');packScreen.id='pushPack';packScreen.className='screen';packScreen.hidden=true;
 packScreen.innerHTML='<p class="eyebrow">PUSH · FOUR REELS</p><h2>One video. Four reels.</h2><p id="packStatus" class="lead small" role="status"></p><div id="packReview" hidden><div class="show-review-layout"><div><div class="show-player pack-player" id="packPlayer"><canvas id="packBackground" aria-hidden="true" width="160" height="90" hidden></canvas><video id="packVideo" controls playsinline preload="metadata"></video><div class="pack-caption-layer"><span id="packCaption" class="show-preview-caption"></span></div></div><div class="actions"><button id="packPlay" class="btn ghost small" type="button">Play this reel</button><button id="packAdjustFrame" class="btn ghost small" type="button">Adjust frame</button><span id="packNow" class="hint"></span></div></div><div><label>Layout<select id="packLayout"><option value="9:16">Vertical</option><option value="16:9">Horizontal</option><option value="mix">Mix</option><option value="mix_vertical_horizontal">Mix alternate</option></select></label><label id="packMixShareRow" hidden>Vertical / horizontal<select id="packMixShare"><option value="auto">Automatic</option><option value="0.75">75% vertical · 25% horizontal</option><option value="0.5">50% vertical · 50% horizontal</option><option value="0.25">25% vertical · 75% horizontal</option></select></label><div id="packChoices" class="pack-choices"></div><p class="hint">Select a reel to review it. Tick the reels you want to export.</p><p class="hint">Move the edges on the timeline. Right-click a reel to adjust its frame.</p></div></div><div id="packTimeline" class="show-editor-timeline"></div><p class="hint">Drag a region to move it; drag either edge to trim. No render runs while you edit.</p><div id="packCaptionEditor"><div class="actions"><label><input id="packCaptionsOn" type="checkbox"> Captions on this reel</label><label>Style<select id="packCaptionStyle"><option value="clean">Clean</option><option value="bold">Bold</option><option value="glow">Yellow glow</option><option value="words">Word by word</option></select></label><button id="packSyncWords" class="btn ghost small" type="button">Sync words to voice</button><button id="packUseDetected" class="btn ghost small" type="button" hidden>Replace with detected lyrics</button><button id="packReadLyrics" class="btn ghost small" type="button">Read lyrics again</button></div><p id="packLyricsStatus" class="hint" role="status"></p><div id="packCues"></div><div class="actions"><button id="packAddCue" class="btn ghost small" type="button">Add caption</button><button id="packSaveCaptions" class="btn ghost small" type="button">Save captions</button></div></div><div class="actions"><button id="packExport" class="btn primary" type="button">Export selected reels</button></div><div id="packDownloads" aria-live="polite"></div></div><div class="actions"><button id="packBack" class="btn ghost" type="button">Back to video</button><p id="packError" class="hint" role="status"></p></div>';
@@ -67,91 +19,36 @@ const packApi=(path,body,method)=>{
 };
 function packInput(){
   packOption.hidden=state.platform!=='reel';
-const on=packEnabled();
-const photo=a12PhotoEnabled();
-nativeVideoDrop.hidden=photo;
-document.getElementById('pushPackOn').disabled=photo;
-$('#pushPackLink').hidden=!on || photo;packPhotoForm.hidden=!a12PhotoEnabled();$('#pushPackResume').hidden=!sessionStorage.getItem('montara-push-pack');
+  const photoPresent=state.platform==='reel' && state.files.some(f=>f.kind==='photo'||/\.(jpe?g|png|webp)$/i.test(f.name));
+  if(photoPresent)$('#pushPackOn').checked=false;
+  $('#pushPackOn').disabled=photoPresent;
+  const on=packEnabled();
+  $('#pushPackLink').hidden=!on;
+  $('#pushPackResume').hidden=!sessionStorage.getItem('montara-push-pack');
   if(on && state.files.length && state.files.every(f=>f.sample)){const next=$('#pushPackURL').value.trim()?[]:[videos()[0]].filter(Boolean);if(state.files.length!==next.length){state.files=next;$('#sampleNote').hidden=!next.length;packNativeFiles();}}
-  $('[data-drop="audio"]').closest('.box').hidden=on || photo;$('#footage .branding').hidden=on || !!state.audioTask;
-  nativeVideoDrop.querySelector('strong').textContent=on?'Drop one music video':'Drop your videos';
-  nativeVideoDrop.querySelector('span').textContent=on?'One video, with the song in its audio track.':'Every camera of the performance: phone, camera, 360. They don’t need to start together.';
-  let savedPhoto=false;try{savedPhoto=JSON.parse(sessionStorage.getItem('montara-push-pack'))?.private_photo===true;}catch{}
-  $('#packPhotoResume').hidden=!photo||!savedPhoto;
-  if(photo){$('#continueFootage').disabled=true;$('#modeLabel').textContent='Photo Reel';$('#footage .small-note').hidden=true;}else if(state.platform==='reel'){$('#modeLabel').textContent='Push';$('#footage .small-note').textContent='For photographs, choose Photo Reel above or drop them here.';}
+  $('[data-drop="audio"]').closest('.box').hidden=on;$('#footage .branding').hidden=on || !!state.audioTask;
+  nativeVideoDrop.querySelector('strong').textContent=on?'Drop one music video':state.platform==='reel'?'Drop your videos and photos':'Drop your videos';
+  nativeVideoDrop.querySelector('span').textContent=on?'One video, with the song in its audio track.':state.platform==='reel'?'Videos, JPG, PNG or WebP in the same reel.':'Every camera of the performance: phone, camera, 360. They don’t need to start together.';
+  if(state.platform==='reel'){$('#modeLabel').textContent='Push';$('#footage .small-note').textContent='Use videos, photos or both. Add your song below.';}
   if(on){const ready=!!$('#pushPackURL').value.trim() || videos().length===1;$('#continueFootage').disabled=state.uploads>0 || !ready;$('#pushPackInputStatus').textContent=state.uploads?'Uploading your video…':videos().length>1?'Choose a single video for the four-reel pack.':'';}
+  // Only a saved legacy pack uses this resume route; new photo media uses standard Push.
+  const resume=$('#pushPackResume');
+  resume.hidden=!sessionStorage.getItem('montara-push-pack');
+  if(!on)packOption.append(resume);else $('#pushPackLink').append(resume);
 }
-
-function setPhotoMode(enabled){
-    $('#a12PhotoMode').checked=enabled;
-    if(enabled)$('#pushPackOn').checked=false;
-    renderFiles();
-}
-$('#a12PhotoMode').onchange=()=>setPhotoMode($('#a12PhotoMode').checked);
-
-// A first-class entry beside Stage, Push and Show. The native platform
-// remains reel, so the existing private workspace/route contract is unchanged.
-const pushModeCard=$('#videoChoices [data-platform="reel"]');
-const photoModeCard=document.createElement('button');
-photoModeCard.type='button';photoModeCard.className='mode';photoModeCard.id='photoReelMode';
-photoModeCard.innerHTML='<h3>Photo Reel</h3><small class="mode-hint">Photographs and music, in a vertical reel.</small>';
-pushModeCard.after(photoModeCard);
-let enteringPhotoMode=false;
-pushModeCard.addEventListener('click',()=>{if(!enteringPhotoMode)$('#a12PhotoMode').checked=false;},true);
-photoModeCard.onclick=()=>{
-    enteringPhotoMode=true;
-    try{pushModeCard.click();}
-    finally{enteringPhotoMode=false;}
-    if(state.platform==='reel' && !$('#footage').hidden)setPhotoMode(true);
-};
-
-const photoCandidate=file=>!photoAudio(file)&&(/^image\//i.test(file.type||'')||/\.(jpe?g|png|webp|heic|heif|gif|bmp|tiff?|avif|dng)$/i.test(file.name||''));
-const photoAccepted=file=>/\.(jpe?g|png|webp)$/i.test(file.name||'');
-const photoAudio=file=>/\.(wav|mp3|m4a|aac|flac|ogg)$/i.test(file.name||'');
-function stagePhotoFiles(files){
-    const photographs=files.filter(photoCandidate);
-    const music=files.filter(photoAudio);
-    if(photographs.some(f=>!photoAccepted(f)) || files.some(f=>!photoCandidate(f)&&!photoAudio(f))){
-        toast('Photo Reel accepts JPG, PNG, WebP and one supported audio file. Convert other images first.',true);return;
-    }
-    if(music.length>1){toast('Choose exactly one song for the Photo Reel.',true);return;}
-    const combined=[...packPhotoForm.elements.photos.files,...photographs];
-    const unique=[...new Map(combined.map(f=>[JSON.stringify([f.name,f.size,f.lastModified]),f])).values()];
-    if(unique.length>80){toast('Photo Reel accepts up to 80 photographs.',true);return;}
-    if(unique.some(f=>f.size>10*1024*1024||!f.size)||music.some(f=>f.size>40*1024*1024||!f.size)){
-        toast('Photographs must be under 10 MiB and audio under 40 MiB.',true);return;
-    }
-    const audio=music[0]||packPhotoForm.elements.audio.files[0];
-    if(unique.reduce((n,f)=>n+f.size,0)+(audio?.size||0)>=80*1024*1024){
-        toast('The total Photo Reel upload must be under 80 MiB.',true);return;
-    }
-    if(photographs.length){const transfer=new DataTransfer();for(const f of unique)transfer.items.add(f);packPhotoForm.elements.photos.files=transfer.files;}
-    if(music.length){const transfer=new DataTransfer();transfer.items.add(music[0]);packPhotoForm.elements.audio.files=transfer.files;}
-    $('#packPhotoStatus').textContent=unique.length+' photographs selected'+(audio?' · '+audio.name:' · choose your song')+'.';
-}
-packPhotoForm.addEventListener('dragover',e=>e.preventDefault());
-packPhotoForm.addEventListener('drop',e=>{e.preventDefault();e.stopPropagation();stagePhotoFiles([...e.dataTransfer.files]);});
-
 const packNativeFiles=renderFiles;renderFiles=function(){packNativeFiles();packInput();};
 const packNativeShow=show;show=function(id){if(id!=='pushPack'){$('#packVideo').pause();clearTimeout(packUI.timer);}packNativeShow(id);packInput();};
 const packNativeAdd=addFiles;
 addFiles=function(files,handles){
-    const incoming=[...files];
-    if(state.platform==='reel' && (a12PhotoEnabled() || incoming.some(photoCandidate))){
-        setPhotoMode(true);
-        stagePhotoFiles(incoming);
-        return;
-    }
-    if(incoming.some(photoCandidate)){
-        toast('Photographs belong in Photo Reel. Choose Video → Photo Reel.',true);
-        return;
-    }
-if(packEnabled()){if(rejectRaw360(files))return;if(incoming.some(photoAudio))return toast('For a photo reel, select Photo Reel and add photographs plus your audio master.',true);if(files.length!==1 || !montaraCompanion.isVideo(files[0]))return toast('Choose one music video for this pack.',true);$('#pushPackURL').value='';state.files=[];$('#sampleNote').hidden=true;packUI.doc=null;}packNativeAdd(files,handles);};
+ const incoming=[...files];
+ if(packEnabled()&&incoming.some(f=>/\.(jpe?g|png|webp)$/i.test(f.name)))$('#pushPackOn').checked=false;
+ if(packEnabled()){if(rejectRaw360(files))return;if(incoming.length!==1 || !montaraCompanion.isVideo(incoming[0]))return toast('Choose one music video for this pack.',true);$('#pushPackURL').value='';state.files=[];$('#sampleNote').hidden=true;packUI.doc=null;}
+ return packNativeAdd(files,handles);
+};
 $('#pushPackOn').onchange=()=>{if(packEnabled() && state.files.every(f=>f.sample)){const first=videos()[0];state.files=first?[first]:[];}renderFiles();if(!packEnabled() && !state.files.length)loadSamples().catch(console.warn);};
 $('#pushPackURL').oninput=()=>{packUI.doc=null;renderFiles();};
 const packNativeRegister=registerProject;
 registerProject=async function(...args){
-  if(a12PhotoEnabled())return toast('Use Create photo reel to import photos and music.',true);
   if(!packEnabled())return packNativeRegister(...args);
   const url=$('#pushPackURL').value.trim();if(!url && videos().length!==1)return toast('Choose one video or paste one link.',true);
   const inputKey=JSON.stringify([url || videos()[0].path,$('#reelDuration').value,reelFormat(),$('#mixShare').value]);
@@ -262,7 +159,6 @@ $('#packReadLyrics').onclick=async()=>{try{await packUI.pending;packUI.doc=await
 $('#packExport').onclick=async()=>{if(packUI.dirty)return toast('Save your captions before exporting.',true);try{await packUI.pending;packUI.doc=await packApi('/'+packUI.doc.id+'/export',{ids:packUI.doc.reels.filter(r=>r.selected).map(r=>r.id)});renderPack();pollPack();}catch(error){$('#packError').textContent=error.message;}};
 $('#packBack').onclick=()=>{show('footage');};
 
-$('#packPhotoResume').onclick=()=>$('#pushPackResume').onclick();
 $('#pushPackResume').onclick=async()=>{try{const saved=JSON.parse(sessionStorage.getItem('montara-push-pack'));packUI.doc=await packApi('/'+saved.id);packUI.selected='1';$('#pushPackURL').value=saved.url || '';if(saved.source)state.files=[{id:crypto.randomUUID(),name:saved.name,kind:'video',path:saved.source,sample:false}];$('#reelDuration').value=packUI.doc.length;const format=document.querySelector(`input[name=format][value="${packUI.doc.format}"]`);if(format)format.checked=true;packUI.inputKey=JSON.stringify([saved.url || saved.source,$('#reelDuration').value,reelFormat(),$('#mixShare').value]);packUI.signature='';packUI.dirty=false;show('pushPack');renderPack();pollPack();}catch(error){toast(error.message,true);}};
 document.addEventListener('DOMContentLoaded',async()=>{
   const id=new URLSearchParams(location.search).get('push_pack');if(!id || !/^[0-9a-f]{32}$/.test(id))return;

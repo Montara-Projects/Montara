@@ -210,6 +210,11 @@ class PrivateR2S3Storage:
         if path.suffix.lower() in self._MEDIA_SUFFIXES:
             return True
         parts=path.relative_to(self._root).parts
+        # WebP is admitted only as an uploaded still or legacy Photo Reel input.
+        if path.suffix.lower()=='.webp' and (
+            (len(parts)==2 and parts[0]=='WizardUploads') or
+            (len(parts)==3 and parts[0]=='Uploads' and re.fullmatch(r'[a-f0-9]{32}',parts[1]))):
+            return not path.exists() or path.stat().st_size<=10*1024**2
         if len(parts)<3 or parts[0]!='PushPacks' or not re.fullmatch(r'[a-f0-9]{32}',parts[1]):
             return False
         if len(parts)==3 and parts[2]=='pack.json':
