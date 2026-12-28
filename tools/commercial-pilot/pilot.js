@@ -2,7 +2,7 @@
 (async()=>{
  const res=await fetch('/montara/pilot/account',{cache:'no-store'});if(!res.ok)return;
  const a=await res.json(); const btn=document.createElement('button');btn.className='btn ghost small';btn.id='pilotAccount';btn.textContent=a.name+' · '+a.plan.name;
- const top=document.querySelector('header.top');top.insertBefore(btn,document.getElementById('newVideo'));
+ document.body.append(btn);
  const badge=document.createElement('div');badge.id='pilotQueueBanner';badge.hidden=true;badge.setAttribute('role','status');document.body.append(badge);
  const dialog=document.createElement('dialog');dialog.id='pilotDialog';dialog.className='pilot-dialog';document.body.append(dialog);
  const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
