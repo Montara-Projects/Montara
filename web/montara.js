@@ -653,13 +653,13 @@ const isCompanionDesktop = !/Android|iPhone|iPad/.test(navigator.userAgent) &&
 const companionPlatform = isDesktopMac ? 'mac' : isDesktopWindows ? 'windows' : null;
 async function configureCompanionDownload(link, status, update=false){
   if(!link || !status || !companionPlatform)return;
-  const base='/companion/download/'+companionPlatform;
+  const base='/urano/v1/companion/download/'+companionPlatform;
   const label=(update?'Update':'Download')+' Companion for '+(isDesktopMac?'Mac':'Windows');
   link.textContent=label;link.href=base;link.hidden=true;
   link.removeAttribute('download'); // server supplies verified attachment filename
   status.textContent='Checking compatible installers…';
   try{
-    const response=await fetch('/companion/releases',{cache:'no-store'});
+    const response=await fetch('/urano/v1/companion/releases',{cache:'no-store'});
     if(!response.ok)throw Error('catalog unavailable');
     const catalog=await response.json();
     const platform=isDesktopMac?'macos':'windows';

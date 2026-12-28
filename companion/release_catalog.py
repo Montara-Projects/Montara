@@ -81,11 +81,11 @@ def companion_releases_blueprint(installer_root: str | Path,
     """Attach separately to a trusted app; no installer published by default."""
     root = Path(installer_root)
     bp = Blueprint("montara_companion_distribution" if stable else "montara_companion_verified_releases", __name__,
-                   url_prefix="/companion" if stable else "/montara/companion/releases")
+                   url_prefix="/urano/v1/companion" if stable else "/montara/companion/releases")
     def download_url(entry):
         if stable:
             platform="mac" if entry["os"]=="macos" else "windows"
-            return f"/companion/download/{platform}?arch={entry['arch']}"
+            return f"/urano/v1/companion/download/{platform}?arch={entry['arch']}"
         return f"/montara/companion/releases/download?os={entry['os']}&arch={entry['arch']}"
 
     def catalog():

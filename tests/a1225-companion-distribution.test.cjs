@@ -9,8 +9,8 @@ function run(ua,arch,entries){
  vm.createContext(context);vm.runInContext(helper+';globalThis.configure=configureCompanionDownload;globalThis.platform=companionPlatform;',context);
  return {status,link,context};
 }
-const mac={os:'macos',arch:'arm64',download:'/companion/download/mac?arch=arm64'};
-const win={os:'windows',arch:'x64',download:'/companion/download/windows?arch=x64'};
+const mac={os:'macos',arch:'arm64',download:'/urano/v1/companion/download/mac?arch=arm64'};
+const win={os:'windows',arch:'x64',download:'/urano/v1/companion/download/windows?arch=x64'};
 test('Mac and Windows use only stable verified same-origin paths',async()=>{
  for(const [ua,arch,entry] of [['Macintosh','arm',mac],['Windows NT 10.0','x86',win]]){
   const t=run(ua,arch,[mac,win]);await t.context.configure(t.link,t.status);

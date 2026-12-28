@@ -34,7 +34,7 @@ internal static class UpdateDiscovery
             parsed.Port != 443 ||
             !string.IsNullOrEmpty(parsed.Query) ||
             !string.IsNullOrEmpty(parsed.Fragment) ||
-            parsed.AbsolutePath != "/montara/companion/releases" ||
+            (parsed.AbsolutePath != "/montara/companion/releases" && parsed.AbsolutePath != "/urano/v1/companion/releases") ||
             !new[] { "montara-owner-h4.memoriainvalida001.workers.dev",
                     "montara-lab-jm.memoriainvalida001.workers.dev",
                     "montara-main.memoriainvalida001.workers.dev",
@@ -83,7 +83,8 @@ internal static class UpdateDiscovery
                 !Regex.IsMatch(sha.GetString() ?? "", "^[a-f0-9]{64}$") ||
                 !entry.TryGetProperty("download", out var download) ||
                 download.ValueKind != JsonValueKind.String ||
-                download.GetString() != $"/montara/companion/releases/download?os=windows&arch={arch}")
+                (download.GetString() != $"/montara/companion/releases/download?os=windows&arch={arch}" &&
+                 download.GetString() != $"/urano/v1/companion/download/windows?arch={arch}"))
                 continue;
             if (latest is null || version > latest)
                 latest = version;

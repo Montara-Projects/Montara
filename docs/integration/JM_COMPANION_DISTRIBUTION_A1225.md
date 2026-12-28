@@ -2,7 +2,7 @@
 
 Based on FER I5a #223, I5b #224/#231/#238, reviewed exact origins #288, PRD #387, and modular Core ADR #415. One service and one protocol, two native installers, renderer runtime selected by origin and actual Engine identity. No provider or Owner worker dependency for distribution.
 
-- Stable public routes: GET /companion/releases; GET /companion/download/mac?arch=x64|arm64; GET /companion/download/windows?arch=x64|arm64.
+- Stable public routes: GET /urano/v1/companion/releases; GET /urano/v1/companion/download/mac?arch=x64|arm64; GET /urano/v1/companion/download/windows?arch=x64|arm64.
 - Older read-only feed /montara/companion/releases remains compatible.
 - In Owner, release storage is operator-controlled, default /opt/montara/companion-releases/<compatible-renderer-sha>/. Manifest schema 1 must match the renderer. Only signed Windows / signed and notarized macOS packages may be enrolled, after independent signature validation. The server additionally checks SHA256. Never grant the portal write access to release storage.
 - Browser detects OS, uses high entropy architecture only when available; otherwise offers explicit processor choices. No fake download link if a verified package is absent.
