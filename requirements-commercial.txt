@@ -1,0 +1,2 @@
+# Optional official Stripe SDK; not installed by default in Engine or Owner.
+stripe==14.4.2

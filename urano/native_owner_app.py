@@ -33,7 +33,8 @@ def create_native_owner_api(private_dir: Path, *, settings: OIDCSettings,
                             connect_worker=None,
                             media_worker=None,
                             private_media_root=None,
-                            private_preview_limit_mib: int = 256) -> Flask:
+                            private_preview_limit_mib: int = 256,
+                            commercial_billing=None) -> Flask:
     root=Path(private_dir)
     if root.is_symlink() or not root.is_dir():
         raise ValueError("Existing private Owner SQLite directory required")
@@ -73,6 +74,10 @@ def create_native_owner_api(private_dir: Path, *, settings: OIDCSettings,
     # deployment-controlled release directory and renderer pin are consulted.
     from urano.companion_distribution import install_companion_distribution
     install_companion_distribution(app)
+
+    if commercial_billing is not None:
+        from urano.commercial import commercial_blueprint
+        app.register_blueprint(commercial_blueprint(sessions, origin, commercial_billing))
 
     @app.post("/urano/v1/session/refresh")
     def refresh_csrf():
