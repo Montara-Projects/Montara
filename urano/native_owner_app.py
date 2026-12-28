@@ -69,6 +69,11 @@ def create_native_owner_api(private_dir: Path, *, settings: OIDCSettings,
         sessions,registry,https_origin=origin,
         private_preview_limit_mib=private_preview_limit_mib,**bridge))
 
+    # Module is independent of Owner, Worker and session storage. Only a
+    # deployment-controlled release directory and renderer pin are consulted.
+    from urano.companion_distribution import install_companion_distribution
+    install_companion_distribution(app)
+
     @app.post("/urano/v1/session/refresh")
     def refresh_csrf():
         if (request.host_url.rstrip("/")!=origin

@@ -349,6 +349,14 @@ def create_montara_app(data_root: Path = DEFAULT_DATA, samples: bool = True):
         data_root / "Installers", _current_companion_engine_sha,
     ))
 
+    def _current_companion_renderer_sha():
+        from renderer_compatibility import native_renderer_revision
+        return native_renderer_revision(ENGINE,_current_companion_engine_sha())
+
+    app.register_blueprint(companion_releases_blueprint(
+        data_root / "Installers", _current_companion_renderer_sha, stable=True,
+    ))
+
     _initialize_branding(data_root)
 
     @app.get("/montara/samples")

@@ -645,10 +645,46 @@ $("#rangeBar").addEventListener("click", (e) => {
   }
 });
 
-// ---------- companion: offer it on a Mac, notice when it starts ----------
+// ---------- companion: one connection and distribution contract ----------
 const isDesktopMac = /Macintosh|Mac OS X/.test(navigator.userAgent) && !/iPhone|iPad/.test(navigator.userAgent) && navigator.maxTouchPoints < 2;
+const isDesktopWindows = /Windows NT/.test(navigator.userAgent) && !/Windows Phone/.test(navigator.userAgent);
 const isCompanionDesktop = !/Android|iPhone|iPad/.test(navigator.userAgent) &&
   !(/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const companionPlatform = isDesktopMac ? 'mac' : isDesktopWindows ? 'windows' : null;
+async function configureCompanionDownload(link, status, update=false){
+  if(!link || !status || !companionPlatform)return;
+  const base='/companion/download/'+companionPlatform;
+  const label=(update?'Update':'Download')+' Companion for '+(isDesktopMac?'Mac':'Windows');
+  link.textContent=label;link.href=base;link.hidden=true;
+  link.removeAttribute('download'); // server supplies verified attachment filename
+  status.textContent='Checking compatible installers…';
+  try{
+    const response=await fetch('/companion/releases',{cache:'no-store'});
+    if(!response.ok)throw Error('catalog unavailable');
+    const catalog=await response.json();
+    const platform=isDesktopMac?'macos':'windows';
+    const entries=(Array.isArray(catalog.releases)?catalog.releases:[]).filter(e=>e.os===platform && ['x64','arm64'].includes(e.arch) && e.download===base+'?arch='+e.arch);
+    if(!entries.length){
+      link.hidden=true;status.textContent='A verified installer for this computer has not been published yet. If already installed, open Companion and press Connect.';
+      return;
+    }
+    let arch=null;
+    try{
+      const hints=await navigator.userAgentData?.getHighEntropyValues(['architecture','bitness']);
+      if(hints?.architecture==='arm' && hints.bitness==='64')arch='arm64';
+      if(hints?.architecture==='x86' && hints.bitness==='64')arch='x64';
+    }catch{}
+    const selected=entries.find(e=>e.arch===arch);
+    if(arch && !selected){link.hidden=true;status.textContent='No verified installer for your processor is published yet.';return;}
+    if(selected){link.href=selected.download;link.hidden=false;status.textContent='Open the verified installer to install or update Companion.';return;}
+    link.hidden=true;status.textContent='Choose your processor: ';
+    entries.forEach(e=>{
+      const choice=document.createElement('a');
+      choice.className='link';choice.href=e.download;choice.textContent=e.arch==='arm64'?'ARM64 / Apple Silicon':'x64 / Intel or AMD';
+      status.append(choice,document.createTextNode('  '));
+    });
+  }catch{link.hidden=true;status.textContent='Companion installer catalog is unavailable. Try again later.';}
+}
 let companionWatch = null;
 function ensureCompanionConnectButton() {
   const offer = $('#companionOffer');
@@ -695,7 +731,13 @@ async function watchCompanion() {
         : connection === 'unverified'
           ? 'Companion has not been verified. Press Connect Companion to check local access.'
           : 'Cannot reach Companion. It may be stopped or local access may be blocked. Open Companion and check this site’s local network permission.';
-  $('#companionOffer').hidden = Boolean(info) || !isDesktopMac || state.platform === 'show';
+  const needsInstaller=!info || connection==='incompatible';
+  $('#companionOffer').hidden = !needsInstaller || !companionPlatform || state.platform === 'show';
+  if(!$('#companionOffer').hidden && !watchCompanion.installerChecked){
+    watchCompanion.installerChecked=true;
+    void configureCompanionDownload($('#companionDownload'),$('#companionInstallerStatus'),Boolean(info));
+  }
+  if(!needsInstaller)watchCompanion.installerChecked=false;
   if (!info && isCompanionDesktop && state.platform !== 'show') ensureCompanionConnectButton();
   const connect = $('#companionConnect');
   if (connect) connect.hidden = Boolean(info) || !isCompanionDesktop || state.platform === 'show';
@@ -4467,11 +4509,9 @@ function fail(error) {
   recovery.hidden = !error.companion;
   if (error.companion) {
     const download = $("#companionRecoveryDownload");
-    download.hidden = !isDesktopMac;
-    download.textContent = error.companion.needsUpdate ? "Update Companion (.pkg)" : "Install Companion (.pkg)";
-    $("#companionRecoveryHelp").textContent = isDesktopMac
-      ? "Open the downloaded .pkg using macOS Installer. Do not interrupt active local renders. This testing installer is not yet Apple-notarized."
-      : "Ask your Montara administrator for the matching video renderer for this computer.";
+    download.hidden = !companionPlatform;
+    $("#companionRecoveryHelp").textContent = "Open Companion and check the connection.";
+    if(companionPlatform)void configureCompanionDownload(download,$("#companionRecoveryHelp"),error.companion.needsUpdate);
     $("#companionRecoveryRetry").onclick = error.companion.retry;
   }
   show("failed");

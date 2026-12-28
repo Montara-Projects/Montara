@@ -35,8 +35,10 @@ internal static class UpdateDiscovery
             !string.IsNullOrEmpty(parsed.Query) ||
             !string.IsNullOrEmpty(parsed.Fragment) ||
             parsed.AbsolutePath != "/montara/companion/releases" ||
-            !string.Equals(parsed.Host, "montara-owner-h4.memoriainvalida001.workers.dev",
-                           StringComparison.OrdinalIgnoreCase))
+            !new[] { "montara-owner-h4.memoriainvalida001.workers.dev",
+                    "montara-lab-jm.memoriainvalida001.workers.dev",
+                    "montara-main.memoriainvalida001.workers.dev",
+                    "montara-lab-fer.memoriainvalida001.workers.dev" }.Contains(parsed.Host,StringComparer.OrdinalIgnoreCase))
             return false;
         endpoint = parsed;
         return true;

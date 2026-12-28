@@ -18,6 +18,18 @@
       <_Parameter2>$(MontaraUpdateFeedUrl)</_Parameter2>
     </AssemblyAttribute>
   </ItemGroup>
+  <ItemGroup Condition="'$(MontaraWebsiteUrl)' != ''">
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>MontaraWebsiteUrl</_Parameter1>
+      <_Parameter2>$(MontaraWebsiteUrl)</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+  <ItemGroup Condition="'$(MontaraExpectedEngine)' != ''">
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>MontaraExpectedEngine</_Parameter1>
+      <_Parameter2>$(MontaraExpectedEngine)</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
   <ItemGroup>
     <Content Include="../local_video.py" Link="render-patch/local_video.py"
              CopyToOutputDirectory="PreserveNewest"

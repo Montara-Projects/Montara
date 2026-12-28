@@ -29,7 +29,7 @@ _MAX_MANIFEST_BYTES = 64 * 1024
 
 def _read_verified_releases(root: Path, engine: str) -> list[dict]:
     """Fail closed on malformed or unverified entries. Never accept URL/paths."""
-    if not _SHA.fullmatch(engine):
+    if root.is_symlink() or not _SHA.fullmatch(engine):
         return []
     manifest = root / "companion-releases.json"
     if manifest.is_symlink() or not manifest.is_file() or manifest.stat().st_size > _MAX_MANIFEST_BYTES:
@@ -49,6 +49,8 @@ def _read_verified_releases(root: Path, engine: str) -> list[dict]:
         if not isinstance(entry, dict):
             continue
         os_name, arch = entry.get("os"), entry.get("arch")
+        if not isinstance(os_name,str) or not isinstance(arch,str):
+            continue
         key = (os_name, arch)
         filename = entry.get("filename")
         digest = entry.get("sha256")
@@ -75,11 +77,16 @@ def _read_verified_releases(root: Path, engine: str) -> list[dict]:
 
 
 def companion_releases_blueprint(installer_root: str | Path,
-                                 engine_sha: Callable[[], str]) -> Blueprint:
+                                 engine_sha: Callable[[], str], *, stable=False, engine_scoped=False) -> Blueprint:
     """Attach separately to a trusted app; no installer published by default."""
     root = Path(installer_root)
-    bp = Blueprint("montara_companion_verified_releases", __name__,
-                   url_prefix="/montara/companion/releases")
+    bp = Blueprint("montara_companion_distribution" if stable else "montara_companion_verified_releases", __name__,
+                   url_prefix="/companion" if stable else "/montara/companion/releases")
+    def download_url(entry):
+        if stable:
+            platform="mac" if entry["os"]=="macos" else "windows"
+            return f"/companion/download/{platform}?arch={entry['arch']}"
+        return f"/montara/companion/releases/download?os={entry['os']}&arch={entry['arch']}"
 
     def catalog():
         try:
@@ -88,9 +95,9 @@ def companion_releases_blueprint(installer_root: str | Path,
             return None, []
         if not isinstance(engine, str) or not _SHA.fullmatch(engine):
             return None, []
-        return engine, _read_verified_releases(root, engine)
+        return engine, _read_verified_releases(root / engine if engine_scoped else root, engine)
 
-    @bp.get("")
+    @bp.get("/releases" if stable else "")
     def list_releases():
         engine, entries = catalog()
         if engine is None:
@@ -98,19 +105,31 @@ def companion_releases_blueprint(installer_root: str | Path,
         # No filesystem paths or unapproved QA artifacts exposed to the browser.
         return jsonify(engine=engine, releases=[
             {k: e[k] for k in ("os", "arch", "version", "sha256")}
-            | {"download": f"/montara/companion/releases/download?os={e['os']}&arch={e['arch']}"}
+            | {"download": download_url(e)}
             for e in entries
         ], available=bool(entries)), 200
 
-    @bp.get("/download")
-    def download_release():
-        os_name, arch = request.args.get("os", ""), request.args.get("arch", "")
-        if (os_name, arch) not in _PLATFORMS:
+    @bp.get("/download/<platform>" if stable else "/download")
+    def download_release(platform=None):
+        arch=request.args.get("arch", "")
+        if stable:
+            os_name={"mac":"macos","windows":"windows"}.get(platform)
+            if not os_name or set(request.args)-{"arch"} or len(request.args.getlist("arch"))>1:
+                return jsonify(error="Unsupported Companion platform"),400
+        else:
+            os_name=request.args.get("os","")
+        if arch and (os_name, arch) not in _PLATFORMS:
             return jsonify(error="Unsupported Companion platform"), 400
+        if not stable and (os_name,arch) not in _PLATFORMS:
+            return jsonify(error="Unsupported Companion platform"),400
         engine, entries = catalog()
         if engine is None:
             return jsonify(error="Companion engine version unavailable"), 503
-        chosen = next((x for x in entries if x["os"] == os_name and x["arch"] == arch), None)
+        matches=[x for x in entries if x["os"]==os_name and (not arch or x["arch"]==arch)]
+        if len(matches)>1:
+            return jsonify(error="Choose your processor architecture", releases=[
+                {"arch":x["arch"],"download":download_url(x)} for x in matches]),300
+        chosen=matches[0] if matches else None
         if chosen is None:
             return jsonify(error="No verified installer published for this platform"), 503
         # Verify release content against the operator's pinned digest immediately
@@ -129,6 +148,12 @@ def companion_releases_blueprint(installer_root: str | Path,
                              max_age=0, conditional=True)
         response.headers["Cache-Control"] = "no-store"
         response.headers["X-Content-Type-Options"] = "nosniff"
+        return response
+
+    @bp.after_request
+    def no_cached_catalog(response):
+        response.headers["Cache-Control"]="no-store"
+        response.headers["X-Content-Type-Options"]="nosniff"
         return response
 
     return bp

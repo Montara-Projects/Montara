@@ -29,8 +29,28 @@ internal sealed class CompanionTray : ApplicationContext
     private Process? _service;
     private readonly System.Windows.Forms.Timer _heartbeat = new() { Interval = 7000 };
     private bool _checking;
-    private const string BetaUrl = "https://montara-owner-h4.memoriainvalida001.workers.dev/";
-    internal const string PinnedEngine = "b867b3c72af8fe4685b487bcf1e09ffcc2a7c82b";
+    private static string BuildValue(string key) =>
+        System.Reflection.Assembly.GetExecutingAssembly()
+          .GetCustomAttributes(typeof(System.Reflection.AssemblyMetadataAttribute),false)
+          .OfType<System.Reflection.AssemblyMetadataAttribute>()
+          .FirstOrDefault(item=>item.Key==key)?.Value ?? "";
+    private static string BetaUrl {
+        get {
+            var value=BuildValue("MontaraWebsiteUrl");
+            return value is "https://montara-main.memoriainvalida001.workers.dev/" or
+                "https://montara-lab-jm.memoriainvalida001.workers.dev/" or
+                "https://montara-lab-fer.memoriainvalida001.workers.dev/" or
+                "https://montara-owner-h4.memoriainvalida001.workers.dev/"
+                ? value : "https://montara-owner-h4.memoriainvalida001.workers.dev/";
+        }
+    }
+    internal static string PinnedEngine {
+        get {
+            var value=BuildValue("MontaraExpectedEngine");
+            return System.Text.RegularExpressions.Regex.IsMatch(value,"^[a-f0-9]{40}$")
+                ? value : "b867b3c72af8fe4685b487bcf1e09ffcc2a7c82b";
+        }
+    }
 
     internal CompanionTray()
     {
@@ -121,9 +141,9 @@ internal sealed class CompanionTray : ApplicationContext
     {
         try
         {
-            using var response = await _client.GetAsync(
-                "http://127.0.0.1:47820/health",
-                HttpCompletionOption.ResponseContentRead);
+            using var request = new HttpRequestMessage(HttpMethod.Get,"http://127.0.0.1:47820/health");
+            request.Headers.TryAddWithoutValidation("Origin",new Uri(BetaUrl).GetLeftPart(UriPartial.Authority));
+            using var response = await _client.SendAsync(request,HttpCompletionOption.ResponseContentRead);
             if (!response.IsSuccessStatusCode) return LocalStatus.Disconnected;
             using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
             var payload = json.RootElement;
