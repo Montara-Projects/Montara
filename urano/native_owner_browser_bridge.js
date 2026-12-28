@@ -1215,6 +1215,31 @@
     window.Audio = PrivateOwnerAudio;
   }
 
+  // The private gateway bounds each response to 128 MiB. Read final MP4s
+  // in validated 8 MiB ranges instead of requesting the entire file at once.
+  window.montaraReadRender = async (url, active=()=>true) => {
+    const target=new URL(url,location.href);
+    if(target.origin!==location.origin || target.pathname!=='/api/v1/wizard/result' || route(target.href,'GET')?.kind!=='worker')
+      throw new Error('Invalid private render address');
+    const block=8*1024*1024, maximum=2*1024*1024*1024;
+    let size=null, offset=0;const parts=[];
+    while(active()){
+      const response=await window.fetch(target.href,{cache:'no-store',headers:{Range:`bytes=${offset}-${offset+block-1}`}});
+      if(response.status!==206)throw new Error('Private video range unavailable: '+response.status);
+      const match=/^bytes (\d+)-(\d+)\/(\d+)$/.exec(response.headers.get('Content-Range')||'');
+      if(!match || +match[1]!==offset || +match[2]<offset || +match[2]>=offset+block ||
+        +match[3]>maximum || +match[2]>=+match[3] || (size!==null && size!==+match[3]) ||
+        !/^video\/mp4(?:;|$)/i.test(response.headers.get('Content-Type')||''))
+        throw new Error('Invalid private video range');
+      size=+match[3];
+      const part=await response.blob();
+      if(part.size!==+match[2]-offset+1)throw new Error('Incomplete private video range');
+      parts.push(part);offset+=part.size;
+      if(offset===size)return new Blob(parts,{type:'video/mp4'});
+    }
+    throw new Error('Video download cancelled');
+  };
+
   // Full-session audio/result links have no way to attach CSRF. Resolve each
   // download through the same verified Owner bridge, bounded like previews.
   if (typeof document.addEventListener === 'function') {
@@ -1232,13 +1257,17 @@
       if (!selected || selected.kind !== 'worker') return;
       event.preventDefault();
       (async () => {
-        const response = await window.fetch(original);
-        if (!response.ok) throw new Error('Private session download unavailable');
-        const max = 128 * 1024 * 1024;
-        if (Number(response.headers.get('Content-Length') || 0) > max)
-          throw new Error('Session download exceeds private media limit');
-        const blob = await response.blob();
-        if (blob.size > max) throw new Error('Session download exceeds private media limit');
+        let blob;
+        if(isRender)blob=await window.montaraReadRender(original);
+        else {
+          const response = await window.fetch(original);
+          if (!response.ok) throw new Error('Private session download unavailable');
+          const max = 128 * 1024 * 1024;
+          if (Number(response.headers.get('Content-Length') || 0) > max)
+            throw new Error('Session download exceeds private media limit');
+          blob = await response.blob();
+          if (blob.size > max) throw new Error('Session download exceeds private media limit');
+        }
         const url = URL.createObjectURL(blob);
         const link = document.createElement('a');
         link.href = url;
@@ -1247,7 +1276,7 @@
         setTimeout(() => URL.revokeObjectURL(url), 60000);
       })().catch(err => {
         console.error('Montara private download:', err.message);
-        window.alert?.('The download could not be completed. Your video is still saved. Please retry.');
+        window.alert?.('The download could not be completed. Please retry; the project remains available.');
       });
     });
   }

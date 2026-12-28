@@ -779,7 +779,8 @@ def native_owner_gateway_blueprint(
                     for start in range(0,len(reads),32):
                         media_worker(token,csrf,workspace.workspace_id,int(generation),'hydrate',reads[start:start+32])
             except Exception:return jsonify(error='Private Mixer previews unavailable; retry.'),503
-        if media_worker is not None and 200<=code<300 and upstream_path=='/api/v1/wizard/result':
+        if (media_worker is not None and 200<=code<300 and upstream_path=='/api/v1/wizard/result'
+                and (not request.headers.get('Range') or request.headers['Range'].startswith('bytes=0-'))):
             try:
                 # Downloading one finished MP4 must not checkpoint every old
                 # preview/cache in the project. That synchronous scan queued

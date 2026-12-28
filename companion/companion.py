@@ -812,6 +812,9 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.origin_ok():
             return self.reply(403, {"error": "origin not allowed"})
+        versioned = re.fullmatch(r"/projects/([a-f0-9]{16})/save\?name=([^&/]+)&versioned=1", self.path)
+        if versioned:
+            return self.save_versioned_export(versioned.group(1), versioned.group(2))
         save = re.fullmatch(r"/projects/([a-f0-9]{16})/save\?name=([^&/]+)", self.path)
         if save:
             return self.save_file(save.group(1), save.group(2))
@@ -1133,6 +1136,72 @@ class Handler(BaseHTTPRequestHandler):
                     if not chunk:break
                     self.wfile.write(chunk);remaining-=len(chunk)
         except (BrokenPipeError,ConnectionResetError):pass
+
+    def save_versioned_export(self, project_id: str, raw_name: str):
+        """Opt-in final MP4 publication; never overwrite originals or prior renders."""
+        import errno
+        import tempfile
+        from urllib.parse import unquote
+        folder = projects.get(project_id)
+        if not folder or not folder.is_dir():
+            return self.reply(404, {"error": "unknown project"})
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            length = 0
+        if not 0 < length <= 2 * 1024**3:
+            return self.reply(400, {"error": "invalid export size"})
+        name = safe_name(unquote(raw_name), "montara-video.mp4")
+        if not name.lower().endswith(".mp4"):
+            return self.reply(400, {"error": "expected an MP4 file"})
+        requested = folder / name
+        pending = None
+        try:
+            fd, temporary = tempfile.mkstemp(prefix=".montara-export-", suffix=".partial", dir=folder)
+            pending = Path(temporary)
+            with os.fdopen(fd, "wb") as handle:
+                remaining = length
+                while remaining:
+                    chunk = self.rfile.read(min(remaining, 1024 * 1024))
+                    if not chunk:
+                        return self.reply(400, {"error": "incomplete upload"})
+                    handle.write(chunk)
+                    remaining -= len(chunk)
+                handle.flush()
+                os.fsync(handle.fileno())
+            for counter in range(1, 100001):
+                target = requested if counter == 1 else requested.with_name(f"{requested.stem} ({counter}){requested.suffix}")
+                try:
+                    # Same-volume atomic publication; hardlinks may be unavailable on exFAT.
+                    try:
+                        os.link(pending, target)
+                    except OSError as exc:
+                        if exc.errno not in {errno.EXDEV, errno.ENOTSUP, errno.EOPNOTSUPP, errno.ENOSYS, errno.EPERM}:
+                            raise
+                        if sys.platform == "darwin":
+                            import ctypes
+                            libc = ctypes.CDLL(None, use_errno=True)
+                            rename = libc.renamex_np
+                            rename.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_uint]
+                            rename.restype = ctypes.c_int
+                            if rename(os.fsencode(pending), os.fsencode(target), 4):
+                                code = ctypes.get_errno()
+                                raise OSError(code, os.strerror(code), str(target))
+                        elif os.name == "nt":
+                            os.rename(pending, target)  # Windows rename fails if target exists.
+                        else:
+                            raise
+                    log(f"saved numbered export {target}")
+                    return self.reply(200, {"saved": str(target)})
+                except FileExistsError:
+                    continue
+            return self.reply(409, {"error": "too many existing exports"})
+        except OSError as exc:
+            log(f"could not publish numbered export: {type(exc).__name__}")
+            return self.reply(500, {"error": "could not save export; check local disk and permissions"})
+        finally:
+            if pending is not None:
+                pending.unlink(missing_ok=True)
 
     def save_file(self, project_id: str, raw_name: str):
         from urllib.parse import unquote

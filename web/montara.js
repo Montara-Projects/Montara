@@ -386,7 +386,7 @@ function resetFlow() {
   stopPolling();
   state.localProject = null;state.masterId=null;state.masterJob=null;state.masterStart=null;
   state.lastNativeJob=null;
-  state.savedLocally = false;
+  state.savedLocally = false;state.resultSave = null;
   range.start = 0; range.end = null; range.manual=false;
   state.platform = null;state.audioTask=null;state.syncExcluded.clear();state.automaticSyncReady=null;
   $('#stageAudioOnly').checked=false;$('#fullSessionOn').checked=false;chooseQuestion('root',false);
@@ -1417,6 +1417,7 @@ async function registerProject({mixed = false} = {}) {
     if (!mixed) {state.mixMaster = null;state.mixDownload = null;}
     if (!draft.project_id) throw new Error("The server did not return a project identity.");
     state.projectId = draft.project_id;
+    if(state.localProject) rememberLocalFolder();
   } finally {
     $("#continueFootage").disabled = false;
   }
@@ -2723,7 +2724,7 @@ class WorkCancelled extends Error {}
 const work = {generation:0, cancelled:false, cancelling:false, pending:new Set()};
 function beginWork() {
   if(work.cancelling)throw new Error('Wait for cancellation to finish.');
-  work.cancelled=false;state.lastNativeJob=null;
+  work.cancelled=false;state.lastNativeJob=null;state.savedLocally=false;state.resultSave=null;
   return ++work.generation;
 }
 function checkWork(generation) {
@@ -3488,6 +3489,7 @@ $("#renderFrames").addEventListener("click", async () => {
   try {
     clearInterval(state.framesPoll);
     if(state.platform==='youtube' && videos().some(f=>f.small && !state.syncExcluded.has(f.path)))return await finishOriginalVideo({result:{}});
+    await ensureLocalFolder();
     const generation=beginWork();
     setProgress(0, "Rendering your video…", "");
     show("making");
@@ -4218,7 +4220,7 @@ async function finishOriginalVideo(s) {
       throw error;
     }
     renderShotBars({tasks:recipe.segments.map((_,i)=>({id:`segment-${i+1}`,label:`Shot ${i+1}/${recipe.segments.length}`,percent:0}))});
-    if(!state.localProject)state.localProject=await montaraCompanion.projectFolder($('#videoName').value.trim()||todayName(),state.files.filter(f=>f.original).map(f=>f.original));
+    await ensureLocalFolder();
     if(job.cancelled)return;
     if(!state.localProject)throw new Error('Choose a project folder to save the original-quality video.');
     // The browser may have remembered a Companion project ID from a process
@@ -4236,6 +4238,7 @@ async function finishOriginalVideo(s) {
           $('#videoName').value.trim() || todayName(), state.files.filter(f => f.original).map(f => f.original));
         if (!selected) throw new Error('Companion lost the saved project folder. Choose a local folder to continue without losing your edits.');
         state.localProject = selected;
+        rememberLocalFolder();
         rememberOpenEdit('making');
         if (job.cancelled) return;
         return montaraCompanion.saveInProject(selected.id, name, blob);
@@ -4358,18 +4361,72 @@ function projectDownloadName(audio=false) {
   const name=($('#videoName').value.trim()||todayName()).replace(/\.(mp4|mov|mkv|webm|mp3|wav)$/i,'').replace(/[\/\\\x00-\x1f\x7f]/g,'-').trim();
   return (name||'Montara')+(audio?'.mp3':'.mp4');
 }
+// Destination belongs to the saved project on this device, not to the current tab.
+function readLocalFolder(project) {
+  try { const f=JSON.parse(localStorage.getItem('montara-folder:'+project));return /^[a-f0-9]{16}$/.test(f?.id||'') ? f : null; } catch {return null;}
+}
+function rememberLocalFolder(){
+  if(state.projectId && state.localProject)try {localStorage.setItem('montara-folder:'+state.projectId,JSON.stringify(state.localProject));}catch{}
+}
+async function ensureLocalFolder({reselect=false}={}){
+  if(!reselect)state.localProject ||= readLocalFolder(state.projectId);
+  if(!reselect && state.localProject)return state.localProject;
+  if(!montaraCompanion.info)await montaraCompanion.detect({userInitiated:true});
+  if(!montaraCompanion.info)return null;
+  const folder=await montaraCompanion.projectFolder($('#videoName').value.trim()||todayName(),state.files.filter(f=>f.original).map(f=>f.original));
+  if(!folder)throw new Error('Choose the project folder before saving your video.');
+  state.localProject=folder;rememberLocalFolder();return folder;
+}
+async function saveFinishedRender(s,{restored=false}={}){
+  const result=s.result||{}, project=state.projectId;
+  if(result.native || result.audio || !project)return;
+  // Start a fresh receipt for every explicit render; reopening the same finished
+  // output must not create another local file.
+  const key=String(result.path||result.filename||result.url||'');
+  const receiptKey='montara-render-receipt:'+project;
+  if(state.resultSave?.key===key && (state.resultSave.pending||state.resultSave.saved))return;
+  if(restored && key)try{
+    if(JSON.parse(localStorage.getItem(receiptKey))?.key===key)return;
+  }catch{}
+  const task={key,pending:true,saved:false};state.resultSave=task;
+  const current=()=>state.projectId===project && state.resultSave===task;
+  try {
+    let folder=await ensureLocalFolder();
+    if(!folder || !current())return;
+    const url=result.url||result.media_url||'/api/v1/wizard/result';
+    const blob=window.montaraReadRender && new URL(url,location.href).pathname==='/api/v1/wizard/result'
+      ? await window.montaraReadRender(url,current) : await (async()=>{
+        const r=await fetch(url);if(!r.ok || !/^video\//i.test(r.headers.get('Content-Type')||''))throw new Error('Could not read the finished video.');
+        return r.blob();
+      })();
+    if(!blob.size || !current())return;
+    const name=projectDownloadName();
+    let saved;
+    try{saved=await montaraCompanion.saveInProject(folder.id,name,blob,{versioned:true});}
+    catch(error){
+      if(!current() || error.status!==404 || error.companionError!=='unknown project')throw error;
+      folder=await ensureLocalFolder({reselect:true});
+      if(!folder||!current())return;
+      saved=await montaraCompanion.saveInProject(folder.id,name,blob,{versioned:true});
+    }
+    task.saved=true;
+    if(key)try{localStorage.setItem(receiptKey,JSON.stringify({key,saved}));}catch{}
+    if(current()){state.savedLocally=true;toast('Saved on your computer: '+saved);}
+  }catch(error){if(current())toast('Video ready, local save not completed: '+error.message,true);}
+  finally{task.pending=false;}
+}
 function showResult(s, {restored=false}={}) {
   const result = s.result || {};
   if(!restored && state.platform==='youtube' && !result.audio && !result.native && !result.originalQuality && videos().some(f=>f.small && !state.syncExcluded.has(f.path)))return finishOriginalVideo({...s,serverRendered:true});
   if(result.native){state.savedLocally=true;$('#resultVideo').crossOrigin='anonymous';}
   else $('#resultVideo').removeAttribute('crossorigin');
   footageMemory.clear(state.platform);  // the video is made; next visit starts clean
-  if (state.localProject && !state.savedLocally) {
-    state.savedLocally = true;
-    const resultUrl = result.url || `/api/v1/wizard/result?t=${Date.now()}`;
-    const fileName = projectDownloadName(result.audio);
-    fetch(resultUrl).then((r) => r.blob()).then((blob) => montaraCompanion.saveInProject(state.localProject.id, fileName, blob))
-      .then((saved) => toast(`Saved on your computer: ${saved}`)).catch((error) => toast(error.message, true));
+  if(!result.native && !result.audio)void saveFinishedRender(s,{restored});
+  else if(result.audio && state.localProject && !state.savedLocally){
+    const folder=state.localProject.id;
+    fetch(result.url).then(r=>{if(!r.ok)throw new Error('The audio is unavailable.');return r.blob();})
+      .then(blob=>montaraCompanion.saveInProject(folder,projectDownloadName(true),blob))
+      .then(saved=>{state.savedLocally=true;toast('Saved on your computer: '+saved);}).catch(error=>toast(error.message,true));
   }
   const url = result.url || `/api/v1/wizard/result?t=${Date.now()}`;
   $("#playerWrap").hidden = Boolean(result.audio);
@@ -4382,7 +4439,7 @@ function showResult(s, {restored=false}={}) {
   $("#resultVideo").loop = state.platform === "reel";
   $("#resultLoopHint").hidden = !$("#resultVideo").loop;
   $("#resultVideo").src = result.audio ? "" : url;
-  $("#download").href = `${url}${url.includes("?") ? "&" : "?"}download_name=${encodeURIComponent(downloadName)}`;
+  $("#download").href = result.native && state.lastNativeJob ? montaraCompanion.videoUrl(state.lastNativeJob,true) : `${url}${url.includes("?") ? "&" : "?"}download_name=${encodeURIComponent(downloadName)}`;
   $("#download").setAttribute("download", downloadName);
   const bits = [];
   if (!result.native && result.warnings?.length) bits.push(result.warnings.join('; '));
@@ -4467,7 +4524,7 @@ if(savedEdit?.project){
   show('making');setProgress(0,'Opening your edit…','');
   (async()=>{
     state.platform=savedEdit.platform;
-    state.localProject=savedEdit.localProject || null;
+    state.localProject=savedEdit.localProject || readLocalFolder(savedEdit.project);
     state.files=savedEdit.files || [];
     state.branding=savedEdit.branding || state.branding;
     $('#videoName').value=savedEdit.name || todayName();

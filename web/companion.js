@@ -155,8 +155,8 @@ const montaraCompanion = (() => {
         return response.ok ? await response.json() : null;
       } catch { return null; }
     },
-    async saveInProject(projectId, name, blob) {
-      const response = await call(`/projects/${projectId}/save?name=${encodeURIComponent(name)}`, {method: 'POST', headers: {'Content-Type': 'application/octet-stream'}, body: blob});
+    async saveInProject(projectId, name, blob, {versioned = false} = {}) {
+      const response = await call(`/projects/${projectId}/save?name=${encodeURIComponent(name)}${versioned ? '&versioned=1' : ''}`, {method: 'POST', headers: {'Content-Type': 'application/octet-stream'}, body: blob});
       if (!response.ok) {
         const detail = await response.json().catch(() => ({}));
         const message = typeof detail.error === 'string' ? detail.error : 'Could not save the video';
