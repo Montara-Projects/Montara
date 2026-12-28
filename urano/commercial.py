@@ -9,7 +9,7 @@ from urllib.parse import urlsplit
 from flask import Blueprint, jsonify, request
 from urano.session_auth import SESSION_COOKIE
 
-PUBLIC = {"starter": ("Create", 1499), "plus": ("Plus", 2999), "pro": ("Studio", 4990)}
+from urano.commercial_catalog import PAID as PUBLIC, PLANS, VERSION
 PREFIX = "/urano/v1/commercial"
 EVENTS = {"checkout.session.completed", "checkout.session.expired",
           "checkout.session.async_payment_succeeded", "checkout.session.async_payment_failed",
@@ -223,8 +223,8 @@ def commercial_blueprint(sessions, origin, billing):
 
     @bp.get("/plans")
     def plans():
-        return jsonify(mode="sandbox", plans=[dict(id=k, name=v[0], cents=v[1], currency="eur", interval="month")
-                                             for k,v in PUBLIC.items()])
+        return jsonify(mode="sandbox", catalogue_version=VERSION,
+                       plans=[PLANS[k].public() for k in PUBLIC], trial=PLANS["free"].public())
 
     @bp.get("/account")
     def account():

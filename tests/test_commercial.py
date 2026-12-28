@@ -82,7 +82,11 @@ def get(c,path):
 def test_catalog_and_csrf(sandbox):
     f,b,client=sandbox
     anon,h=client()
-    assert [p["cents"] for p in get(anon,"/plans").json["plans"]]==[1499,2999,4990]
+    catalog = get(anon,"/plans").json
+    assert [p["cents"] for p in catalog["plans"]]==[1499,2999,4990]
+    assert [p["storage_bytes"] for p in catalog["plans"]]==[50_000_000_000,130_000_000_000,200_000_000_000]
+    assert catalog["trial"]["lifetime_trial"]
+    assert "developer" not in json.dumps(catalog)
     assert post(anon,h,"/checkout",{"plan":"starter"}).status_code==401
     a,h=client("a")
     assert post(a,{},"/checkout",{"plan":"starter"}).status_code==403
