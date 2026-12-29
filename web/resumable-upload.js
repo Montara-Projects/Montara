@@ -21,6 +21,11 @@ async function sendResumableUpload(file, progress, registered = () => {}, cancel
     const maxBytes = extra.original_video_consent
       ? (limits.max_original_file_bytes || limits.max_file_bytes)
       : limits.max_file_bytes;
+    if(file.size>maxBytes && window.MONTARA_PILOT_PLAN){
+      const unit=maxBytes>=1e9?maxBytes/1e9+' GB':maxBytes/1e6+' MB';
+      const reason='Your '+window.MONTARA_PILOT_PLAN.name+' plan accepts files up to '+unit+'.';
+      window.montaraPlanOffer?.(reason);throw new Error(reason);
+    }
     if (file.size > maxBytes) throw new Error(extra.original_video_consent
       ? `This original is too large for direct upload (${Math.round(maxBytes / 1048576)} MiB max). Connect Companion instead.`
       : `This test environment accepts up to ${Math.round(maxBytes / 1048576)} MiB per file.`);

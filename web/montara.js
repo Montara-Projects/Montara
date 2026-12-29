@@ -102,6 +102,7 @@ async function api(path, body, extra = {}, waitedForCancel = false) {
     if(response.status===410 || location.hostname.endsWith('.vercel.run') && (response.status===401 || [502,503,504].includes(response.status) && !data.error)){
       showPausedPreview();throw new Error('Your preview paused. Reopen Montara to resume your saved project.');
     }
+    if(window.MONTARA_PILOT_PLAN && response.status===413 && /upload|storage|allowance|file|project/i.test(data.error?.message||''))window.montaraPlanOffer?.(data.error.message);
     const error=new Error(data.error?.message || `Request failed (${response.status})`);error.code=data.error?.code;error.status=response.status;throw error;
   }
   if(body && /^\/show\/(narrator\/framing|captions\/(enabled|style)|scenes\/.+\/(overlays|decision)|review\/)/.test(path))document.dispatchEvent(new Event('montara:edit-saved'));

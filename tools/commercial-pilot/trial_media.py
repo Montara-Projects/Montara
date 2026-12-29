@@ -2,7 +2,7 @@
 import json, subprocess, tempfile
 from pathlib import Path
 
-def limit_output(target, watermark, max_edge=400):
+def limit_output(target, watermark=None, max_edge=400):
     target=Path(target)
     if not target.is_file() or target.suffix.lower()!='.mp4':
         raise ValueError('No trial video to publish')
@@ -11,11 +11,14 @@ def limit_output(target, watermark, max_edge=400):
     os.close(fd)
     temp=Path(name)
     try:
-        graph=(f"[0:v]scale=w='if(gte(iw,ih),-2,min(iw,{max_edge}))':h='if(gte(iw,ih),min(ih,{max_edge}),-2)'[v];"
-               "[1:v]format=rgba,scale=-2:26[wm];[v][wm]overlay=W-w-10:H-h-10:format=auto,format=yuv420p[out]")
-        subprocess.run(['ffmpeg','-v','error','-nostdin','-y','-i',str(target),'-i',str(watermark),
-                        '-filter_complex_threads','1','-filter_complex',graph,'-map','[out]','-map','0:a:0?',
-                        '-c:v','libx264','-preset','veryfast','-crf','25','-c:a','aac','-b:a','96k','-movflags','+faststart',str(temp)],check=True,timeout=300)
+        scale=f"scale=w='if(gte(iw,ih),-2,min(iw,{max_edge}))':h='if(gte(iw,ih),min(ih,{max_edge}),-2)'"
+        cmd=['ffmpeg','-v','error','-nostdin','-y','-i',str(target)]
+        if watermark:
+            graph=f"[0:v]{scale}[v];[1:v]format=rgba,scale=-2:26,colorchannelmixer=aa=.55[wm];[v][wm]overlay=W-w-10:H-h-10:format=auto,format=yuv420p[out]"
+            cmd+=['-i',str(watermark),'-filter_complex_threads','1','-filter_complex',graph,'-map','[out]']
+        else:
+            cmd+=['-vf',scale,'-map','0:v:0']
+        subprocess.run(cmd+['-map','0:a:0?','-c:v','libx264','-preset','veryfast','-crf','25','-pix_fmt','yuv420p','-c:a','copy','-movflags','+faststart',str(temp)],check=True,timeout=300)
         streams=json.loads(subprocess.check_output(['ffprobe','-v','error','-show_streams','-of','json',str(temp)]))['streams']
         video=next(s for s in streams if s['codec_type']=='video')
         if min(video['width'],video['height'])>max_edge or not any(s['codec_type']=='audio' for s in streams):

@@ -70,7 +70,7 @@ def admit(root, plan, size):
     if type(size) is not int or size <= 0 or size > plan.cloud_file_bytes:
         return 'File exceeds your plan upload limit.'
     if occupied(root)+size > plan.storage_bytes:
-        return 'Your account storage is full. Remove unused media or upgrade.'
+        return 'Your account storage is full. Remove unused media or choose another plan.'
     return None
 
 def _selected_bytes(root, body):
@@ -128,7 +128,7 @@ def register_local_upload_policy(app, root, plan_id):
             if sum(sizes)>plan.cloud_project_bytes:
                 return deny('This upload exceeds your project allowance.')
             if occupied(root)+sum(sizes)>plan.storage_bytes:
-                return deny('Your account storage is full. Remove unused media or upgrade.')
+                return deny('Your account storage is full. Remove unused media or choose another plan.')
         except (OSError,ValueError):
             return deny('Could not verify storage quota. Retry later.',503)
 

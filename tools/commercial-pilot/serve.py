@@ -7,7 +7,7 @@ from functools import wraps
 EDITOR=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(EDITOR))
 import app as montara
-from flask import request,jsonify,send_from_directory,Response
+from flask import request,jsonify,send_from_directory,send_file,Response
 from urano.commercial_catalog import PLANS,PAID
 from urano.commercial_pilot_queue import PilotQueue,POLICY
 
@@ -25,7 +25,7 @@ def main():
     from urano.commercial_storage import register_local_upload_policy
     register_local_upload_policy(application,data,plan)
     store=application.extensions["montara_push_packs"]
-    upgrade="Make it yours. Upgrade to unlock this feature."
+    upgrade="This option is included in a paid plan."
     if plan=="free":
         montara._apply_branding("montara",data)
         # Per-process hook, only this isolated Free launcher. The stage
@@ -43,7 +43,7 @@ def main():
                 if not target.is_relative_to(data.resolve()):raise ValueError("Trial output escaped the pilot workspace")
                 progress(99,"Preparing your free download")
                 try:
-                    limit_output(target,montara.BRAND/"montara-watermark.png")
+                    limit_output(target)
                 except Exception:
                     target.unlink(missing_ok=True);raise
             return outputs
@@ -79,7 +79,7 @@ def main():
             path=request.path; method=request.method
             def denied(message=upgrade):return jsonify(error={"message":message}),403
             if path=="/api/v1/edit/native-recipe" or path=="/api/v1/edit/native-master":
-                return denied("Free videos render online. Upgrade for Companion and HD.")
+                return denied("Free videos render online. Companion and HD are included in paid plans.")
             if method in ("POST","PATCH","PUT"):
                 body=request.get_json(silent=True) or {}
                 if path=="/montara/branding" and body.get("mode")!="montara":return denied()
@@ -99,7 +99,7 @@ def main():
         if plan=="free" and request.path.startswith("/montara/push/packs/") and request.method=="PATCH":
             body=request.get_json(silent=True) or {}
             if any(k in body for k in ("framing","caption_style","captions","captions_on","cuts")) and not (set(body)<= {"captions_on","revision"} and body.get("captions_on") is False):
-                return jsonify(error={"message":"This editing feature requires Create or higher."}),403
+                return jsonify(error={"message":"This editing feature requires Starter or higher."}),403
         if plan=="free" and request.path.startswith("/montara/push/packs/") and request.path.endswith(("/align","/lyrics")) and request.method=="POST":
             return jsonify(error={"message":"Automatic captions require Create or higher."}),403
 
@@ -118,8 +118,42 @@ def main():
         return jsonify(cancelled=q.cancel(owner))
     @application.get("/montara/pilot/assets/<name>", endpoint="pilot_assets")
     def assets(name):
-        if name not in ("pilot.js","pilot.css","trial.js","plans.js","loop.js"):return "",404
+        if name not in ("pilot.js","pilot.css","trial.js","plans.js","loop.js","plan-cards.js","downloads.js"):return "",404
         return send_from_directory(str(Path(__file__).resolve().parent),name)
+    from download_media import short_edge, quality_file
+    download_lock=threading.Lock()
+    def download_source():
+        pack,reel=request.args.get("pack"),request.args.get("reel")
+        if pack or reel:
+            doc=store.load(pack)
+            item=next((r for r in doc["reels"] if r["id"]==reel and r["render"]["status"]=="ready"),None)
+            if not item:raise ValueError("This reel is not ready.")
+            path=store.folder(pack)/f"reel-{reel}.mp4"
+        else:
+            with application.test_client() as c:
+                state=c.get("/api/v1/wizard/status",base_url=origin).get_json() or {}
+            path=Path((state.get("result") or {}).get("path") or "")
+        path=path.resolve()
+        if not path.is_relative_to(data.resolve()) or path.suffix.lower()!=".mp4" or not path.is_file():
+            raise ValueError("No server video is available to download.")
+        return path
+    @application.get("/montara/pilot/download-options")
+    def download_options():
+        try:
+            edge=short_edge(download_source())
+            return jsonify(source_edge=edge,allowed=[e for e in (400,1080,2160) if e<=PLANS[plan].max_output_short_edge and e<=edge])
+        except (OSError,ValueError,KeyError,TypeError,subprocess.SubprocessError):
+            return error("No server video is available to download.",404)
+    @application.get("/montara/pilot/download/<int:edge>")
+    def quality_download(edge):
+        if edge not in (400,1080,2160) or edge>PLANS[plan].max_output_short_edge:
+            return error("This download quality is not included in your plan.",403)
+        try:
+            source=download_source()
+            with download_lock: target=quality_file(source,edge,data/"Cache"/"downloads")
+            return send_file(target,as_attachment=True,download_name=f"{source.stem}-{edge}p.mp4",conditional=True)
+        except (OSError,ValueError,KeyError,TypeError,subprocess.SubprocessError) as exc:
+            return error(str(exc),409)
     loop_analysis_lock=threading.Lock()
     loop_cache={}
     @application.post("/montara/pilot/loop-marks")
@@ -147,10 +181,9 @@ def main():
     def home():
         html=(EDITOR/"web/index.html").read_text()
         html=html.replace("</head>",'<link rel="stylesheet" href="/montara/pilot/assets/pilot.css"></head>',1)
-        html=html.replace("</body>",'<script src="/montara/pilot/assets/pilot.js"></script><script src="/montara/pilot/assets/loop.js"></script></body>',1)
+        html=html.replace("</body>",'<script>window.MONTARA_PILOT_PLAN='+json.dumps(PLANS[plan].public())+';</script><script src="/montara/pilot/assets/plan-cards.js"></script><script src="/montara/pilot/assets/pilot.js"></script><script src="/montara/pilot/assets/loop.js"></script><script src="/montara/pilot/assets/trial.js"></script><script src="/montara/pilot/assets/downloads.js"></script></body>',1)
         if plan=="free":
             html=html.replace('<script src="montara.js"></script>','<script>window.MONTARA_PILOT_FREE=true;montaraCompanion.detect=async()=>null;</script><script src="montara.js"></script>',1)
-            html=html.replace("</body>",'<script src="/montara/pilot/assets/trial.js"></script></body>',1)
         return Response(html,mimetype="text/html")
     application.view_functions["index"]=home
 

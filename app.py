@@ -86,6 +86,7 @@ def _apply_branding(mode: str, data_root: Path) -> dict:
         "watermark_path": str(BRAND / "montara-watermark.png"),
         "intro_card": False,
         "bookends": "within-content",
+        "corner_only": mode == "montara",
     }
     mine = data_root / "Branding" / "my-logo.png"
     if mode == "mine" and mine.is_file():

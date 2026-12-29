@@ -23,7 +23,7 @@
    mark.title='8 bars · '+clock(g.start)+' – '+clock(g.end);mark.setAttribute('aria-label',mark.title);
    mark.textContent=String(i+1);mark.onclick=e=>{
     e.preventDefault();e.stopPropagation();
-    if(window.MONTARA_PILOT_FREE&&g.end-g.start>30.05){window.montaraTrialOffer?.('This phrase exceeds your 30-second Free allowance. Choose another phrase or upgrade.');return;}
+    if(window.MONTARA_PILOT_FREE&&g.end-g.start>30.05){window.montaraTrialOffer?.('This phrase exceeds your 30-second Free allowance. Choose another phrase or view available plans.');return;}
     selected=g;range.lockedLoop={start:g.start,end:g.end};range.manual=true;range.start=g.start;range.end=g.end;audio.currentTime=g.start;drawRange();
     marks.querySelectorAll('.chosen').forEach(x=>x.classList.remove('chosen'));mark.classList.add('chosen');
     status.textContent='Selected 8 bars · '+(g.end-g.start).toFixed(1)+' s. Play to audition the loop.';

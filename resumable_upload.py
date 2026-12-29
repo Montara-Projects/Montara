@@ -283,6 +283,9 @@ def register_resumable_upload(app, data_root, classify):
         if plan:
             admitted_limit = min(admitted_limit, plan.cloud_file_bytes)
         if isinstance(size, bool) or not isinstance(size, int) or not 0 < size <= admitted_limit:
+            if plan and admitted_limit == plan.cloud_file_bytes:
+                unit = f'{admitted_limit/1e9:g} GB' if admitted_limit >= 1e9 else f'{admitted_limit/1e6:g} MB'
+                return failure(f'Your {plan.name} plan accepts files up to {unit}.', 413)
             return failure(f'This environment accepts files up to {admitted_limit / 1024**2:.0f} MiB.', 413)
         if not isinstance(fingerprint, str) or not re.fullmatch('[a-f0-9]{64}', fingerprint):
             return failure('Invalid file fingerprint.')

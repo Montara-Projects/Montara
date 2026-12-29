@@ -1,25 +1,34 @@
 'use strict';
 (()=>{
- if(!window.MONTARA_PILOT_FREE)return;
- const dialog=document.createElement('dialog');dialog.className='pilot-dialog';dialog.id='trialUpgrade';
- dialog.innerHTML='<div class="pilot-head"><h2>Make it yours.</h2><button type="button" class="btn ghost small" id="trialClose" aria-label="Close">×</button></div><p id="trialReason"></p><p class="pilot-warning">Keep exploring Montara for free. Upgrade to unlock more creative control and HD exports.</p><div class="actions"><button class="btn ghost" id="trialContinue">Keep creating</button><button class="btn primary" id="trialPlans">Compare plans</button></div>';
- document.body.append(dialog);
- dialog.querySelector('#trialContinue').onclick=dialog.querySelector('#trialClose').onclick=()=>dialog.close();
- dialog.querySelector('#trialPlans').onclick=()=>{dialog.close();window.open('/montara/pilot/plans','_blank','noopener');};
- dialog.addEventListener('click',e=>{if(e.target!==dialog)return;const b=dialog.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)dialog.close();});
- function offer(message){dialog.querySelector('#trialReason').textContent=message;if(!dialog.open)dialog.showModal();}
- window.montaraTrialOffer=offer;
- const locked='label:has(input[name="branding"][value="none"]),label:has(input[name="branding"][value="mine"]),label:has(input[name="format"][value="mix"]),label:has(input[name="format"][value="mix_vertical_horizontal"]),#pickLogo,#reelDuration,#packReadLyrics,#packSyncWords,#packSaveCaptions,#packAddCue,#packAdjustFrame,#packUseDetected,#capApply';
- const feature=e=>{const el=e.target.closest(locked);if(!el)return false;e.preventDefault();e.stopImmediatePropagation();offer(el.id==='reelDuration'?'Your free reel is 30 seconds. Unlock other durations with a paid plan.':'This creative option is available on paid plans.');return true;};
- document.addEventListener('click',feature,true);
- document.addEventListener('pointerdown',e=>{if(e.target.id==='reelDuration')feature(e);},true);
- document.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' ','Enter'].includes(e.key))feature(e);},true);
- document.addEventListener('submit',e=>{if(e.target.closest('dialog.cut-dialog')&&(/save shot/i.test(e.submitter?.textContent||'')||e.target.querySelector('.music-flat'))){e.preventDefault();e.stopImmediatePropagation();offer('You can explore your shot framing. Upgrade to save camera movement, zoom and stabilization.');}},true);
- document.addEventListener('click',e=>{const el=e.target.closest('[data-pack-export]');if(!el)return;const checked=document.querySelectorAll('[data-pack-export]:checked').length;if(el.checked&&checked>2){e.preventDefault();e.stopImmediatePropagation();offer('Choose up to two free reels. Upgrade to export all four.');}},true);
- document.addEventListener('click',e=>{const el=e.target.closest('#packExport');if(!el)return;const checked=document.querySelectorAll('[data-pack-export]:checked').length;if(checked>2){e.preventDefault();e.stopImmediatePropagation();offer('Choose up to two free reels. Upgrade to export all four.');}},true);
- const labels=()=>{document.querySelectorAll(locked).forEach(e=>{e.classList.add('trial-locked');if(!e.title)e.title='Upgrade to unlock';});};
- labels();
- const observer=new MutationObserver(labels);observer.observe(document.body,{childList:true,subtree:true});
- const duration=document.querySelector('#reelDuration');duration.value=30;document.querySelector('#reelDurationOut').textContent='30 s';
- const result=document.querySelector('#resultInfo');const text=document.createElement('p');text.className='hint';text.textContent='Free export · 400 px short edge · Montara watermark. Upgrade for HD and local Companion exports.';result.after(text);
+ const plan=window.MONTARA_PILOT_PLAN;if(!plan)return;
+ const free=plan.id==='free',has=f=>plan.features.includes(f);
+ const general=free?'label:has(input[name="branding"][value="none"]),label:has(input[name="branding"][value="mine"]),label:has(input[name="format"][value="mix"]),label:has(input[name="format"][value="mix_vertical_horizontal"]),#pickLogo,#reelDuration,#packReadLyrics,#packSyncWords,#packSaveCaptions,#packAddCue,#packAdjustFrame,#packUseDetected,#capApply':'';
+ const framing='.flat-frame,.flat-zoom-row,.flat-pan,.flat-reset,.music-spherical,[name="yaw"],[name="pitch"],[name="fov"],.cut-dialog [name="zoom"],.cut-dialog [name="x"],.cut-dialog [name="y"],.cut-aim,#packFrameZoom,#packFrameStage';
+ const advanced='[name="movement"],[name="stabilization"],[name="playback_speed"],[name="markMusician"],[name="rememberMusician"],.music-keyframes';
+ const rules=[];
+ if(general)rules.push([general,'This option is included in a paid plan.']);
+ if(!has('manual_zoom'))rules.push([framing,'Manual framing is included in Starter, Plus and Premium.']);
+ if(!has('camera_motion_edit'))rules.push([advanced,'Manual camera movement and advanced shot controls are included in Plus and Premium.']);
+ function match(el){for(const [selector,reason] of rules){const target=el.closest(selector);if(target)return {target,reason};}return null;}
+ function note(dialog,message){
+  let box=dialog.querySelector('.pilot-frame-note');
+  if(!box){box=document.createElement('div');box.className='pilot-frame-note';box.setAttribute('role','status');const span=document.createElement('span'),b=document.createElement('button');b.type='button';b.className='btn ghost small';b.textContent='Plans';b.onclick=()=>window.montaraPlanOffer?.(span.textContent);box.append(span,b);(dialog.querySelector('.flat-zoom-row')||dialog.querySelector('.cut-error')||dialog.querySelector('h3')||dialog).after(box);}
+  box.querySelector('span').textContent=message;
+ }
+ function block(e){
+  if(!(e.target instanceof Element))return;
+  const m=match(e.target);if(!m)return;
+  if(e.type==='keydown'&&!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' ','Enter','+','=','-','Home','End','PageUp','PageDown'].includes(e.key))return;
+  e.preventDefault();e.stopImmediatePropagation();const d=m.target.closest('dialog.cut-dialog');
+  const why=m.target.id==='reelDuration'?'Free includes a 30-second reel target.':m.reason;
+  if(d)note(d,why);else window.montaraPlanOffer?.(why);
+ }
+ ['click','pointerdown','keydown','wheel','beforeinput'].forEach(type=>document.addEventListener(type,block,{capture:true,passive:false}));
+ if(free){
+  document.addEventListener('submit',e=>{if(e.target.closest('dialog.cut-dialog')&&(/save shot/i.test(e.submitter?.textContent||'')||e.target.querySelector('.music-flat'))){e.preventDefault();e.stopImmediatePropagation();note(e.target.closest('dialog.cut-dialog'),'Manual shot adjustments require a paid plan.');}},true);
+  document.addEventListener('click',e=>{const el=e.target.closest('[data-pack-export],#packExport');if(!el)return;const checked=document.querySelectorAll('[data-pack-export]:checked').length;if(checked>2){e.preventDefault();e.stopImmediatePropagation();window.montaraPlanOffer?.('Free includes two Push exports.');}},true);
+  const duration=document.querySelector('#reelDuration');if(duration){duration.value=30;document.querySelector('#reelDurationOut').textContent='30 s';}
+ }
+ function labels(){for(const [selector] of rules)document.querySelectorAll(selector).forEach(e=>{e.classList.add('trial-locked');e.setAttribute('aria-disabled','true');});}
+ labels();new MutationObserver(labels).observe(document.body,{childList:true,subtree:true});
 })();
