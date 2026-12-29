@@ -58,3 +58,20 @@ click-to-select start/end. Show confidence, actual duration and preview;
 no guessed grid when analysis fails. Confirm the engine respects selected
 boundaries and circular audio seam, separate from target duration. Do not
 present 8-bar groups as exact 30 seconds when the tempo differs.
+
+## Local browser follow-up — 2026-12-29
+
+- Isolated Brave review: repeated contextual upgrade dialogs; click outside
+  and Escape dismiss; dedicated four-plan page; first successful Swap accepted
+  and second blocked; actual Play Preview playback. Free render previously
+  verified at 400x712 with audio.
+- Real master (342.8 seconds): 20 estimated eight-bar groups; browser selected
+  a 0.929–17.229 second interval and set the manual range. This certifies the
+  selector interaction, not the final rendered audio seam or exact downstream
+  smart-loop boundaries.
+- Python/JavaScript syntax and git diff checks passed. All four local pilot
+  accounts restarted while idle (8771–8774), responded HTTP 200, and the two
+  existing review states persisted. No VM deployment or payment activation.
+- Pending: authoritative upload/storage limits (including resumable uploads,
+  reservations and recovery), full subscription matrix and enforcement,
+  exact selected-loop export acceptance and Linux end-to-end certification.

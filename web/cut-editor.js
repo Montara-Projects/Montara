@@ -584,16 +584,17 @@ async function openMusicShot(index){
       if(!doc.draft_preview&&(!previewSource||Number(field('camera').value)!==0))return;
       const token=++playToken;previewMode=true;playButton.textContent='Preparing preview…';
       try{
-        if(doc.draft_preview && JSON.stringify(draftPayload())!==savedDraftKey){
+        if(doc.draft_preview && (!previewSource || JSON.stringify(draftPayload())!==savedDraftKey)){
           const payload=draftPayload(),key=JSON.stringify(payload);
           if(key!==draftKey||!draftBlob){
             const controller=new AbortController();
-            cancelPreviewLoad=()=>{controller.abort();cancelPreviewLoad=null;};
+            const deadline=setTimeout(()=>controller.abort(),90000);
+            cancelPreviewLoad=()=>{clearTimeout(deadline);controller.abort();cancelPreviewLoad=null;};
             reviewHint.textContent='Rendering current shot settings…';
             const response=await fetch('/api/v1/edit/shot/preview',{method:'POST',headers:{'Content-Type':'application/json'},body:key,signal:controller.signal});
             if(!response.ok){const data=await response.json().catch(()=>({}));throw new Error(data.error?.message||data.error||'Preview could not be prepared ('+response.status+').');}
             if(!(response.headers.get('Content-Type')||'').startsWith('video/mp4'))throw new Error('Preview did not return video.');
-            const blob=await response.blob();
+            const blob=await response.blob();clearTimeout(deadline);
             if(token!==playToken||!dialog.open)return;
             cancelPreviewLoad=null;
             clearDraftBlob();draftBlob=URL.createObjectURL(blob);draftKey=key;
@@ -601,9 +602,10 @@ async function openMusicShot(index){
           }
           if(token!==playToken||!dialog.open)return;
           reviewHint.textContent=savedHint;
-        } else if(!reviewVideo.getAttribute('src')){
+        } else if(reviewVideo.getAttribute('src')!==previewSource){
           await new Promise((resolve,reject)=>{
-            const cleanup=()=>{reviewVideo.removeEventListener('loadedmetadata',ready);reviewVideo.removeEventListener('error',failed);cancelPreviewLoad=null;};
+            const timeout=setTimeout(()=>failed(),30000);
+            const cleanup=()=>{clearTimeout(timeout);reviewVideo.removeEventListener('loadedmetadata',ready);reviewVideo.removeEventListener('error',failed);cancelPreviewLoad=null;};
             const ready=()=>{cleanup();resolve();};const failed=()=>{cleanup();reject(new Error('Preview unavailable.'));};
             reviewVideo.addEventListener('loadedmetadata',ready);reviewVideo.addEventListener('error',failed);
             cancelPreviewLoad=()=>{cleanup();reviewVideo.src='';reviewVideo.removeAttribute('src');reviewVideo.load();reject(new Error('Preview cancelled'));};

@@ -112,12 +112,36 @@ def main():
         return jsonify(cancelled=q.cancel(owner))
     @application.get("/montara/pilot/assets/<name>", endpoint="pilot_assets")
     def assets(name):
-        if name not in ("pilot.js","pilot.css","trial.js"):return "",404
+        if name not in ("pilot.js","pilot.css","trial.js","plans.js","loop.js"):return "",404
         return send_from_directory(str(Path(__file__).resolve().parent),name)
+    loop_analysis_lock=threading.Lock()
+    loop_cache={}
+    @application.post("/montara/pilot/loop-marks")
+    def loop_marks():
+        body=request.get_json(silent=True) or {}
+        try:
+            source=Path(body.get("path","")).resolve()
+            if not source.is_relative_to(data.resolve()) or not source.is_file() or source.suffix.lower() not in {".wav",".mp3",".m4a",".aac",".aif",".aiff",".flac",".ogg",".opus",".mp4",".mov",".webm",".mkv",".wv"}:
+                return error("Choose an uploaded audio track.",400)
+            stat=source.stat();key=(str(source),stat.st_size,stat.st_mtime_ns)
+            if key in loop_cache:return jsonify(loop_cache[key])
+            if not loop_analysis_lock.acquire(blocking=False):return error("Music analysis is already running.",409)
+            try:
+                from loop_marks import analyze
+                result=analyze(source)
+                if len(loop_cache)>=16:loop_cache.clear()
+                loop_cache[key]=result
+                return jsonify(result)
+            finally:loop_analysis_lock.release()
+        except Exception as exc:
+            application.logger.warning("Loop analysis unavailable: %s",type(exc).__name__)
+            return error("Could not detect musical phrases. Select your range manually.",422)
+    @application.get("/montara/pilot/plans")
+    def pilot_plans():return send_from_directory(str(Path(__file__).resolve().parent),"plans.html")
     def home():
         html=(EDITOR/"web/index.html").read_text()
         html=html.replace("</head>",'<link rel="stylesheet" href="/montara/pilot/assets/pilot.css"></head>',1)
-        html=html.replace("</body>",'<script src="/montara/pilot/assets/pilot.js"></script></body>',1)
+        html=html.replace("</body>",'<script src="/montara/pilot/assets/pilot.js"></script><script src="/montara/pilot/assets/loop.js"></script></body>',1)
         if plan=="free":
             html=html.replace('<script src="montara.js"></script>','<script>window.MONTARA_PILOT_FREE=true;montaraCompanion.detect=async()=>null;</script><script src="montara.js"></script>',1)
             html=html.replace("</body>",'<script src="/montara/pilot/assets/trial.js"></script></body>',1)

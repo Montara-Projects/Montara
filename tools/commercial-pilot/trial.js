@@ -2,10 +2,11 @@
 (()=>{
  if(!window.MONTARA_PILOT_FREE)return;
  const dialog=document.createElement('dialog');dialog.className='pilot-dialog';dialog.id='trialUpgrade';
- dialog.innerHTML='<h2>Make it yours.</h2><p id="trialReason"></p><p class="pilot-warning">Keep exploring Montara for free. Upgrade to unlock more creative control and HD exports.</p><div class="actions"><button class="btn ghost" id="trialContinue">Keep creating</button><button class="btn primary" id="trialPlans">Compare plans</button></div>';
+ dialog.innerHTML='<div class="pilot-head"><h2>Make it yours.</h2><button type="button" class="btn ghost small" id="trialClose" aria-label="Close">×</button></div><p id="trialReason"></p><p class="pilot-warning">Keep exploring Montara for free. Upgrade to unlock more creative control and HD exports.</p><div class="actions"><button class="btn ghost" id="trialContinue">Keep creating</button><button class="btn primary" id="trialPlans">Compare plans</button></div>';
  document.body.append(dialog);
- dialog.querySelector('#trialContinue').onclick=()=>dialog.close();
- dialog.querySelector('#trialPlans').onclick=()=>{dialog.close();document.querySelector('#pilotAccount')?.click();};
+ dialog.querySelector('#trialContinue').onclick=dialog.querySelector('#trialClose').onclick=()=>dialog.close();
+ dialog.querySelector('#trialPlans').onclick=()=>{dialog.close();window.open('/montara/pilot/plans','_blank','noopener');};
+ dialog.addEventListener('click',e=>{if(e.target!==dialog)return;const b=dialog.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)dialog.close();});
  function offer(message){dialog.querySelector('#trialReason').textContent=message;if(!dialog.open)dialog.showModal();}
  window.montaraTrialOffer=offer;
  const locked='label:has(input[name="branding"][value="none"]),label:has(input[name="branding"][value="mine"]),label:has(input[name="format"][value="mix"]),label:has(input[name="format"][value="mix_vertical_horizontal"]),#pickLogo,#reelDuration,#packReadLyrics,#packSyncWords,#packSaveCaptions,#packAddCue,#packAdjustFrame,#packUseDetected,#capApply';
