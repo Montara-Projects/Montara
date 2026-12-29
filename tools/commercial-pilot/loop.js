@@ -6,10 +6,10 @@
  const status=document.createElement('p');status.className='hint pilot-loop-status';status.hidden=true;bar.after(status);
  bar.removeAttribute('aria-hidden');
  let seq=0,selected=null,groups=[];
- const reset=()=>{++seq;selected=null;groups=[];marks.replaceChildren();status.hidden=true;};
+ const reset=()=>{++seq;selected=null;range.lockedLoop=null;groups=[];marks.replaceChildren();status.hidden=true;};
  audio.addEventListener('emptied',reset);
  document.querySelector('#rangeTrack').addEventListener('change',reset);
- const deselect=()=>{selected=null;marks.querySelectorAll('.chosen').forEach(x=>x.classList.remove('chosen'));};
+ const deselect=()=>{selected=null;range.lockedLoop=null;marks.querySelectorAll('.chosen').forEach(x=>x.classList.remove('chosen'));};
  for(const id of ['rangeStart','rangeEnd'])document.querySelector('#'+id).addEventListener('click',deselect);
  bar.addEventListener('click',e=>{if(!e.target.closest('.pilot-loop-mark'))deselect();},true);
  audio.addEventListener('timeupdate',()=>{if(selected&&!audio.paused&&audio.currentTime>=selected.end)audio.currentTime=selected.start;});
@@ -24,7 +24,7 @@
    mark.textContent=String(i+1);mark.onclick=e=>{
     e.preventDefault();e.stopPropagation();
     if(window.MONTARA_PILOT_FREE&&g.end-g.start>30.05){window.montaraTrialOffer?.('This phrase exceeds your 30-second Free allowance. Choose another phrase or upgrade.');return;}
-    selected=g;range.manual=true;range.start=g.start;range.end=g.end;audio.currentTime=g.start;drawRange();
+    selected=g;range.lockedLoop={start:g.start,end:g.end};range.manual=true;range.start=g.start;range.end=g.end;audio.currentTime=g.start;drawRange();
     marks.querySelectorAll('.chosen').forEach(x=>x.classList.remove('chosen'));mark.classList.add('chosen');
     status.textContent='Selected 8 bars · '+(g.end-g.start).toFixed(1)+' s. Play to audition the loop.';
    };marks.append(mark);

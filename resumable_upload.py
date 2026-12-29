@@ -239,7 +239,15 @@ def register_resumable_upload(app, data_root, classify):
     @app.get('/montara/uploads')
     def upload_limits():
         root.mkdir(parents=True, exist_ok=True)
-        return jsonify(max_file_bytes=proxy_limit, max_original_file_bytes=limit, chunk_bytes=CHUNK, free_bytes=shutil.disk_usage(root).free)
+        from urano.commercial_storage import current_plan, occupied
+        plan = current_plan(app)
+        file_limit = min(proxy_limit, plan.cloud_file_bytes) if plan else proxy_limit
+        original_limit = min(limit, plan.cloud_file_bytes) if plan else limit
+        extra = {}
+        if plan:
+            extra = dict(account_storage_bytes=plan.storage_bytes, account_used_bytes=occupied(root.parent),
+                         max_project_bytes=plan.cloud_project_bytes)
+        return jsonify(max_file_bytes=file_limit, max_original_file_bytes=original_limit, chunk_bytes=CHUNK, free_bytes=shutil.disk_usage(root).free, **extra)
 
     @app.post('/montara/uploads')
     def upload_create():
@@ -270,6 +278,10 @@ def register_resumable_upload(app, data_root, classify):
             and name.lower().endswith(PREVIEW))
         admitted_limit = proxy_limit if (video_proxy or
             lossless_audio or audio_preview) else limit
+        from urano.commercial_storage import current_plan, admit
+        plan = current_plan(app)
+        if plan:
+            admitted_limit = min(admitted_limit, plan.cloud_file_bytes)
         if isinstance(size, bool) or not isinstance(size, int) or not 0 < size <= admitted_limit:
             return failure(f'This environment accepts files up to {admitted_limit / 1024**2:.0f} MiB.', 413)
         if not isinstance(fingerprint, str) or not re.fullmatch('[a-f0-9]{64}', fingerprint):
@@ -343,6 +355,13 @@ def register_resumable_upload(app, data_root, classify):
                     reserved += max(0, item['size'] - state['received'])
             if candidates:
                 return jsonify(max(candidates, key=lambda item: item[:3])[3])
+            if plan:
+                try:
+                    denial = admit(root.parent, plan, size)
+                except (OSError, ValueError):
+                    return failure('Could not verify storage quota. Retry later.', 503)
+                if denial:
+                    return failure(denial, 413)
             if shutil.disk_usage(root).free < size + reserved + (COMPACT_RESERVE if record.get('compact_preview') else RESERVE):
                 return failure('Not enough storage for this file. Remove an unfinished upload or use a smaller file.', 507)
             work = root / uuid.uuid4().hex

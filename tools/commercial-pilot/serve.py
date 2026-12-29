@@ -22,6 +22,8 @@ def main():
     q=PilotQueue(root/"queue.sqlite3")
     application=montara.create_montara_app(data,samples=False)
     application.config["TESTING"]=False
+    from urano.commercial_storage import register_local_upload_policy
+    register_local_upload_policy(application,data,plan)
     store=application.extensions["montara_push_packs"]
     upgrade="Make it yours. Upgrade to unlock this feature."
     if plan=="free":
@@ -84,6 +86,10 @@ def main():
                 if path in ("/api/v1/wizard/logo","/api/v1/wizard/reel-overlay","/api/v1/wizard/reel-video-overlay","/api/v1/wizard/compose","/api/v1/edit/shot","/api/v1/edit/timeline") or path.startswith("/api/v1/captions/"):
                     return denied()
                 if path=="/api/v1/wizard/start":
+                    if body.get("locked_loop") is True:
+                        try: length=float(body["trim_end_sec"])-float(body["trim_start_sec"])
+                        except (KeyError,TypeError,ValueError):return denied("Choose a valid musical phrase.")
+                        if not 1<=length<=30:return denied("Free includes musical phrases of up to 30 seconds. "+upgrade)
                     if body.get("platform") not in ("reel","youtube"):return denied()
                     if body.get("platform")=="reel" and (body.get("reel_duration_sec",30)!=30 or body.get("reel_aspect","9:16") not in ("9:16","16:9")):return denied("Free includes a 30-second reel in Vertical or Horizontal. "+upgrade)
                 if path=="/montara/push/packs" and (body.get("length",30)!=30 or body.get("format","9:16") not in ("9:16","16:9")):return denied()

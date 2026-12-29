@@ -56,9 +56,9 @@ class Plan:
 PLANS = MappingProxyType({
     "free": Plan("free", "Free", 0, 2*GB, 2, 1, 30, 120, 400, 250*MB, GB, 1, BASIC,
                  lifetime_trial=True),
-    "starter": Plan("starter", "Create", 1499, 50*GB, 4, 1, 60, 600, 1080, GB, 5*GB, 2, CREATE),
+    "starter": Plan("starter", "Starter", 1499, 50*GB, 4, 1, 60, 600, 1080, GB, 5*GB, 2, CREATE),
     "plus": Plan("plus", "Plus", 2999, 130*GB, 10, 4, 60, 1200, 1080, 5*GB, 30*GB, 5, PLUS),
-    "pro": Plan("pro", "Studio", 4990, 200*GB, None, 30, 60, 1800, 2160, 25*GB, 100*GB, 10, STUDIO),
+    "pro": Plan("pro", "Premium", 4990, 200*GB, None, 30, 60, 1800, 2160, 25*GB, 100*GB, 10, STUDIO),
     "developer": Plan("developer", "Developer", 0, 50*GB, None, 30, 60, 1800, 2160,
                       25*GB, 100*GB, 10, STUDIO | {"experimental"}, invite_only=True),
 })

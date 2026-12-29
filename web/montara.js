@@ -387,7 +387,7 @@ function resetFlow() {
   state.localProject = null;state.masterId=null;state.masterJob=null;state.masterStart=null;
   state.lastNativeJob=null;
   state.savedLocally = false;state.resultSave = null;
-  range.start = 0; range.end = null; range.manual=false;
+  range.start = 0; range.end = null; range.manual=false;range.lockedLoop=null;
   state.platform = null;state.audioTask=null;state.syncExcluded.clear();state.automaticSyncReady=null;
   $('#stageAudioOnly').checked=false;$('#fullSessionOn').checked=false;chooseQuestion('root',false);
   state.files.forEach(releaseCameraAudioPreview);
@@ -510,7 +510,7 @@ setInterval(()=>{
 },15000);
 
 // ---------- song range: choose the part of the song the video covers ----------
-const range = { start: 0, end: null, duration: 0, manual:false };
+const range = { start: 0, end: null, duration: 0, manual:false, lockedLoop:null };
 let rangeSourcesList = [];
 // Store only bounded, temporary Companion video proxies for camera-audio
 // audition. Originals never enter this cache and it is never an export master.
@@ -1780,6 +1780,7 @@ function savedEditMatches(project, selected) {
   if(stages.edit?.status!=='done' || stages.cut?.status!=='done')return false;
   const trim=wizard.audio_trim || {};
   if(wizard.platform!==selected.platform)return false;
+  if(!!trim.locked_loop!==!!selected.lockedLoop)return false;
   if(Math.abs(Number(trim.start_sec || 0)-selected.start)>0.001)return false;
   if(selected.end!==null && Math.abs(Number(trim.end_sec)-selected.end)>0.001)return false;
   if(selected.platform==='reel'){
@@ -1798,7 +1799,7 @@ async function afterCameras() {
   if(state.projectId){
     const project=await api('/project');
     if(savedEditMatches(project,{platform:state.platform,start:range.start,end:state.platform==="reel"&&!range.manual?null:range.end,
-      duration:Number($('#reelDuration').value),aspect:engineReelFormat(),
+      lockedLoop:!!range.lockedLoop && range.lockedLoop.start===range.start && range.lockedLoop.end===range.end, duration:Number($('#reelDuration').value),aspect:engineReelFormat(),
       ratio:reelFormat()==='mix'?$('#mixShare').value:'auto'})){
       const sync=await api('/artifacts/sync');
       const pending=updateCameraTiming(videos(),sync);
@@ -2893,7 +2894,8 @@ async function make() {
   await workRequest(generation,"/wizard/start", {
     project_id: state.projectId, page_id:pageWork.id, name, platform, ...data,
     reel_duration_sec: platform === "reel" ? Number($("#reelDuration").value) : undefined,
-    trim_start_sec: ["youtube","reel"].includes(platform) && range.start > 0 ? range.start : undefined,
+    locked_loop: platform === "reel" && !!range.lockedLoop && range.lockedLoop.start === range.start && range.lockedLoop.end === range.end,
+    trim_start_sec: ["youtube","reel"].includes(platform) && (range.start > 0 || range.lockedLoop) ? range.start : undefined,
     trim_end_sec: ["youtube","reel"].includes(platform) && range.end !== null && (platform!=="reel" || range.manual) ? range.end : undefined,
     reel_aspect: platform === "reel" ? engineReelFormat() : undefined,
     reel_mix_vertical_ratio: platform === "reel" ? (reelFormat() === "mix" ? $("#mixShare").value : "auto") : undefined,
@@ -4634,7 +4636,7 @@ if(savedEdit?.project){
     for(const radio of $$('input[name=format]'))radio.checked=radio.value===savedFormat;
     if(wizard.reel_mix_vertical_ratio!==undefined)$('#mixShare').value=wizard.reel_mix_vertical_ratio;
     $('#mixShareRow').hidden=reelFormat()!=='mix';
-    if(wizard.audio_trim){range.manual=Boolean(wizard.audio_trim.start_sec||wizard.audio_trim.end_sec);range.start=Number(wizard.audio_trim.start_sec || 0);range.end=wizard.audio_trim.end_sec ?? null;range.savedSource=project.inputs?.master?.path;}
+    if(wizard.audio_trim){range.lockedLoop=wizard.audio_trim.locked_loop?{start:Number(wizard.audio_trim.start_sec),end:Number(wizard.audio_trim.end_sec)}:null;range.manual=Boolean(wizard.audio_trim.start_sec||wizard.audio_trim.end_sec);range.start=Number(wizard.audio_trim.start_sec || 0);range.end=wizard.audio_trim.end_sec ?? null;range.savedSource=project.inputs?.master?.path;}
     const savedSphereProfiles=project.settings?.spherical_landmarks_by_source || {};
     for(const camera of serverVideos){
       const profile=savedSphereProfiles[camera.path];
