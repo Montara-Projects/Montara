@@ -1,6 +1,7 @@
 """ONLY loopback local test accounts; do not deploy this launcher."""
 from pathlib import Path
 import argparse,json,sys,threading,time,subprocess
+from trial_media import limit_output
 from functools import wraps
 
 EDITOR=Path(__file__).resolve().parents[2]
@@ -22,27 +23,73 @@ def main():
     application=montara.create_montara_app(data,samples=False)
     application.config["TESTING"]=False
     store=application.extensions["montara_push_packs"]
+    upgrade="Make it yours. Upgrade to unlock this feature."
     if plan=="free":
-        # Enforce trial quality for pilot Push on the server before the MP4
-        # is marked ready. No changes to Engine or original media.
+        montara._apply_branding("montara",data)
+        # Per-process hook, only this isolated Free launcher. The stage
+        # publishes a reduced, watermarked file before marking it complete.
+        from core.stages import export as export_module
+        # Retain frame-exact verification, allowing slow local disk/CPU metadata reads.
+        export_module.FRAME_COUNT_METADATA_TIMEOUT_SEC=max(30,export_module.FRAME_COUNT_METADATA_TIMEOUT_SEC)
+        old_run=export_module.ExportStage.run
+        def trial_stage(self,project,progress):
+            outputs=old_run(self,project,progress)
+            manifest=Path(outputs["export_manifest"])
+            doc=json.loads(manifest.read_text())
+            for item in doc["exports"]:
+                target=Path(item["path"]).resolve()
+                if not target.is_relative_to(data.resolve()):raise ValueError("Trial output escaped the pilot workspace")
+                progress(99,"Preparing your free download")
+                try:
+                    limit_output(target,montara.BRAND/"montara-watermark.png")
+                except Exception:
+                    target.unlink(missing_ok=True);raise
+            return outputs
+        export_module.ExportStage.run=trial_stage
         original_render=store.render_one
         def trial_render(doc,reel):
             original_render(doc,reel)
             target=store.folder(doc["id"])/f"reel-{reel['id']}.mp4"
-            temp=target.with_suffix(".trial.mp4")
-            font="/System/Library/Fonts/Supplemental/Arial.ttf"
-            try:
-                subprocess.run(["ffmpeg","-v","error","-nostdin","-y","-i",str(target),
-                    "-vf",f"scale=400:-2,drawtext=fontfile={font}:text=MONTARA FREE:fontsize=22:fontcolor=white:box=1:boxcolor=black@0.5:x=12:y=h-th-12",
-                    "-c:v","libx264","-preset","veryfast","-c:a","copy",str(temp)],check=True,timeout=300)
-                temp.replace(target)
-            except Exception:
-                temp.unlink(missing_ok=True);target.unlink(missing_ok=True);raise
+            try:limit_output(target,montara.BRAND/"montara-watermark.png")
+            except Exception:target.unlink(missing_ok=True);raise
         store.render_one=trial_render
+        swap_lock=threading.Lock()
+        swap_file=data/"trial-swaps.json"
+        original_swap=application.view_functions["api_wizard_review_replace"]
+        def trial_swap():
+            with swap_lock:
+                with application.test_client() as c:
+                    project=c.get("/api/v1/wizard/status",base_url=origin).get_json() or {}
+                key=project.get("project_path") or (project.get("result") or {}).get("project_path")
+                if not key:return error("Open a project first.",409)
+                used=json.loads(swap_file.read_text()) if swap_file.exists() else []
+                if key in used:return error("One free Swap used. "+upgrade,403)
+                response=application.make_response(original_swap())
+                if response.status_code<400 and (response.get_json() or {}).get("replaced"):
+                    temp=swap_file.with_suffix(".tmp");temp.write_text(json.dumps(used+[key]));temp.replace(swap_file)
+                return response
+        application.view_functions["api_wizard_review_replace"]=trial_swap
     @application.before_request
     def local_only():
         if request.host != f"127.0.0.1:{port}" or (request.method not in ("GET","HEAD","OPTIONS") and request.headers.get("Origin",origin)!=origin):
             return jsonify(error={"message":"Local pilot only"}),403
+        if plan=="free":
+            path=request.path; method=request.method
+            def denied(message=upgrade):return jsonify(error={"message":message}),403
+            if path=="/api/v1/edit/native-recipe" or path=="/api/v1/edit/native-master":
+                return denied("Free videos render online. Upgrade for Companion and HD.")
+            if method in ("POST","PATCH","PUT"):
+                body=request.get_json(silent=True) or {}
+                if path=="/montara/branding" and body.get("mode")!="montara":return denied()
+                if path in ("/api/v1/wizard/logo","/api/v1/wizard/reel-overlay","/api/v1/wizard/reel-video-overlay","/api/v1/wizard/compose","/api/v1/edit/shot","/api/v1/edit/timeline") or path.startswith("/api/v1/captions/"):
+                    return denied()
+                if path=="/api/v1/wizard/start":
+                    if body.get("platform") not in ("reel","youtube"):return denied()
+                    if body.get("platform")=="reel" and (body.get("reel_duration_sec",30)!=30 or body.get("reel_aspect","9:16") not in ("9:16","16:9")):return denied("Free includes a 30-second reel in Vertical or Horizontal. "+upgrade)
+                if path=="/montara/push/packs" and (body.get("length",30)!=30 or body.get("format","9:16") not in ("9:16","16:9")):return denied()
+                if path.startswith("/montara/push/packs/") and "format" in body and body["format"] not in ("9:16","16:9"):return denied()
+                if path=="/montara/push/photo-stories":return denied("Use the regular Push editor for your trial.")
+                if path=="/montara/push/photo-stories/upload":return denied("Use the regular Push editor for your trial.")
         if plan=="free" and request.path.startswith("/montara/push/packs/") and request.method=="PATCH":
             body=request.get_json(silent=True) or {}
             if any(k in body for k in ("framing","caption_style","captions","captions_on","cuts")) and not (set(body)<= {"captions_on","revision"} and body.get("captions_on") is False):
@@ -65,12 +112,15 @@ def main():
         return jsonify(cancelled=q.cancel(owner))
     @application.get("/montara/pilot/assets/<name>", endpoint="pilot_assets")
     def assets(name):
-        if name not in ("pilot.js","pilot.css"):return "",404
+        if name not in ("pilot.js","pilot.css","trial.js"):return "",404
         return send_from_directory(str(Path(__file__).resolve().parent),name)
     def home():
         html=(EDITOR/"web/index.html").read_text()
         html=html.replace("</head>",'<link rel="stylesheet" href="/montara/pilot/assets/pilot.css"></head>',1)
         html=html.replace("</body>",'<script src="/montara/pilot/assets/pilot.js"></script></body>',1)
+        if plan=="free":
+            html=html.replace('<script src="montara.js"></script>','<script>window.MONTARA_PILOT_FREE=true;montaraCompanion.detect=async()=>null;</script><script src="montara.js"></script>',1)
+            html=html.replace("</body>",'<script src="/montara/pilot/assets/trial.js"></script></body>',1)
         return Response(html,mimetype="text/html")
     application.view_functions["index"]=home
 
@@ -95,6 +145,7 @@ def main():
                 if any(float(r["end"])-float(r["start"])>PLANS[plan].max_reel_seconds+.05 for r in pending):
                     return error("Reel exceeds your plan duration",400)
                 if plan=="free":
+                    if doc.get("format") not in ("9:16","16:9"):return error(upgrade,403)
                     store.change(pack_id,lambda d:[r.update(captions_on=False) for r in d["reels"] if r["id"] in ids])
                 job=q.submit(owner,plan,"push",pack_id,len(pending))
             except (ValueError,TypeError,KeyError) as exc:return error(str(exc),400)
@@ -134,9 +185,15 @@ def main():
             kind="push" if mode=="reel" else "stage"
             # Free wizard output adaptation is not certified; the standalone
             # Push pack path is deliberately the only free render enabled.
-            if plan=="free":return error("Free normal-editor export is not certified in this pilot. Use the trial Push pack path.",403)
+            if plan=="free":
+                with application.test_client() as c:
+                    project=c.get("/api/v1/project",base_url=origin).get_json() or {}
+                wizard=project.get("settings",{}).get("wizard",{})
+                if mode=="reel" and (wizard.get("reel_duration_sec",30)!=30 or wizard.get("reel_aspect","9:16") not in ("9:16","16:9")):
+                    return error("Free includes a 30-second reel in Vertical or Horizontal. "+upgrade,403)
+                montara._apply_branding("montara",data)
             try:job=q.submit(owner,plan,kind,mode)
-            except ValueError as exc:return error(str(exc),400)
+            except ValueError as exc:return error(str(exc)+(" "+upgrade if plan=="free" else ""),400)
             if not wait_for(job):return error("Export request cancelled or timed out.")
             if project_mode()!=mode:
                 q.finish(job,0);return error("Project changed while waiting.")

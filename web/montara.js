@@ -102,7 +102,7 @@ async function api(path, body, extra = {}, waitedForCancel = false) {
     if(response.status===410 || location.hostname.endsWith('.vercel.run') && (response.status===401 || [502,503,504].includes(response.status) && !data.error)){
       showPausedPreview();throw new Error('Your preview paused. Reopen Montara to resume your saved project.');
     }
-    const error=new Error(data.error?.message || `Request failed (${response.status})`);error.code=data.error?.code;throw error;
+    const error=new Error(data.error?.message || `Request failed (${response.status})`);error.code=data.error?.code;error.status=response.status;throw error;
   }
   if(body && /^\/show\/(narrator\/framing|captions\/(enabled|style)|scenes\/.+\/(overlays|decision)|review\/)/.test(path))document.dispatchEvent(new Event('montara:edit-saved'));
   return data;
@@ -712,6 +712,7 @@ function ensureCompanionConnectButton() {
 }
 async function watchCompanion() {
   clearTimeout(companionWatch);
+  if(globalThis.MONTARA_PILOT_FREE){$('#companionNote').hidden=false;$('#companionNote').textContent='Free renders online at reduced quality, with the Montara watermark. Upgrade for HD and Companion.';$('#companionOffer').hidden=true;if($('#companionConnect'))$('#companionConnect').hidden=true;return;}
   const permission = await montaraCompanion.permissionState();
   const info = ['granted', 'denied'].includes(permission)
     ? await montaraCompanion.detect({userInitiated:false}) : montaraCompanion.info;
@@ -1402,7 +1403,7 @@ $("#continueFootage").addEventListener("click", () => {
 
 // Pulse format: the engine's reel_aspect (9:16, 16:9, mix = framed, mix_vertical_horizontal = mixed).
 const reelFormat = () => document.querySelector("input[name=format]:checked")?.value || "9:16";
-const engineReelFormat = () => ({"16:9":"mix",mix:"mix_vertical_horizontal",mix_vertical_horizontal:"mix_vertical_horizontal"})[reelFormat()] || "9:16";
+const engineReelFormat = () => globalThis.MONTARA_PILOT_FREE && reelFormat()==="16:9" ? "16:9" : ({"16:9":"mix",mix:"mix_vertical_horizontal",mix_vertical_horizontal:"mix_vertical_horizontal"})[reelFormat()] || "9:16";
 $$("input[name=format]").forEach((radio) => radio.addEventListener("change", () => {
   $("#mixShareRow").hidden = reelFormat() !== "mix";
 }));
@@ -2948,7 +2949,7 @@ function startPolling() {
         stopPolling(); await openFrames().catch(fail);
       } else if (s.status === "done") {
         stopPolling();
-        if (state.platform === "reel" && !state.captioned) openCaptions(); else showResult(s);
+        if (state.platform === "reel" && !state.captioned && !globalThis.MONTARA_PILOT_FREE) openCaptions(); else showResult(s);
       } else if (s.status === "failed" || s.status === "cancelled") {
         stopPolling(); fail(new Error(s.error || s.message || "The edit stopped"));
       }
@@ -3508,6 +3509,7 @@ async function swap(index) {
     const result=await api('/wizard/review/replace',{rejected:[index]});
     if(!(result.replaced||[]).length)toast('No other moment available for this shot.');
   } catch(error) {
+    if(globalThis.MONTARA_PILOT_FREE && error.status===403){window.montaraTrialOffer?.(error.message);return;}
     uncertain=true;
     toast('Swap response unavailable. The edit may already have changed. Check the shot before pressing Swap again.',true);
   } finally {
@@ -3530,7 +3532,7 @@ async function swap(index) {
 $("#renderFrames").addEventListener("click", async () => {
   try {
     clearInterval(state.framesPoll);
-    if(state.platform==='youtube' && videos().some(f=>f.small && !state.syncExcluded.has(f.path)))return await finishOriginalVideo({result:{}});
+    if(!globalThis.MONTARA_PILOT_FREE && state.platform==='youtube' && videos().some(f=>f.small && !state.syncExcluded.has(f.path)))return await finishOriginalVideo({result:{}});
     await ensureLocalFolder();
     const generation=beginWork();
     setProgress(0, "Rendering your video…", "");
@@ -4459,11 +4461,11 @@ async function saveFinishedRender(s,{restored=false}={}){
 }
 function showResult(s, {restored=false}={}) {
   const result = s.result || {};
-  if(!restored && state.platform==='youtube' && !result.audio && !result.native && !result.originalQuality && videos().some(f=>f.small && !state.syncExcluded.has(f.path)))return finishOriginalVideo({...s,serverRendered:true});
+  if(!globalThis.MONTARA_PILOT_FREE && !restored && state.platform==='youtube' && !result.audio && !result.native && !result.originalQuality && videos().some(f=>f.small && !state.syncExcluded.has(f.path)))return finishOriginalVideo({...s,serverRendered:true});
   if(result.native){state.savedLocally=true;$('#resultVideo').crossOrigin='anonymous';}
   else $('#resultVideo').removeAttribute('crossorigin');
   footageMemory.clear(state.platform);  // the video is made; next visit starts clean
-  if(!result.native && !result.audio)void saveFinishedRender(s,{restored});
+  if(!result.native && !result.audio && !globalThis.MONTARA_PILOT_FREE)void saveFinishedRender(s,{restored});
   else if(result.audio && state.localProject && !state.savedLocally){
     const folder=state.localProject.id;
     fetch(result.url).then(r=>{if(!r.ok)throw new Error('The audio is unavailable.');return r.blob();})
@@ -4664,7 +4666,7 @@ if(savedEdit?.project){
     renderFiles();
     const phase=recoveryPhase(savedEdit.step,current.status,Boolean(current.result?.path || current.result?.url));
     recovery.restoring=false;
-    if(phase==='captions'){openCaptions();return;}
+    if(phase==='captions'){if(globalThis.MONTARA_PILOT_FREE)showResult(current,{restored:true});else openCaptions();return;}
     if(phase==='frames'){await openFrames();return;}
     if(phase==='showReview'){await openShowReview();return;}
     if(phase==='result'){showResult(current,{restored:true});return;}

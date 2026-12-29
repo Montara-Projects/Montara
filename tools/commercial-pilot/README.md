@@ -32,3 +32,29 @@ plus, pro, free. Use distinct loopback ports. No public deployment.
 - No changes to existing JM deployment, MAIN, FER, Core or user projects.
 
 Do not ship this as a production entitlement or billing system.
+
+## Free review follow-up (2026-12-29)
+
+Proposed acceptance policy: two Push exports OR one Stage for the lifetime
+trial, not monthly recurring credits; fixed 30-second Push target, vertical
+and horizontal only, Montara branding, no custom logo or no-brand mode.
+One successful Swap per project. Inspect/preview shot edits but do not save
+advanced changes. Captions, native Companion exports and HD are paid.
+Export adaptation is isolated to Free: produce an actual server MP4 with
+400-pixel short edge, audio, and Montara mark before publishing the result.
+No production rollout. The normal Engine still renders its intermediate
+at native quality; a future low-cost worker profile should reduce dimensions
+at source. The first full real-project test hit an existing frame-probe timeout;
+retry with longer local metadata verification. Real-media conversion test
+produced 400x712 MP4 with audio. Trial limits are not a production security
+boundary; alternate asset endpoints, upload quotas, Stage length and all
+project-recovery paths still need explicit acceptance.
+
+Next product decision: labels Free / Starter / Plus / Premium, keep existing
+internal plan IDs and billing identifiers. Hidden Developer unchanged.
+Next music fix (all plans): replace Automatic loop reset with beat/downbeat
+analysis of the actual selected master, estimated 8-bar phrase markers and
+click-to-select start/end. Show confidence, actual duration and preview;
+no guessed grid when analysis fails. Confirm the engine respects selected
+boundaries and circular audio seam, separate from target duration. Do not
+present 8-bar groups as exact 30 seconds when the tempo differs.
