@@ -90,6 +90,8 @@ def create_loopback_native_owner_application(*, config=None, provider=None):
         media_bridge=partial(authenticated_owner_media,control_socket=instance.owner_socket)
     from urano.worker_state_policy import owner_state_directory
     media_root = (lambda owner: Path('/var/lib/private') / owner_state_directory(owner,instance=instance)) if media_bridge else None
+    from urano.commercial_operator import operator_commercial
+    commercial=operator_commercial(root,instance.name,env)
     app=create_native_owner_api(
         root,settings=beta.settings,chema_web_root=jm/"web",
         provider=provider,private_preview_limit_mib=limit,media_worker=media_bridge,
@@ -99,6 +101,7 @@ def create_loopback_native_owner_application(*, config=None, provider=None):
         connect_worker=partial(
             authenticated_private_jm_connection,
             control_socket=instance.owner_socket),
+        **commercial,
     )
     app.wsgi_app=TrustedLocalHTTPSBoundary(
         app.wsgi_app,origin=beta.origin)

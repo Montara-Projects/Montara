@@ -574,8 +574,24 @@
       } finally { select.disabled = false; }
     });
     language.append(select);
-    menu.append(identity, email, language, projects, settings,
-      button('Switch Account', () => logout('/urano/v1/google/start')),
+    menu.append(identity, email, language, projects, settings);
+    if (typeof window.montaraCommercialOpen === 'function') {
+      menu.append(button('Plans', async () => {
+        menu.hidePopover?.();
+        await window.montaraCommercialOpen(async plan => {
+          const response=await originalFetch('/urano/v1/commercial/checkout',{
+            method:'POST',headers:{'Content-Type':'application/json','X-Urano-CSRF':await token()},
+            body:JSON.stringify({plan})
+          });
+          const doc=await response.json();
+          if(!response.ok)throw new Error(doc.error||'Checkout unavailable');
+          const url=new URL(doc.url);
+          if(url.origin!=='https://checkout.stripe.com')throw new Error('Unexpected checkout destination');
+          location.assign(url.href);
+        });
+      }));
+    }
+    menu.append(button('Switch Account', () => logout('/urano/v1/google/start')),
       button('Log Out', () => logout('/urano/v1/session/signed-out')), status);
     accountControl.append(trigger, menu);
     (document.querySelector("header.top") || document.body).append(accountControl);

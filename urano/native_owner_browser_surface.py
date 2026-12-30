@@ -19,7 +19,7 @@ from urano.session_auth import SESSION_COOKIE, SessionStore
 
 
 def native_owner_browser_blueprint(sessions: SessionStore, *,
-                                   https_origin: str, web_root: Path) -> Blueprint:
+                                   https_origin: str, web_root: Path, commercial_ui=False) -> Blueprint:
     root = Path(web_root)
     if root.is_symlink() or not root.is_dir():
         raise ValueError("Reviewed original Chema web root required")
@@ -43,6 +43,11 @@ def native_owner_browser_blueprint(sessions: SessionStore, *,
     edited = html.replace(anchor,
         '<link rel="stylesheet" href="owner-account.css">\n'
         '<script src="owner-bridge.js"></script>\n' + anchor, 1)
+    if commercial_ui:
+        edited=edited.replace(anchor,
+            '<link rel="stylesheet" href="/urano/v1/native/commercial-ui/assets/pilot.css">\n'
+            '<script src="/urano/v1/native/commercial-ui/assets/plan-cards.js"></script>\n'
+            '<script src="/urano/v1/native/commercial-ui/assets/owner-commercial.js"></script>\n'+anchor,1)
     digests = {
         name: hashlib.sha256((root / name.lstrip("/")).read_bytes()).digest()
         for name in manifest

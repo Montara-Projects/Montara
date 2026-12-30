@@ -34,7 +34,7 @@ def create_native_owner_api(private_dir: Path, *, settings: OIDCSettings,
                             media_worker=None,
                             private_media_root=None,
                             private_preview_limit_mib: int = 256,
-                            commercial_billing=None) -> Flask:
+                            commercial_billing=None, commercial_ledger=None) -> Flask:
     root=Path(private_dir)
     if root.is_symlink() or not root.is_dir():
         raise ValueError("Existing private Owner SQLite directory required")
@@ -57,7 +57,7 @@ def create_native_owner_api(private_dir: Path, *, settings: OIDCSettings,
         sessions=sessions,provider=provider,
         success_path="/urano/v1/native/", account_profile=True))
     app.register_blueprint(native_owner_browser_blueprint(
-        sessions,https_origin=origin,web_root=web))
+        sessions,https_origin=origin,web_root=web,commercial_ui=commercial_ledger is not None))
     bridge={}
     if ensure_worker is not None:
         bridge["ensure_worker"]=ensure_worker
@@ -78,6 +78,10 @@ def create_native_owner_api(private_dir: Path, *, settings: OIDCSettings,
     if commercial_billing is not None:
         from urano.commercial import commercial_blueprint
         app.register_blueprint(commercial_blueprint(sessions, origin, commercial_billing))
+
+    if commercial_ledger is not None:
+        from urano.commercial_portal import commercial_portal_blueprint
+        app.register_blueprint(commercial_portal_blueprint(sessions,origin,ledger=commercial_ledger,billing=commercial_billing))
 
     @app.post("/urano/v1/session/refresh")
     def refresh_csrf():
