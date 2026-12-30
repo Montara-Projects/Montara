@@ -53,6 +53,7 @@ def native_owner_gateway_blueprint(
         *, https_origin: str, ensure_worker=broker_request,
         connect_worker=authenticated_private_jm_connection,
         private_preview_limit_mib: int = 256, media_worker=None, private_media_root=None,
+        commercial_plan_resolver=None,
 ) -> Blueprint:
     proxy_cap=private_proxy_limit_mib(private_preview_limit_mib)*1024**2
     bp = Blueprint("urano_native_chema_owner_gateway", __name__,
@@ -288,6 +289,7 @@ def native_owner_gateway_blueprint(
         if request.headers.get("Transfer-Encoding"):
             return jsonify(error="Unsupported request framing"),400
         length = request.content_length
+        value={}  # JSON value is replaced only by the validated parser below.
         if request.method in ("GET","HEAD","DELETE"):
             if length not in (None,0):
                 return jsonify(error="Body unsupported"),400
@@ -443,6 +445,15 @@ def native_owner_gateway_blueprint(
                 }
                 if not valid_first_upload(validation,max_proxy_bytes=proxy_cap):
                     return jsonify(error="Private proxy metadata rejected"),400
+        if commercial_plan_resolver is not None:
+            from urano.commercial_gateway_policy import check_plan_request,Denied
+            try:
+                plan_id=commercial_plan_resolver(workspace.owner_id)
+                check_plan_request(plan_id,upstream_method,upstream_path,kind,value,length)
+            except Denied as exc:
+                return jsonify(error={'message':str(exc)}),exc.status
+            except (ValueError,OSError,RuntimeError):
+                return jsonify(error={'message':'Verified account plan unavailable'}),503
         # Chema's original GET /montara/uploads reports the real private
         # disk quota and negotiated chunk size. Never fabricate that reply.
         failure_phase="hydrate"
