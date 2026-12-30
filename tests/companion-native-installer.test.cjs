@@ -8,14 +8,14 @@ const installer=fs.readFileSync('companion/macos-installer/postinstall.in','utf8
 const updater=fs.readFileSync('companion/install.sh','utf8');
 const client=fs.readFileSync('web/montara.js','utf8');
 
-test('Companion download is a single native pkg, never a ZIP/script bundle',()=>{
+test('Legacy Mac Companion endpoint sends a native pkg; common UI is platform-neutral',()=>{
   const start=app.indexOf('@app.get("/montara/companion/download")');
   const end=app.indexOf('_apply_branding(',start);
   const code=app.slice(start,end);
   assert.match(code,/\.pkg/);
   assert.match(code,/send_file\(package/);
   assert.doesNotMatch(code,/zipfile|ZipFile|\.zip/);
-  assert.match(web,/Download Companion installer \(\.pkg\)/);
+  assert.match(web,/id="companionDownload"[^>]*>Download Companion<\/a>/);
   assert.doesNotMatch(web,/open the zip|Unzip the download/);
   assert.doesNotMatch(client,/Unzip the download and open Install/);
 });
