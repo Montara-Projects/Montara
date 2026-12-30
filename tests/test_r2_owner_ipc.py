@@ -187,3 +187,24 @@ def test_archive_remote_receipt_rejects_missing_unregistered_and_linked(tmp_path
  missing.symlink_to('/etc/passwd')
  with pytest.raises(RuntimeError,match='Private cloud media unavailable'):
   b.media_owner('a',str(uuid.uuid4()),1,'archive',[str(missing)])
+
+def test_commercial_inventory_owner_proof(tmp_path):
+ a,b,work=fixture(tmp_path)
+ packet=json.loads(frame(a,work));packet.update(action='quota-inventory',references=[])
+ assert verify_owner_media_request(json.dumps(packet).encode(),owner_db_root=tmp_path)==('a',work,1,'quota-inventory',[])
+ packet['references']=['@active']
+ with pytest.raises(ValueError):verify_owner_media_request(json.dumps(packet).encode(),owner_db_root=tmp_path)
+ packet.update(references=[],session=b.token,csrf=b.csrf)
+ with pytest.raises(OwnerAdmissionDenied):verify_owner_media_request(json.dumps(packet).encode(),owner_db_root=tmp_path)
+
+def test_commercial_inventory_broker_reports_separate_counts(tmp_path):
+ from contextlib import nullcontext
+ from types import SimpleNamespace
+ from urano.private_broker_service import DemoBroker
+ from urano.commercial_r2_inventory import RemoteInventory
+ b=DemoBroker.__new__(DemoBroker);b.ledger=SimpleNamespace(instance=SimpleNamespace(name='jmlab'))
+ b.editor_connect_owner=lambda *args:SimpleNamespace(close=lambda:None)
+ b.owner_media=lambda *args,**kw:SimpleNamespace(_root=tmp_path,_client=object(),_bucket='bucket',workspace_lock=nullcontext)
+ with patch('urano.commercial_r2_inventory.inventory_private_r2',return_value=RemoteInventory(70,3,{},70)),patch('urano.commercial_storage.occupied',return_value=20):
+  result=b.media_owner('a',str(uuid.uuid4()),1,'quota-inventory',[])
+  assert result==dict(ok=True,remote_bytes=70,remote_objects=3,local_reserved_bytes=20,reconciliation_required=True)
