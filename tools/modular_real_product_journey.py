@@ -5,7 +5,7 @@ import subprocess
 from uuid import uuid4
 from montara_core.adapters.sqlite_product import SQLiteProductStore
 from montara_core.domain.projects import Project
-from urano.modular_product_worker import commercial_policy,import_local_source,render_claim,probe
+from urano.modular_product_worker import commercial_policy,storage_policy,import_local_source,render_claim,probe
 
 def main():
     parser=argparse.ArgumentParser()
@@ -15,7 +15,7 @@ def main():
     parser.add_argument("--modes",nargs="+",choices=["push","stage","mixer"],default=["push","stage","mixer"])
     args=parser.parse_args();root=args.output.resolve();root.mkdir(mode=0o700,parents=True)
     src=root/"sources";src.mkdir();out=root/"artifacts";out.mkdir()
-    store=SQLiteProductStore(root/"core.sqlite",source_root=src,artifact_root=out,policy=commercial_policy)
+    store=SQLiteProductStore(root/"core.sqlite",source_root=src,artifact_root=out,policy=commercial_policy,storage_policy=storage_policy)
     owner=store.resolve_identity("https://fixture.local","authorized-local-qa")
     store.set_product_entitlement(owner,"pro","local-qa")
     reports=[]

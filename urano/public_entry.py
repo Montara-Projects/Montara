@@ -5,7 +5,7 @@ from flask import Blueprint, Response, abort, request
 PREFIX='/urano/v1/public'
 ASSETS={'montara.css':'text/css','mark.svg':'image/svg+xml'}
 
-def public_entry_blueprint(web_root,origin,*,core_login=False):
+def public_entry_blueprint(web_root,origin,*,core_login=False,product_enabled=False):
     root=Path(web_root)
     original=(root/'index.html').read_text(encoding='utf-8')
     # Use the pinned product's actual mode cards and header mark, not another UI.
@@ -45,6 +45,21 @@ def public_entry_blueprint(web_root,origin,*,core_login=False):
 <form id="coreProjectForm"><label for="coreProjectName">Project name</label>
 <input id="coreProjectName" maxlength="120" required><button id="coreCreate" class="btn primary" type="submit">Create project</button></form>
 <ul id="coreProjectList"></ul><p id="coreStatus" role="status"></p></section></main>''',1)
+    if product_enabled:
+        if not core_login:raise ValueError("Core login required")
+        html=html.replace('<body>','<body data-core-product="true">',1)
+        html=html.replace('Local integration preview: project management is connected; editing and rendering are not yet connected.',
+            'Local product preview. Select a project, then choose Push, Stage or Mix a song.',1)
+        html=html.replace('<ul id="coreProjectList"></ul>','''<ul id="coreProjectList"></ul>
+<div id="coreRenderPanel" hidden><h3>Selected project: <span id="coreSelectedProject"></span></h3>
+<ul id="coreSourceList"></ul>
+<label>Audio start (seconds) <input id="coreStart" type="number" min="0" value="0" step=".001"></label>
+<label>Duration (seconds) <input id="coreDuration" type="number" min="1" max="1800" value="30"></label>
+<label>Format <select id="coreAspect"><option value="9:16">Vertical</option><option value="16:9">Horizontal</option></select></label>
+<label>Export <select id="coreQuality"><option value="400">400p</option><option value="1080">1080p</option><option value="2160">4K</option></select></label>
+<button id="coreRender" class="btn primary" type="button">Render</button>
+<a id="coreDownload" class="btn ghost" hidden>Download</a>
+<p id="coreJobStatus" role="status"></p></div>''',1)
     bp=Blueprint('jm_public_entry',__name__,url_prefix=PREFIX)
     @bp.before_request
     def expected_host():

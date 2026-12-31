@@ -8,13 +8,13 @@ from montara_core.adapters.sqlite_core import SQLiteCoreStore
 from montara_core.application.ports import StorageError
 from montara_core.domain.jobs import TransitionError, JobState, JobNotFound
 from montara_core.domain.projects import ProjectNotFound
-from urano.modular_product_worker import commercial_policy
+from urano.modular_product_worker import commercial_policy,storage_policy
 
 def setup(tmp_path):
     sources=tmp_path/"sources";sources.mkdir()
     outputs=tmp_path/"outputs";outputs.mkdir()
     now=[1000]
-    store=SQLiteProductStore(tmp_path/"core.db",source_root=sources,artifact_root=outputs,policy=commercial_policy,clock=lambda:now[0])
+    store=SQLiteProductStore(tmp_path/"core.db",source_root=sources,artifact_root=outputs,policy=commercial_policy,storage_policy=storage_policy,clock=lambda:now[0])
     def account(plan):
         owner=store.resolve_identity("https://idp.test",plan)
         from montara_core.domain.projects import Project
@@ -68,4 +68,33 @@ def test_legacy_profile_refuses_product_db_and_product_refuses_legacy(tmp_path):
     store,_,_=setup(tmp_path)
     with pytest.raises(StorageError):SQLiteCoreStore(tmp_path/"core.db")
     SQLiteCoreStore(tmp_path/"legacy.db")
-    with pytest.raises(StorageError):SQLiteProductStore(tmp_path/"legacy.db",source_root=tmp_path/"sources",artifact_root=tmp_path/"outputs",policy=commercial_policy)
+    with pytest.raises(StorageError):SQLiteProductStore(tmp_path/"legacy.db",source_root=tmp_path/"sources",artifact_root=tmp_path/"outputs",policy=commercial_policy,storage_policy=storage_policy)
+
+def test_atomic_upload_quota_and_interrupted_retry(tmp_path):
+    store,now,account=setup(tmp_path)
+    owner,project,ids=account("pro")
+    # Same transactional check for every registered object. Tiny test quota
+    # exercises the edge without allocating real multi-gigabyte objects.
+    store._storage_policy=lambda plan,size,p,a: p+size<=16 and a+size<=16
+    assert sum(s["size"] for s in store.list_product_sources(owner,project))==15
+    def upload(_):
+        ident=str(uuid4());folder=store.source_root/project/ident;folder.mkdir()
+        (folder/"source.bin").write_bytes(b"x")
+        try:
+            store.register_product_source(owner,project,ident,"source.bin","photo",0)
+            return True
+        except TransitionError:return False
+    with ThreadPoolExecutor(2) as pool: verdict=list(pool.map(upload,range(2)))
+    assert sorted(verdict)==[False,True]
+    assert sum(s["size"] for s in store.list_product_sources(owner,project))==16
+    with pytest.raises(TransitionError):store.check_product_upload(owner,project,1)
+    first=store.submit_product(owner,project,"retry","push",payload(ids,1080))
+    old=store.claim_product()
+    # A trusted supervisor confirms the worker is stopped before interruption.
+    store.interrupt_product(old.attempt)
+    assert store.get(owner,first.id).state==JobState.FAILED
+    assert store.retry_product(owner,first.id,old.attempt.generation).state==JobState.QUEUED
+    new=store.claim_product()
+    assert new.attempt.generation==old.attempt.generation+1
+    with pytest.raises(TransitionError):store.interrupt_product(old.attempt)
+    store.fail_product(new)

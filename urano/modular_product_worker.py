@@ -15,7 +15,7 @@ from urllib.error import HTTPError
 from uuid import uuid4
 
 from montara_core.domain.jobs import TransitionError
-from urano.commercial_catalog import PLANS, within_production_quota
+from urano.commercial_catalog import PLANS, within_production_quota, within_cloud_upload
 from urano.commercial_pilot_queue import POLICY
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -36,6 +36,10 @@ def commercial_policy(plan,kind,recipe,counts):
         if not within_production_quota(plan,kind,push_used=counts.get("push",0),stage_used=counts.get("stage",0)):
             raise TransitionError("production allowance reached")
     return POLICY[plan]
+
+
+def storage_policy(plan,size,project_bytes,account_bytes):
+    return within_cloud_upload(plan,file_bytes=size,project_bytes=project_bytes,account_bytes=account_bytes)
 
 
 def probe(path):
@@ -75,6 +79,7 @@ def import_local_source(store,source_root,owner,project,original):
     original=Path(original).resolve(strict=True)
     if not original.is_file() or original.stat().st_size>64*1024*1024:
         raise ValueError("lab input exceeds bounded local copy")
+    store.check_product_upload(owner,project,original.stat().st_size)
     kind,suffix,duration,*_=probe(original)
     source=str(uuid4());folder=source_root/project/source
     folder.mkdir(mode=0o700,parents=True)
@@ -123,6 +128,10 @@ class Worker:
         return records[0]["path"]
 
 
+class WorkerScopeUnverified(RuntimeError):
+    pass
+
+
 @contextmanager
 def isolated_worker(work):
     work.mkdir(mode=0o700,parents=True)
@@ -148,11 +157,46 @@ def isolated_worker(work):
             yield peer
         finally:
             # Always stop the entire isolated worker group before releasing Core.
-            try:os.killpg(proc.pid,signal.SIGTERM)
-            except ProcessLookupError:pass
-            try:proc.wait(timeout=10)
-            except subprocess.TimeoutExpired:
-                os.killpg(proc.pid,signal.SIGKILL);proc.wait()
+            try:
+                try:os.killpg(proc.pid,signal.SIGTERM)
+                except ProcessLookupError:pass
+                try:proc.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    os.killpg(proc.pid,signal.SIGKILL);proc.wait(timeout=10)
+                # Parent exit is not proof that the entire worker group exited.
+                # Kill surviving group members, then require group disappearance.
+                try:os.killpg(proc.pid,signal.SIGKILL)
+                except ProcessLookupError:pass
+                for _ in range(50):
+                    try:os.killpg(proc.pid,0)
+                    except ProcessLookupError:break
+                    time.sleep(.1)
+                else:raise WorkerScopeUnverified("worker group not proved stopped")
+            except (OSError,subprocess.TimeoutExpired) as exc:
+                raise WorkerScopeUnverified("worker group not proved stopped") from exc
+
+
+def exact_push_duration(path, target_ms, work):
+    """Remove a mux-only excess frame without recutting the selected music.
+    Whole-second recipes fit the Engine's 30fps grid. Verify both stream clocks.
+    """
+    if target_ms%1000:return
+    _,_,duration,video,audio=probe(path)
+    def clock(stream):
+        return round(float(stream["duration"])*1000)
+    if not video or not audio:raise RuntimeError("missing loop streams")
+    if all(clock(x)==target_ms for x in (video[0],audio[0])) and duration==target_ms:return
+    if not all(target_ms<=clock(x)<=target_ms+70 for x in (video[0],audio[0])):
+        raise RuntimeError("unexpected loop stream duration")
+    target=f"{target_ms/1000:.3f}"
+    out=work/"exact-loop.mp4"
+    subprocess.run(["ffmpeg","-v","error","-nostdin","-y","-i",str(path),"-t",target,
+        "-map","0:v:0","-map","0:a:0","-c:v","copy","-af",f"atrim=duration={target},asetpts=PTS-STARTPTS",
+        "-c:a","aac","-b:a","256k","-movflags","+faststart",str(out)],check=True,timeout=120)
+    _,_,duration,video,audio=probe(out)
+    if duration!=target_ms or not all(clock(x)==target_ms for x in (video[0],audio[0])):
+        raise RuntimeError("loop stream duration not exact")
+    os.replace(out,path)
 
 
 def render_claim(store,claim,work_root):
@@ -216,10 +260,14 @@ def render_claim(store,claim,work_root):
                     subprocess.run(["ffmpeg","-v","error","-nostdin","-y","-i",str(temporary),"-vf",scale,
                         "-c:v","libx264","-preset","veryfast","-c:a","copy",str(output)],check=True,timeout=240)
                 else:shutil.copyfile(temporary,output)
+            if claim.kind=="push":exact_push_duration(output,recipe["duration_ms"],work)
             _,_,duration,_,_=probe(output)
             subprocess.run(["ffmpeg","-v","error","-xerror","-nostdin","-i",str(output),"-f","null","-"],check=True,timeout=180)
         # Settlement only after all worker subprocesses have stopped.
         return store.finish_product(claim,duration_ms=duration)
+    except WorkerScopeUnverified:
+        # Keep the Core lease active; no second render until reconciled.
+        raise
     except BaseException:
         store.fail_product(claim)
         raise

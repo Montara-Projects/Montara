@@ -49,3 +49,95 @@ def test_authenticated_product_api(tmp_path):
         assert get(a,path).get_json()["state"]=="cancelled"
     finally:
         server.shutdown();server.server_close();thread.join(5)
+
+def test_authenticated_real_media_import(tmp_path):
+    import os
+    from pathlib import Path
+    import pytest
+    root=os.getenv("MONTARA_REAL_INPUT")
+    if not root:pytest.skip("authorized real QA media required")
+    root=Path(root)
+    store,now,account=setup(tmp_path)
+    owner,project,_=account("pro")
+    provider=FixtureProvider();auth=AuthenticationService(store,provider)
+    services=CoreServices(ProjectService(store),JobService(store),None,None,store)
+    server=create_authenticated_server(0,ORIGIN,services,auth)
+    thread=Thread(target=server.serve_forever,daemon=True);thread.start()
+    app=build_local_preview(WEB,ORIGIN,auth=auth,core_server=server,plan_resolver=lambda _:None,product_store=store)
+    def login(subject):
+        client=app.test_client()
+        state,code=provider.issue(get(client,"/auth/login").location,subject)
+        assert get(client,"/auth/callback?"+urlencode(dict(state=state,code=code))).status_code==303
+        return client,get(client,"/api/me").get_json()["session_context"]
+    try:
+        a,ctx=login("pro");b,other=login("unrelated")
+        route="/api/product/projects/"+project+"/sources"
+        def upload(client,context,data):
+            return client.post(route,base_url=ORIGIN,data=data,content_type="application/octet-stream",
+                headers={"Origin":ORIGIN,"X-Montara-Session-Context":context})
+        photo=(root/"photo-1.jpg").read_bytes()
+        audio=(root/"original.m4a").read_bytes()
+        assert upload(b,other,photo).status_code==404
+        assert upload(a,other,photo).status_code==401
+        first=upload(a,ctx,photo);assert first.status_code==201,first.data
+        second=upload(a,ctx,audio);assert second.status_code==201,second.data
+        assert first.json["kind"]=="photo" and second.json["kind"]=="audio"
+        assert second.json["duration_ms"]>19000
+        assert get(b,route).status_code==404
+        assert len(get(a,route).json)==5
+        assert upload(a,ctx,b"not media").status_code==400
+        assert len(get(a,route).json)==5
+        store._storage_policy=lambda *args:False
+        assert upload(a,ctx,photo).status_code==409
+        assert not list(store.source_root.glob(".incoming-*"))
+    finally:
+        server.shutdown();server.server_close();thread.join(5)
+
+def test_core_billing_sandbox_lifecycle(tmp_path):
+    import time
+    from test_commercial import Fake,PRICES
+    from urano.commercial import Billing
+    store,now,account=setup(tmp_path)
+    owner,project,ids=account("free")
+    fake=Fake();billing=Billing(tmp_path/"billing.sqlite",fake,PRICES)
+    provider=FixtureProvider();auth=AuthenticationService(store,provider)
+    services=CoreServices(ProjectService(store),JobService(store),None,None,store)
+    server=create_authenticated_server(0,ORIGIN,services,auth)
+    thread=Thread(target=server.serve_forever,daemon=True);thread.start()
+    app=build_local_preview(WEB,ORIGIN,auth=auth,core_server=server,plan_resolver=lambda _:None,product_store=store,product_billing=billing)
+    try:
+        a=app.test_client()
+        state,code=provider.issue(get(a,"/auth/login").location,"free")
+        assert get(a,"/auth/callback?"+urlencode(dict(state=state,code=code))).status_code==303
+        ctx=get(a,"/api/me").json["session_context"]
+        prefix="/api/product/billing"
+        assert post(a,prefix+"/checkout",dict(plan="developer",session_context=ctx)).status_code==400
+        assert post(a,prefix+"/checkout",dict(plan="starter",session_context=ctx)).status_code==200
+        assert store.product_plan(owner)=="free"
+        customer="cus_"+owner;start=int(time.time())-100
+        sub=dict(id="sub_test",livemode=False,customer=customer,status="active",
+            items=dict(data=[dict(price=dict(id="price_starter"),quantity=1,current_period_start=start,current_period_end=start+2592000)]),
+            latest_invoice=dict(status="paid",amount_paid=1499,currency="eur"))
+        fake.subs[customer]=[sub]
+        def event(n,kind,obj,signature="valid"):
+            fake.event_value=dict(id="evt_"+str(n),livemode=False,type=kind,data={"object":obj})
+            return a.post(prefix+"/webhook",base_url=ORIGIN,data=b"{}",content_type="application/json",headers={"Stripe-Signature":signature})
+        assert event(1,"invoice.paid",{"customer":customer},"bad").status_code==400
+        assert store.product_plan(owner)=="free"
+        assert event(1,"invoice.paid",{"customer":customer}).status_code==200
+        assert store.product_plan(owner)=="starter"
+        assert get(a,ACCOUNT).json["plan"]["id"]=="starter"
+        assert event(1,"invoice.paid",{"customer":customer}).status_code==200
+        assert store.product_plan(owner)=="starter"
+        sub["status"]="past_due"
+        assert event(2,"invoice.payment_failed",{"customer":customer}).status_code==200
+        assert store.product_plan(owner)=="free"
+        sub["status"]="active";sub["items"]["data"][0]["price"]["id"]="price_plus"
+        sub["latest_invoice"]["amount_paid"]=2999
+        assert event(3,"invoice.paid",{"customer":customer}).status_code==200
+        assert store.product_plan(owner)=="plus"
+        sub["status"]="canceled"
+        assert event(4,"customer.subscription.deleted",{"customer":customer}).status_code==200
+        assert store.product_plan(owner)=="free"
+    finally:
+        server.shutdown();server.server_close();thread.join(5)

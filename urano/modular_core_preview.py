@@ -34,7 +34,7 @@ class CoreSessionView:
             return None
 
 
-def build_local_preview(web_root, origin, *, auth, core_server, plan_resolver, product_store=None):
+def build_local_preview(web_root, origin, *, auth, core_server, plan_resolver, product_store=None,product_billing=None):
     """Compose the source-pinned Core HTTP boundary and real JM guest UI.
 
     The Core server must have been created with the same auth and origin.
@@ -50,7 +50,9 @@ def build_local_preview(web_root, origin, *, auth, core_server, plan_resolver, p
         raise ValueError("Core must be loopback")
     if not callable(plan_resolver):
         raise ValueError("server-side plan lookup required")
+    if product_billing is not None and product_store is None:raise ValueError('Core product required for billing')
     def verified_plan(actor):
+        if product_billing is not None:return product_billing.reconcile_core(actor,product_store)
         plan = product_store.product_plan(actor) if product_store is not None else plan_resolver(actor)
         if plan is not None and plan not in PLANS:
             raise RuntimeError('invalid plan')
@@ -58,14 +60,14 @@ def build_local_preview(web_root, origin, *, auth, core_server, plan_resolver, p
     app = Flask(__name__)
     app.config["MAX_CONTENT_LENGTH"] = 131072
     app.register_blueprint(public_entry_blueprint(Path(web_root), origin,
-                                                  core_login=True))
+                                                  core_login=True,product_enabled=product_store is not None))
     app.register_blueprint(commercial_portal_blueprint(
         CoreSessionView(auth), origin, ledger=None, plan_resolver=verified_plan,
-        enforcement=False, session_cookie=SESSION))
+        enforcement=product_store is not None, session_cookie=SESSION))
 
     if product_store is not None:
         from urano.modular_product_api import product_blueprint
-        app.register_blueprint(product_blueprint(auth,product_store))
+        app.register_blueprint(product_blueprint(auth,product_store,billing=product_billing,origin=origin))
 
     @app.before_request
     def check_origin():
@@ -73,7 +75,7 @@ def build_local_preview(web_root, origin, *, auth, core_server, plan_resolver, p
             abort(403)
         if len(request.cookies.getlist(SESSION)) > 1:
             abort(400)
-        if request.method == "POST" and request.headers.get("Origin") != origin:
+        if request.method == "POST" and request.headers.get("Origin") != origin and not (product_billing is not None and request.path=="/api/product/billing/webhook"):
             abort(403)
 
     @app.after_request
