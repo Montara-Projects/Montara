@@ -451,14 +451,16 @@ def native_owner_gateway_blueprint(
                 if not valid_first_upload(validation,max_proxy_bytes=proxy_cap):
                     return jsonify(error="Private proxy metadata rejected"),400
         if commercial_plan_resolver is not None:
-            from urano.commercial_gateway_policy import check_plan_request,Denied
+            from urano.commercial_gateway_policy import check_plan_request,Denied,selected_project_sources,is_render_start
             try:
                 plan_id=commercial_plan_resolver(workspace.owner_id)
                 if plan_id is not None:
                     check_plan_request(plan_id,upstream_method,upstream_path,kind,value,length)
                     allocation=kind in ('upload-init','upload-direct','logo-upload','audio-import','photo-import')
                     upload_mutation=kind in ('upload-chunk','upload-finish') or (upstream_method=='DELETE' and upstream_path.startswith('/montara/uploads/'))
-                    if (allocation or upload_mutation) and commercial_lock_root is not None:
+                    selected=selected_project_sources(upstream_path,value) if upstream_method=='POST' else []
+                    render_start=is_render_start(upstream_method,upstream_path)
+                    if (allocation or upload_mutation or selected or render_start) and commercial_lock_root is not None:
                         import fcntl
                         from urano.commercial_catalog import PLANS
                         from urano.commercial_owner_ledger import identity
@@ -466,11 +468,17 @@ def native_owner_gateway_blueprint(
                         fd=os.open(Path(commercial_lock_root)/owner,os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW,0o600)
                         g.commercial_admission_fd=fd
                         fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
-                    if allocation and commercial_lock_root is not None:
+                    if selected and commercial_lock_root is not None:
+                        selection=media_worker(token,csrf,workspace.workspace_id,int(generation),'quota-selection',selected)
+                        if not isinstance(selection,dict) or not selection.get('ok') or type(selection.get('selected_bytes')) is not int or selection['selected_bytes']<0:
+                            raise Denied('Could not verify selected project media.',503)
+                        if selection['selected_bytes']>PLANS[plan_id].cloud_project_bytes:
+                            raise Denied('Selected cloud media exceeds your project allowance.',413)
+                    if (allocation or render_start) and commercial_lock_root is not None:
                         usage=media_worker(token,csrf,workspace.workspace_id,int(generation),'quota-admission',[])
                         if not isinstance(usage,dict) or not usage.get('ok') or type(usage.get('quota_bytes')) is not int or usage['quota_bytes']<0:
                             raise Denied('Could not verify account storage. Retry later.',503)
-                        proposed=value['size'] if kind=='upload-init' else length
+                        proposed=(value['size'] if kind=='upload-init' else length) if allocation else 1
                         if usage['quota_bytes']+proposed>PLANS[plan_id].storage_bytes:
                             raise Denied('Your account storage is full. Remove unused media or choose another plan.',413)
             except Denied as exc:

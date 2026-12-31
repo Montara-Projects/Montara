@@ -65,3 +65,27 @@ def allocated_bytes(root,remote,catalogue):
             staged=(record.parent/name).relative_to(root).as_posix()
             pending+=max(0,size-max(counted.get(part,0),counted.get(staged,0)))
     return dict(quota_bytes=byte_count(remote.total+local-mirrored+pending),local_bytes=local,mirrored_bytes=mirrored,pending_bytes=pending)
+
+def selected_bytes(media, references):
+    """Count trusted Owner paths without hydrating cold originals.
+    Deduplicate registered aliases; verified R2 receipts are required for cold files.
+    """
+    catalogue=media._catalogue()['files']
+    selected=set();total=0
+    for supplied in references:
+        raw=Path(supplied)
+        relative=raw.relative_to(media._root)
+        path=media.referenced_media_path(str(relative))
+        rel=path.relative_to(media._root).as_posix()
+        if rel in selected:continue
+        selected.add(rel)
+        if path.is_file() and not path.is_symlink():
+            with open_regular(media._root,rel) as stream:
+                size=byte_count(os.fstat(stream.fileno()).st_size)
+        else:
+            receipt=catalogue.get(rel)
+            if not receipt:raise QuotaError('Selected media unavailable')
+            size=byte_count(receipt['size'])
+            media._verify_head(receipt['key'],size,receipt['sha256'])
+        total=byte_count(total+size)
+    return total

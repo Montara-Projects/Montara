@@ -20,3 +20,13 @@ def test_free_reel_format_and_duration():
   with pytest.raises(Denied):check('free','product-write','/montara/push/packs',value)
  check('free','product-write','/montara/push/packs',{'format':'16:9','length':30})
  with pytest.raises(Denied):check('unknown','upload-init',value={'size':10})
+
+def test_explicit_stage_duration_limits():
+    import pytest
+    from urano.commercial_gateway_policy import check_plan_request,Denied
+    path='/api/v1/wizard/start'
+    for plan,duration in [('free',120),('starter',600),('plus',1200),('pro',1800)]:
+        body={'platform':'youtube','trim_start_sec':10,'trim_end_sec':10+duration}
+        check_plan_request(plan,'POST',path,'json',body,0)
+        with pytest.raises(Denied):
+            check_plan_request(plan,'POST',path,'json',{**body,'trim_end_sec':11+duration},0)

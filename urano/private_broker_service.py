@@ -139,6 +139,12 @@ class DemoBroker:
         try:
             media=self.owner_media(owner_id,project_id,validate_catalogue=action!='hydrate')
             if media is None:raise RuntimeError('Private cloud storage not configured')
+            if action=='quota-selection':
+                if self.ledger.instance.name!='jmlab' or not references:
+                    raise ValueError('Private quota selection restricted to LAB-JM')
+                from urano.commercial_r2_usage import selected_bytes
+                with media.workspace_lock():
+                    return dict(ok=True,selected_bytes=selected_bytes(media,references))
             if action in ('quota-inventory','quota-admission'):
                 if self.ledger.instance.name!='jmlab' or references:
                     raise ValueError('Private quota inventory is restricted to LAB-JM')
