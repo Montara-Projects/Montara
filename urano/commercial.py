@@ -34,7 +34,7 @@ def secure_url(value, host):
 
 class StripeSandbox:
     """Official SDK; isolated test credentials only. No card data handled here."""
-    def __init__(self, key, webhook_secret, *, automatic_tax=False, return_path='/urano/v1/native/'):
+    def __init__(self, key, webhook_secret, *, automatic_tax=False, return_path='/urano/v1/native/', integration_identifier="montara-jm-fkqzrcvt"):
         if not key.startswith(("sk_test_", "rk_test_")) or not webhook_secret.startswith("whsec_"):
             raise ValueError("Stripe sandbox credentials required")
         import stripe
@@ -45,6 +45,8 @@ class StripeSandbox:
         self.automatic_tax = automatic_tax
         if return_path not in ('/urano/v1/native/','/urano/v1/public/'):raise ValueError('Invalid return path')
         self.return_path=return_path
+        if integration_identifier not in ("montara-jm-fkqzrcvt","montara-core-qwvkmhps"):raise ValueError("Invalid integration identifier")
+        self.integration_identifier=integration_identifier
 
     def price(self, price):
         return self.client.v1.prices.retrieve(price).to_dict()
@@ -60,7 +62,7 @@ class StripeSandbox:
     def checkout(self, customer, price, origin, key):
         return self.client.v1.checkout.sessions.create({
             "mode": "subscription", "customer": customer,
-            "integration_identifier": "montara-jm-fkqzrcvt",
+            "integration_identifier": getattr(self,"integration_identifier","montara-jm-fkqzrcvt"),
             "line_items": [{"price": price, "quantity": 1}],
             "success_url": origin + getattr(self,"return_path","/urano/v1/native/") + "?checkout=returned",
             "cancel_url": origin + getattr(self,"return_path","/urano/v1/native/"),

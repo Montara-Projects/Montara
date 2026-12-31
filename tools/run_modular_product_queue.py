@@ -5,7 +5,8 @@ import fcntl
 import signal
 import time
 from pathlib import Path
-from montara_core.adapters.sqlite_product import SQLiteProductStore
+from urano.modular_product_r2 import open_product_store
+from urano.modular_product_billing import billing_from_env,claim_verified
 from urano.modular_product_worker import commercial_policy,storage_policy,render_claim
 
 def main():
@@ -19,8 +20,8 @@ def main():
     with (root/"product-supervisor.lock").open("a") as lock:
         try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         except BlockingIOError:raise SystemExit("product supervisor already active")
-        store=SQLiteProductStore(root/"core.sqlite",source_root=root/"sources",
-            artifact_root=root/"artifacts",policy=commercial_policy,storage_policy=storage_policy)
+        store=open_product_store(root)
+        billing=billing_from_env(root)
         if store.running_attempt() is not None:
             raise SystemExit("unreconciled attempt: prove old worker scope stopped before recovery")
         stopping=False
@@ -30,7 +31,7 @@ def main():
         signal.signal(signal.SIGTERM,stop)
         signal.signal(signal.SIGINT,stop)
         while not stopping:
-            claim=store.claim_product()
+            claim=claim_verified(store,billing)
             if claim:
                 try:
                     job=render_claim(store,claim,root/"workers")

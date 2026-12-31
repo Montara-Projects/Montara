@@ -62,7 +62,7 @@ def build_local_preview(web_root, origin, *, auth, core_server, plan_resolver, p
     app.register_blueprint(public_entry_blueprint(Path(web_root), origin,
                                                   core_login=True,product_enabled=product_store is not None))
     app.register_blueprint(commercial_portal_blueprint(
-        CoreSessionView(auth), origin, ledger=None, plan_resolver=verified_plan,
+        CoreSessionView(auth), origin, ledger=None, billing=product_billing, plan_resolver=verified_plan,
         enforcement=product_store is not None, session_cookie=SESSION))
 
     if product_store is not None:

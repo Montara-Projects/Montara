@@ -46,6 +46,8 @@ def public_entry_blueprint(web_root,origin,*,core_login=False,product_enabled=Fa
 <input id="coreProjectName" maxlength="120" required><button id="coreCreate" class="btn primary" type="submit">Create project</button></form>
 <ul id="coreProjectList"></ul><p id="coreStatus" role="status"></p></section></main>''',1)
     if product_enabled:
+        html=html.replace('<span id="corePlan"></span>', '<span id="corePlan"></span> <button id="corePlans" class="btn ghost small" type="button">Plans</button>',1)
+        html=html.replace('</head>','<link rel="stylesheet" href="/urano/v1/public/assets/pilot.css"><script defer src="/urano/v1/public/assets/plan-cards.js"></script><script defer src="/urano/v1/public/assets/owner-commercial.js"></script></head>',1)
         if not core_login:raise ValueError("Core login required")
         html=html.replace('<body>','<body data-core-product="true">',1)
         html=html.replace('Local integration preview: project management is connected; editing and rendering are not yet connected.',
@@ -62,11 +64,11 @@ def public_entry_blueprint(web_root,origin,*,core_login=False,product_enabled=Fa
 <label>Duration (seconds) <input id="coreDuration" type="number" min="1" max="1800" value="30"></label>
 <label>Format <select id="coreAspect"><option value="9:16">Vertical</option><option value="16:9">Horizontal</option></select></label>
 <label>Export <select id="coreQuality"><option value="400">400p</option><option value="1080">1080p</option><option value="2160">4K</option></select></label>
-<button id="coreRender" class="btn primary" type="button">Render</button>
+<button id="coreRender" class="btn primary" type="button">Continue</button>
 <a id="coreDownload" class="btn ghost" hidden>Download</a>
 <p id="coreJobStatus" role="status"></p>
-<details id="coreFrames" hidden><summary>Frames</summary>
-<div id="coreFrameList"></div><button id="coreRenderEdits" class="btn primary" type="button">Render edits</button></details></div>''',1)
+<section id="coreFrames" class="screen" hidden><h2>Pick the frames</h2>
+<div id="coreFrameList" class="grid"></div><div class="actions sticky"><button id="coreRenderEdits" class="btn primary" type="button">Render video</button></div></section></div>''',1)
     bp=Blueprint('jm_public_entry',__name__,url_prefix=PREFIX)
     @bp.before_request
     def expected_host():
@@ -86,6 +88,8 @@ def public_entry_blueprint(web_root,origin,*,core_login=False,product_enabled=Fa
     def asset(name):
         if name in ASSETS:return safe((root/name).read_bytes(),ASSETS[name])
         if core_login and name=='core-projects.js':return safe(Path(__file__).with_name('modular_core_projects.js').read_bytes(),'application/javascript')
+        if product_enabled and name in ('pilot.css','plan-cards.js','owner-commercial.js'):
+            return safe((Path(__file__).resolve().parents[1]/'tools'/'commercial-pilot'/name).read_bytes(),'text/css' if name.endswith('.css') else 'application/javascript')
         if name in ('guest.css','guest.js'):
             return safe(Path(__file__).with_name('public_entry_'+name).read_bytes(),'text/css' if name.endswith('.css') else 'application/javascript')
         abort(404)

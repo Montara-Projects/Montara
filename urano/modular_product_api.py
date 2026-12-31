@@ -143,6 +143,11 @@ def product_blueprint(auth,store,*,billing=None,origin=None):
         actor=session()
         return jsonify(store.product_review(actor.account,job))
 
+    @bp.get("/jobs/<job>/frames/<int:index>")
+    def thumbnail(job,index):
+        actor=session()
+        return send_file(store.product_thumbnail(actor.account,job,index),mimetype="image/jpeg",conditional=True)
+
     @bp.get("/jobs/<job>/download")
     def download(job):
         actor=session()

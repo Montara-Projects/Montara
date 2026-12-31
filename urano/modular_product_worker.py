@@ -1,6 +1,7 @@
 """Local product bridge to the unchanged JM HTTP worker, not a public gateway."""
 from contextlib import contextmanager
 import json
+import hashlib
 import math
 import os
 from pathlib import Path
@@ -15,6 +16,7 @@ from urllib.error import HTTPError
 from uuid import uuid4
 
 from montara_core.domain.jobs import TransitionError
+from montara_core.adapters.sqlite_product import ProductStoragePending
 from urano.commercial_catalog import PLANS, within_production_quota, within_cloud_upload
 from urano.commercial_pilot_queue import POLICY
 
@@ -97,7 +99,11 @@ def import_local_source(store,source_root,owner,project,original):
         # Probe the actual new copy too; source remains unchanged.
         if probe(target)[:3]!=(kind,suffix,duration):raise ValueError("source changed during copy")
         return store.register_product_source(owner,project,source,name,kind,duration)
+    except ProductStoragePending:
+        raise
     except BaseException:
+        if any(x["role"]=="source" and x["locator"]==f"{project}/{source}/{name}" for x in store.pending_remote_objects()):
+            raise ProductStoragePending("source requires reconciliation")
         shutil.rmtree(folder)
         raise
 
@@ -142,13 +148,14 @@ class WorkerScopeUnverified(RuntimeError):
 
 @contextmanager
 def isolated_worker(work):
-    work.mkdir(mode=0o700,parents=True)
-    home=work/"home";home.mkdir();data=work/"data";data.mkdir()
+    work.mkdir(mode=0o700,parents=True,exist_ok=True)
+    home=work/"home";home.mkdir();data=work/"data";data.mkdir(exist_ok=True)
     log=work/"worker.log"
     env=dict(os.environ,HOME=str(home),ZUCKER_DATA_ROOT=str(data),
         NUMBA_CACHE_DIR=str(work/"numba"),MPLCONFIGDIR=str(work/"mpl"),
         PYTHONDONTWRITEBYTECODE="1",OMP_NUM_THREADS="2",OPENBLAS_NUM_THREADS="2")
-    env.pop("MONTARA_SESSION_TOKEN",None)
+    for name in list(env):
+        if name.startswith(("MONTARA_CORE_","STRIPE_","AWS_","CLOUDFLARE_")) or name=="MONTARA_SESSION_TOKEN":env.pop(name,None)
     with log.open("wb") as fd:
         proc=subprocess.Popen([sys.executable,str(ROOT/"app.py"),"--host","127.0.0.1","--port","0","--data",str(data),"--no-samples"],
             cwd=ROOT,env=env,stdout=fd,stderr=subprocess.STDOUT,start_new_session=True)
@@ -263,15 +270,63 @@ def apply_shots(worker,work,project_id,paths,sources,base,edits):
     return current
 
 
+class ReviewPrepared(Exception):
+    def __init__(self,review):
+        self.review=review
+
+def native_snapshot_digest(work):
+    """Hash the private native project, including its exact plan and inputs."""
+    base=work/"data";files=[];size=0
+    for path in sorted(base.rglob("*")):
+        if path.is_symlink():raise RuntimeError("native workspace symlink")
+        if path.is_dir():continue
+        if not path.is_file():raise RuntimeError("invalid native workspace entry")
+        size+=path.stat().st_size
+        if size>2*1024**3 or len(files)>=20000:raise RuntimeError("native workspace bound exceeded")
+        with path.open("rb") as f:hash_value=hashlib.file_digest(f,"sha256").hexdigest()
+        files.append([str(path.relative_to(base)),path.stat().st_size,hash_value])
+    manifest=(work/"native-review.json").read_bytes()
+    return hashlib.sha256(json.dumps(files,separators=(",",":")).encode()+manifest).hexdigest()
+
+def clone_native_review(work,original,receipt):
+    if original.resolve()!=original or native_snapshot_digest(original)!=receipt:
+        raise RuntimeError("approved native project unavailable or changed")
+    manifest=json.loads((original/"native-review.json").read_text())
+    work.mkdir(mode=0o700,parents=True)
+    shutil.copytree(original/"data",work/"data",copy_function=shutil.copy2)
+    # The project belongs to the old isolated attempt. Rebase its private
+    # absolute references to the new attempt; never rewrite the approved copy.
+    old=str(original/"data");new=str(work/"data")
+    for path in (work/"data").rglob("*.json"):
+        text=path.read_text()
+        if old in text:
+            stamp=path.stat()
+            path.write_text(text.replace(old,new))
+            os.utime(path,ns=(stamp.st_atime_ns,stamp.st_mtime_ns))
+    project=work/"data"/manifest["project"]
+    paths=[str(work/"data"/x) for x in manifest["paths"]]
+    if not project.resolve().is_relative_to(work/"data") or any(not Path(x).resolve().is_relative_to(work/"data") for x in paths):
+        raise RuntimeError("invalid review handoff")
+    return str(project),paths
+
 def render_claim(store,claim,work_root):
     recipe=claim.document["request"];sources=claim.document["sources"]
     work=Path(work_root).resolve()/claim.attempt.id
     final_review=None
     edit=recipe.get("edit",{})
     try:
+        native=claim.document.get("native_snapshot")
+        reopened=None
+        if native:
+            # Only Core resolves the owner-bound review and its successful attempt.
+            reopened=clone_native_review(work,Path(work_root).resolve()/native["attempt"],native["sha256"])
+            for src,path in zip(sources,reopened[1],strict=True):
+                store.locate_source(claim,src)
+                with Path(path).open("rb") as f:
+                    if hashlib.file_digest(f,"sha256").hexdigest()!=src["sha256"]:raise RuntimeError("prepared source changed")
         with isolated_worker(work) as worker:
             paths=[]
-            for i,src in enumerate(sources):
+            for i,src in enumerate(sources if not reopened else []):
                 path=store.locate_source(claim,src)
                 name=f"input-{i+1}"+path.suffix
                 if claim.kind=="mixer":
@@ -296,28 +351,50 @@ def render_claim(store,claim,work_root):
                 worker.wait("/montara/mix/"+key,{"done"})
                 raw=worker.request("/montara/mix/"+key+"/result")
             else:
+                if reopened:paths=reopened[1]
                 n=len(recipe["visuals"]);visuals=paths[:n];audio=paths[n:]
                 platform="reel" if claim.kind=="push" else "youtube"
                 body={"name":"Core "+claim.kind,"platform":platform,"master":audio[0],"songs":"","videos":visuals,"audio_paths":audio}
-                draft=worker.json("/api/v1/wizard/draft","POST",body)
-                body["project_id"]=draft["project_id"]
-                worker.json("/montara/branding","POST",{"mode":"montara" if claim.plan=="free" else "none"})
-                # Preserve selected phrase. The existing Engine implements the locked loop.
-                begin=recipe["start_ms"]/1000;duration=recipe["duration_ms"]/1000
-                body.update(reel_duration_sec=duration,reel_aspect=recipe["aspect"],trim_start_sec=begin,trim_end_sec=begin+duration)
-                if claim.kind=="push":body["locked_loop"]=True
-                worker.json("/api/v1/wizard/start","POST",body)
-                status=worker.wait("/api/v1/wizard/status",{"waiting_review","done","completed"},limit=480)
+                if reopened:
+                    draft={"project_id":reopened[0]}
+                    worker.json("/api/v1/wizard/projects/open","POST",{"path":reopened[0]})
+                    worker.json("/montara/branding","POST",{"mode":"montara" if claim.plan=="free" else "none"})
+                    status={"status":"waiting_review"}
+                else:
+                    draft=worker.json("/api/v1/wizard/draft","POST",body)
+                    body["project_id"]=draft["project_id"]
+                    worker.json("/montara/branding","POST",{"mode":"montara" if claim.plan=="free" else "none"})
+                    # Preserve selected phrase. The existing Engine implements the locked loop.
+                    begin=recipe["start_ms"]/1000;duration=recipe["duration_ms"]/1000
+                    body.update(reel_duration_sec=duration,reel_aspect=recipe["aspect"],trim_start_sec=begin,trim_end_sec=begin+duration)
+                    if claim.kind=="push":body["locked_loop"]=True
+                    worker.json("/api/v1/wizard/start","POST",body)
+                    status=worker.wait("/api/v1/wizard/status",{"waiting_review","done","completed"},limit=480)
                 if status["status"]=="waiting_review":
                     # Read existing real editor plan before requesting export.
                     review=worker.json("/api/v1/wizard/review?render=0")
                     (work/"review.json").write_text(json.dumps(review,indent=2))
                     final_review=snapshot_review(work,draft["project_id"],visuals,sources[:n])
-                    if "shots" in edit:
-                        final_review=apply_shots(worker,work,draft["project_id"],visuals,sources[:n],claim.document["review_base"],edit["shots"])
+                    if recipe.get("prepare"):
+                        thumbs=[]
+                        for item in review["items"][:128]:
+                            index=item["index"];url=item.get("thumbnail")
+                            if not isinstance(url,str) or not re.fullmatch(r"/api/v1/wizard/review/thumbnail/[a-zA-Z0-9_-]+/[a-zA-Z0-9_.-]+\.jpg",url):continue
+                            try:data=worker.request(url)
+                            except RuntimeError:continue
+                            if not data.startswith(b"\xff\xd8") or not 0<len(data)<=256*1024:continue
+                            target=store.preparation_thumbnail_path(claim,index)
+                            target.write_bytes(data)
+                            thumbs.append(dict(index=index,sha256=hashlib.sha256(data).hexdigest()))
+                        final_review["thumbnails"]=thumbs
+                        data=work/"data"
+                        (work/"native-review.json").write_text(json.dumps(dict(project=str(Path(draft["project_id"]).relative_to(data)),paths=[str(Path(x).relative_to(data)) for x in paths])))
+                        raise ReviewPrepared(final_review)
+                    if "review" in edit:
+                        final_review=apply_shots(worker,work,draft["project_id"],visuals,sources[:n],claim.document["review_base"],edit.get("shots",[]))
                     worker.json("/api/v1/wizard/review/render","POST",{})
                     worker.wait("/api/v1/wizard/status",{"done","completed"},limit=480)
-                if "shots" in edit and final_review is None:raise RuntimeError("native review not available")
+                if (recipe.get("prepare") or "review" in edit) and final_review is None:raise RuntimeError("native review not available")
                 if "captions" in edit:
                     c=edit["captions"]
                     worker.json("/api/v1/captions/burn","POST",{"style":c["style"],"cues":[{"lines":v["lines"],"start":v["start_ms"]/1000,"end":v["end_ms"]/1000} for v in c["cues"]]})
@@ -345,9 +422,19 @@ def render_claim(store,claim,work_root):
             subprocess.run(["ffmpeg","-v","error","-xerror","-nostdin","-i",str(output),"-f","null","-"],check=True,timeout=180)
         # Settlement only after all worker subprocesses have stopped.
         return store.finish_product(claim,duration_ms=duration,review=final_review)
-    except WorkerScopeUnverified:
+    except ReviewPrepared as completed:
+        # Context manager stopped the native worker before settling the review.
+        try:
+            completed.review["native_snapshot"]=native_snapshot_digest(work)
+            return store.finish_preparation(claim,completed.review)
+        except BaseException:
+            store.fail_product(claim)
+            raise
+    except (WorkerScopeUnverified,ProductStoragePending):
         # Keep the Core lease active; no second render until reconciled.
         raise
     except BaseException:
+        if any(x["role"]=="artifact" and x["locator"].startswith(f"{claim.project}/{claim.attempt.job_id}/{claim.attempt.id}/") for x in store.pending_remote_objects()):
+            raise ProductStoragePending("artifact requires reconciliation")
         store.fail_product(claim)
         raise

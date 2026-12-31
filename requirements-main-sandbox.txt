@@ -1,0 +1,5 @@
+# Optional Core lab control plane dependencies, not installed in the Engine.
+stripe==17.2.0
+boto3==1.45.11
+botocore==1.45.11
+s3transfer==0.19.5

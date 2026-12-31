@@ -107,7 +107,7 @@ def test_browser_real_product_render(tmp_path):
             if claim:
                 try:rendered.append(render_claim(store,claim,tmp_path/"workers"))
                 except Exception as exc:errors.append(str(exc))
-                return
+                if len(rendered)+len(errors)>=(1 if mode=="mixer" else 2):return
     engine=threading.Thread(target=worker,daemon=True);engine.start()
     try:
         with sync_playwright() as pw:
@@ -145,11 +145,25 @@ def test_browser_real_product_render(tmp_path):
                 page.locator("#coreFaders input[data-role=fader]").first.fill("-6")
                 page.locator("#coreFaders input[data-role=mute]").last.check()
             page.locator("#coreRender").click()
+            if mode!="mixer":
+                expect(page.locator("#coreFrames")).to_be_visible(timeout=180000)
+                expect(page.locator("#coreFrameList .frame").first).to_be_visible()
+                assert len(rendered)==1 and not errors
+                assert not list((tmp_path/"artifacts").rglob("result.mp4"))
+                if mode=="push":
+                    expect(page.locator("#coreFrameList img").first).to_be_visible()
+                    page.locator("#coreFrameList .swap").first.click()
+                    page.locator("#coreFrameList .shot-edit").nth(1).click()
+                    second=page.locator("#coreFrameList .frame").nth(1)
+                    second.locator("[data-control=framing]").check()
+                    second.locator("[data-control=zoom]").fill("1.15")
+                    second.locator("[data-control=movement]").select_option("false")
+                page.locator("#coreRenderEdits").click()
             expect(page.locator("#coreDownload")).to_be_visible(timeout=180000)
             assert rendered and not errors,errors
             with page.expect_download() as info:page.locator("#coreDownload").click()
             download=info.value;path=tmp_path/("browser-download.mp3" if mode=="mixer" else "browser-download.mp4");download.save_as(path)
-            artifact=store.product_artifact(owner,rendered[0].id)
+            artifact=store.product_artifact(owner,rendered[-1].id)
             assert hashlib.sha256(path.read_bytes()).digest()==hashlib.sha256(artifact.read_bytes()).digest()
             kind,_,ms,v,a=probe(path)
             if mode=="mixer":
@@ -161,8 +175,7 @@ def test_browser_real_product_render(tmp_path):
             else:assert kind=="video" and a and (v[0]["width"],v[0]["height"])==((1080,1920) if mode=="push" else (1920,1080)) and ms==20000
             if mode=="push":
                 expect(page.locator("#coreFrames")).to_be_visible()
-                page.locator("#coreFrames summary").click()
-                expect(page.locator("#coreFrameList fieldset").first).to_be_visible()
+                expect(page.locator("#coreFrameList .frame").first).to_be_visible()
             page.screenshot(path=str(tmp_path/"browser-real-result.png"),full_page=True)
             print("REAL_BROWSER_"+mode.upper(),ms,[(x["width"],x["height"]) for x in v],flush=True)
             context.close();browser.close()

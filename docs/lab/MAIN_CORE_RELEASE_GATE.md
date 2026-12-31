@@ -1,0 +1,10 @@
+# MAIN Core candidate — isolated lab, 2027-01-01
+Candidate only. Do not replace current MAIN/JM/FER or deploy to the public domain.
+
+- Push and Stage prepare a native review before rendering. Core binds the review and recipe digest to the authenticated owner. The worker hashes the native snapshot and reopens a private clone, never re-plans an approved sequence. The original native plan is preserved.
+- Mixed media, native framing/movement and swap are wired to render; swap preview is not instantaneous. Full native editor UX, spherical framing, Whisper captions and parity remain release gates. Mixer fader/mute uses native engine.
+- Dedicated private EU R2 bucket. Remote source/output reservations count toward the Core storage quota before transfer. Verify content hash on upload and restore; pending operations remain reserved. Native review workspaces and metadata are still local; full disaster recovery is not certified.
+- Core storage operator: tools/core_storage_recovery.py. Back up core and billing databases while API, queue and billing writes are stopped; transfer backups securely off-host. Never replace a live database. Pending render recovery requires proving prior worker scope stopped.
+- Dedicated restricted Stripe Sandbox config only; current public prices (exclusive tax) are exactly 1499/2999/4990 EUR cents monthly. Core rechecks verified entitlement at queue admission. Actual Checkout, signatures, renewals and failure handling must be tested against MAIN's own endpoint.
+- tools/provision_main_sandbox.py verifies and writes private credentials outside the source tree. Set MONTARA_CORE_R2_CONFIG and MONTARA_CORE_STRIPE_CONFIG to their absolute private JSON paths on both control and queue processes. Never mount them in render workers.
+- Transport is explicitly a loopback engineering pilot: bounded uploads 64 MiB, bounded native worker results, fixture identity testing. Public Google OIDC, email account registration, production-scale transport, least-privilege worker isolation, signed Mac/Windows Companion, secure deployment and authenticated real export are separate release gates. Do not disable these safeguards to publish.
