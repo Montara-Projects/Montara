@@ -34,7 +34,7 @@ class CoreSessionView:
             return None
 
 
-def build_local_preview(web_root, origin, *, auth, core_server, plan_resolver):
+def build_local_preview(web_root, origin, *, auth, core_server, plan_resolver, product_store=None):
     """Compose the source-pinned Core HTTP boundary and real JM guest UI.
 
     The Core server must have been created with the same auth and origin.
@@ -51,7 +51,7 @@ def build_local_preview(web_root, origin, *, auth, core_server, plan_resolver):
     if not callable(plan_resolver):
         raise ValueError("server-side plan lookup required")
     def verified_plan(actor):
-        plan = plan_resolver(actor)
+        plan = product_store.product_plan(actor) if product_store is not None else plan_resolver(actor)
         if plan is not None and plan not in PLANS:
             raise RuntimeError('invalid plan')
         return plan
@@ -62,6 +62,10 @@ def build_local_preview(web_root, origin, *, auth, core_server, plan_resolver):
     app.register_blueprint(commercial_portal_blueprint(
         CoreSessionView(auth), origin, ledger=None, plan_resolver=verified_plan,
         enforcement=False, session_cookie=SESSION))
+
+    if product_store is not None:
+        from urano.modular_product_api import product_blueprint
+        app.register_blueprint(product_blueprint(auth,product_store))
 
     @app.before_request
     def check_origin():
