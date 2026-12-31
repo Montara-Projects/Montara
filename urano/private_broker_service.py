@@ -139,13 +139,17 @@ class DemoBroker:
         try:
             media=self.owner_media(owner_id,project_id,validate_catalogue=action!='hydrate')
             if media is None:raise RuntimeError('Private cloud storage not configured')
-            if action=='quota-inventory':
+            if action in ('quota-inventory','quota-admission'):
                 if self.ledger.instance.name!='jmlab' or references:
                     raise ValueError('Private quota inventory is restricted to LAB-JM')
                 from urano.commercial_r2_inventory import inventory_private_r2
                 from urano.commercial_storage import occupied
                 with media.workspace_lock():
                     remote=inventory_private_r2(media._client,media._bucket,project_id,object_projects={})
+                    if action=='quota-admission':
+                        from urano.commercial_r2_usage import allocated_bytes
+                        usage=allocated_bytes(media._root,remote,media._catalogue())
+                        return dict(ok=True,remote_bytes=remote.total,remote_objects=remote.objects,**usage)
                     local=occupied(media._root)
                 # Separate counts deliberately: mirrored files must not be
                 # charged twice. This observation is not a reservation.

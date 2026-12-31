@@ -34,7 +34,7 @@ def create_native_owner_api(private_dir: Path, *, settings: OIDCSettings,
                             media_worker=None,
                             private_media_root=None,
                             private_preview_limit_mib: int = 256,
-                            commercial_billing=None, commercial_ledger=None) -> Flask:
+                            commercial_billing=None, commercial_ledger=None, commercial_limits=False) -> Flask:
     root=Path(private_dir)
     if root.is_symlink() or not root.is_dir():
         raise ValueError("Existing private Owner SQLite directory required")
@@ -66,6 +66,12 @@ def create_native_owner_api(private_dir: Path, *, settings: OIDCSettings,
         bridge["private_media_root"]=private_media_root
     if connect_worker is not None:
         bridge["connect_worker"]=connect_worker
+    if commercial_limits:
+        if commercial_ledger is None or media_worker is None:raise ValueError("Commercial limits require Owner ledger and private media broker")
+        lock_root=root/"commercial-locks"
+        lock_root.mkdir(mode=0o700,exist_ok=True)
+        if lock_root.is_symlink():raise ValueError("Invalid quota lock root")
+        bridge.update(commercial_plan_resolver=commercial_ledger.optional_plan,commercial_lock_root=lock_root)
     app.register_blueprint(native_owner_gateway_blueprint(
         sessions,registry,https_origin=origin,
         private_preview_limit_mib=private_preview_limit_mib,**bridge))

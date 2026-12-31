@@ -55,6 +55,11 @@ class OwnerLedger:
             row=db.execute("SELECT plan FROM entitlement WHERE owner=?",(owner,)).fetchone()
             if not row:raise QuotaError("Account has not been assigned a commercial plan")
             return row[0]
+    def optional_plan(self,owner):
+        owner=identity(owner)
+        with self.tx() as db:
+            row=db.execute("SELECT plan FROM entitlement WHERE owner=?",(owner,)).fetchone()
+            return row[0] if row else None
     def reconcile(self,owner,total,projects):
         """Trusted reconciler only. Must enumerate retained cold versions and
         local-only physical objects without double-counting mirrors. Refuse

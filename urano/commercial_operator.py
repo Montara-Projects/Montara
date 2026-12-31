@@ -11,6 +11,10 @@ def operator_commercial(root,instance,env):
         raise ValueError('Commercial UI is restricted to JM Beta')
     ledger=OwnerLedger(Path(root)/'commercial-owner.sqlite3')
     result={'commercial_ledger':ledger}
+    limits=env.get('MONTARA_COMMERCIAL_LIMITS')
+    if limits:
+        if limits!='reviewed-opt-in':raise ValueError('Invalid commercial limits mode')
+        result['commercial_limits']=True
     config=env.get('MONTARA_STRIPE_SANDBOX_CONFIG')
     if config:
         path=Path(config)

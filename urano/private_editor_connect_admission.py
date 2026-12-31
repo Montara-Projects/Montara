@@ -38,11 +38,11 @@ def verify_owner_media_request(raw: bytes, *, owner_db_root):
         raise ValueError('Invalid private media frame')
     packet=json.loads(raw)
     if (not isinstance(packet,dict) or set(packet)!={'op','session','csrf','project_id','generation','action','references'}
-            or packet['op']!='media_owner' or packet['action'] not in ('hydrate','archive','retire-project','quota-inventory')
+            or packet['op']!='media_owner' or packet['action'] not in ('hydrate','archive','retire-project','quota-inventory','quota-admission')
             or not isinstance(packet['references'],list) or len(packet['references'])>32
             or any(not isinstance(p,str) or not 1<=len(p)<=512 or '\x00' in p or '\\' in p for p in packet['references'])):
         raise ValueError('Invalid private media selection')
-    if packet['action']=='quota-inventory' and packet['references']:
+    if packet['action'] in ('quota-inventory','quota-admission') and packet['references']:
         raise ValueError('Quota inventory accepts no caller references')
     proof={k:packet[k] for k in ('session','csrf','project_id','generation')};proof['op']='connect_editor'
     owner,workspace,generation=verify_editor_connect_request(json.dumps(proof,separators=(',',':')).encode(),owner_db_root=owner_db_root)

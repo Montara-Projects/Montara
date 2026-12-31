@@ -53,11 +53,16 @@ def native_owner_gateway_blueprint(
         *, https_origin: str, ensure_worker=broker_request,
         connect_worker=authenticated_private_jm_connection,
         private_preview_limit_mib: int = 256, media_worker=None, private_media_root=None,
-        commercial_plan_resolver=None,
+        commercial_plan_resolver=None, commercial_lock_root=None,
 ) -> Blueprint:
     proxy_cap=private_proxy_limit_mib(private_preview_limit_mib)*1024**2
     bp = Blueprint("urano_native_chema_owner_gateway", __name__,
                    url_prefix="/urano/v1/native")
+
+    @bp.teardown_request
+    def release_commercial_lock(_exc):
+        fd=g.pop("commercial_admission_fd",None)
+        if fd is not None:os.close(fd)
 
     @bp.after_request
     def stage_response_trace(response):
@@ -449,7 +454,25 @@ def native_owner_gateway_blueprint(
             from urano.commercial_gateway_policy import check_plan_request,Denied
             try:
                 plan_id=commercial_plan_resolver(workspace.owner_id)
-                check_plan_request(plan_id,upstream_method,upstream_path,kind,value,length)
+                if plan_id is not None:
+                    check_plan_request(plan_id,upstream_method,upstream_path,kind,value,length)
+                    allocation=kind in ('upload-init','upload-direct','logo-upload','audio-import','photo-import')
+                    upload_mutation=kind in ('upload-chunk','upload-finish') or (upstream_method=='DELETE' and upstream_path.startswith('/montara/uploads/'))
+                    if (allocation or upload_mutation) and commercial_lock_root is not None:
+                        import fcntl
+                        from urano.commercial_catalog import PLANS
+                        from urano.commercial_owner_ledger import identity
+                        owner=identity(workspace.owner_id)
+                        fd=os.open(Path(commercial_lock_root)/owner,os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW,0o600)
+                        g.commercial_admission_fd=fd
+                        fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+                    if allocation and commercial_lock_root is not None:
+                        usage=media_worker(token,csrf,workspace.workspace_id,int(generation),'quota-admission',[])
+                        if not isinstance(usage,dict) or not usage.get('ok') or type(usage.get('quota_bytes')) is not int or usage['quota_bytes']<0:
+                            raise Denied('Could not verify account storage. Retry later.',503)
+                        proposed=value['size'] if kind=='upload-init' else length
+                        if usage['quota_bytes']+proposed>PLANS[plan_id].storage_bytes:
+                            raise Denied('Your account storage is full. Remove unused media or choose another plan.',413)
             except Denied as exc:
                 return jsonify(error={'message':str(exc)}),exc.status
             except (ValueError,OSError,RuntimeError):
