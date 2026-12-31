@@ -145,7 +145,8 @@ def test_real_sdk_signature():
     payload=json.dumps(dict(id="evt_signed",object="event",livemode=False,type="invoice.paid",data={"object":{}}))
     now=int(time.time())
     mac=hmac.new(b"whsec_testing",f"{now}.{payload}".encode(),hashlib.sha256).hexdigest()
-    assert sdk.event(payload.encode(),f"t={now},v1={mac}")["id"]=="evt_signed"
+    event=sdk.event(payload.encode(),f"t={now},v1={mac}")
+    assert isinstance(event,dict) and event["id"]=="evt_signed" and isinstance(event["data"],dict)
     with pytest.raises(ValueError):
         sdk.event(payload.encode(),f"t={now},v1=bad")
     with pytest.raises(ValueError):
@@ -248,3 +249,28 @@ def test_authenticated_billing_controls_gateway_quota(tmp_path):
     assert c.get(account,base_url=ORIGIN).json["plan"]["id"]=="plus"
     assert upload().status_code!=413 # 60 GB permitted; fixture worker itself deliberately unavailable
     assert ledger.plan(manual)=="developer"
+
+
+def test_sdk17_normalizes_nested_api_objects(monkeypatch):
+    from types import SimpleNamespace as NS
+    import stripe
+    sdk=StripeSandbox("rk_test_dummy","whsec_testing")
+    def obj(data):
+        return stripe.StripeObject.construct_from(data, "rk_test_dummy")
+    price=obj({"id":"price_example","recurring":{"interval":"month"}})
+    sub=obj({"id":"sub_example","items":{"data":[{"price":{"id":"price_example"}}]}})
+    checkout=obj({"id":"cs_test_example","url":"https://checkout.stripe.com/example"})
+    sdk.client=NS(v1=NS(
+        prices=NS(retrieve=lambda *a:price),
+        customers=NS(create=lambda *a,**kw:obj({"id":"cus_example"})),
+        subscriptions=NS(list=lambda *a: NS(auto_paging_iter=lambda:iter([sub]))),
+        checkout=NS(sessions=NS(create=lambda *a,**kw:checkout,retrieve=lambda *a:checkout)),
+        billing_portal=NS(sessions=NS(create=lambda *a:obj({"url":"https://billing.stripe.com/example"}))),
+        charges=NS(retrieve=lambda *a:obj({"id":"ch_example"}))))
+    assert sdk.price("price_example").get("recurring").get("interval")=="month"
+    assert sdk.customer("owner","key").get("id")=="cus_example"
+    assert sdk.subscriptions("cus_example")[0]["items"]["data"][0]["price"].get("id")=="price_example"
+    assert sdk.checkout("cus_example","price_example",ORIGIN,"key").get("id")=="cs_test_example"
+    assert sdk.checkout_status("cs_test_example").get("id")=="cs_test_example"
+    assert sdk.portal("cus_example",ORIGIN).get("url").startswith("https://billing.stripe.com/")
+    assert sdk.charge("ch_example").get("id")=="ch_example"

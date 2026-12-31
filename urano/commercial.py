@@ -45,15 +45,15 @@ class StripeSandbox:
         self.automatic_tax = automatic_tax
 
     def price(self, price):
-        return self.client.v1.prices.retrieve(price)
+        return self.client.v1.prices.retrieve(price).to_dict()
 
     def customer(self, owner, key):
         return self.client.v1.customers.create(
-            {"metadata": {"montara_owner": owner}}, options={"idempotency_key": key})
+            {"metadata": {"montara_owner": owner}}, options={"idempotency_key": key}).to_dict()
 
     def subscriptions(self, customer):
-        return list(self.client.v1.subscriptions.list(
-            {"customer": customer, "status": "all", "expand": ["data.latest_invoice"]}).auto_paging_iter())
+        return [item.to_dict() for item in self.client.v1.subscriptions.list(
+            {"customer": customer, "status": "all", "expand": ["data.latest_invoice"]}).auto_paging_iter()]
 
     def checkout(self, customer, price, origin, key):
         return self.client.v1.checkout.sessions.create({
@@ -66,21 +66,21 @@ class StripeSandbox:
             **({"automatic_tax": {"enabled": True},
                 "customer_update": {"address": "auto"},
                 "billing_address_collection": "required"} if self.automatic_tax else {}),
-        }, options={"idempotency_key": key})
+        }, options={"idempotency_key": key}).to_dict()
 
     def checkout_status(self, session):
-        return self.client.v1.checkout.sessions.retrieve(session)
+        return self.client.v1.checkout.sessions.retrieve(session).to_dict()
 
     def portal(self, customer, origin):
         return self.client.v1.billing_portal.sessions.create(
-            {"customer": customer, "return_url": origin + "/urano/v1/native/"})
+            {"customer": customer, "return_url": origin + "/urano/v1/native/"}).to_dict()
 
     def charge(self, charge_id):
-        return self.client.v1.charges.retrieve(charge_id)
+        return self.client.v1.charges.retrieve(charge_id).to_dict()
 
     def event(self, body, signature):
         try:
-            return self.sdk.Webhook.construct_event(body, signature, self.secret, tolerance=300)
+            return self.sdk.Webhook.construct_event(body, signature, self.secret, tolerance=300).to_dict()
         except (ValueError, self.sdk.SignatureVerificationError) as exc:
             raise ValueError("Invalid Stripe event") from exc
 
