@@ -92,6 +92,9 @@ def create_loopback_native_owner_application(*, config=None, provider=None):
     media_root = (lambda owner: Path('/var/lib/private') / owner_state_directory(owner,instance=instance)) if media_bridge else None
     from urano.commercial_operator import operator_commercial
     commercial=operator_commercial(root,instance.name,env)
+    public=env.get("MONTARA_JM_PUBLIC_ENTRY")
+    if public and (instance.name!="jmlab" or public!="reviewed-opt-in"):
+        raise ValueError("Public entry is restricted to JM Beta")
     app=create_native_owner_api(
         root,settings=beta.settings,chema_web_root=jm/"web",
         provider=provider,private_preview_limit_mib=limit,media_worker=media_bridge,
@@ -101,6 +104,7 @@ def create_loopback_native_owner_application(*, config=None, provider=None):
         connect_worker=partial(
             authenticated_private_jm_connection,
             control_socket=instance.owner_socket),
+        public_entry=bool(public),
         **commercial,
     )
     app.wsgi_app=TrustedLocalHTTPSBoundary(

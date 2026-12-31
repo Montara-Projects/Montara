@@ -34,7 +34,7 @@ def create_native_owner_api(private_dir: Path, *, settings: OIDCSettings,
                             media_worker=None,
                             private_media_root=None,
                             private_preview_limit_mib: int = 256,
-                            commercial_billing=None, commercial_ledger=None, commercial_limits=False) -> Flask:
+                            commercial_billing=None, commercial_ledger=None, commercial_limits=False, public_entry=False) -> Flask:
     root=Path(private_dir)
     if root.is_symlink() or not root.is_dir():
         raise ValueError("Existing private Owner SQLite directory required")
@@ -57,7 +57,10 @@ def create_native_owner_api(private_dir: Path, *, settings: OIDCSettings,
         sessions=sessions,provider=provider,
         success_path="/urano/v1/native/", account_profile=True))
     app.register_blueprint(native_owner_browser_blueprint(
-        sessions,https_origin=origin,web_root=web,commercial_ui=commercial_ledger is not None))
+        sessions,https_origin=origin,web_root=web,commercial_ui=commercial_ledger is not None,public_entry=public_entry))
+    if public_entry:
+        from urano.public_entry import public_entry_blueprint
+        app.register_blueprint(public_entry_blueprint(web,origin))
     bridge={}
     if ensure_worker is not None:
         bridge["ensure_worker"]=ensure_worker
@@ -116,6 +119,7 @@ def create_native_owner_api(private_dir: Path, *, settings: OIDCSettings,
 
     @app.get("/urano/v1/session/signed-out")
     def signed_out():
+        if public_entry:return redirect("/",code=302)
         return '<meta charset="utf-8"><title>Montara Work</title><p>Sesión cerrada.</p><a href="/urano/v1/google/start">Iniciar sesión con Google</a>'
 
     @app.get("/urano/v1/session/account")
@@ -163,6 +167,7 @@ def create_native_owner_api(private_dir: Path, *, settings: OIDCSettings,
             return jsonify(error="Trusted HTTPS origin required"),403
         if sessions.verify(request.cookies.get(SESSION_COOKIE)):
             return redirect("/urano/v1/native/",code=302)
+        if public_entry:return redirect("/urano/v1/public/",code=302)
         return redirect("/urano/v1/google/start",code=302)
 
     @app.get("/healthz")

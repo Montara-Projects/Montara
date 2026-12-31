@@ -19,7 +19,7 @@ from urano.session_auth import SESSION_COOKIE, SessionStore
 
 
 def native_owner_browser_blueprint(sessions: SessionStore, *,
-                                   https_origin: str, web_root: Path, commercial_ui=False) -> Blueprint:
+                                   https_origin: str, web_root: Path, commercial_ui=False, public_entry=False) -> Blueprint:
     root = Path(web_root)
     if root.is_symlink() or not root.is_dir():
         raise ValueError("Reviewed original Chema web root required")
@@ -65,7 +65,7 @@ def native_owner_browser_blueprint(sessions: SessionStore, *,
                 # A bookmarked editor must recover through the existing Google
                 # flow after session expiry. Assets/RPCs still fail closed;
                 # never redirect to a browser-supplied return URL.
-                response = redirect("/urano/v1/google/start", code=302)
+                response = redirect("/" if public_entry else "/urano/v1/google/start", code=302)
                 response.headers["Cache-Control"] = "private, no-store"
                 return response
             abort(401)
