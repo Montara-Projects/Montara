@@ -5,7 +5,7 @@ from flask import Blueprint, Response, abort, request
 PREFIX='/urano/v1/public'
 ASSETS={'montara.css':'text/css','mark.svg':'image/svg+xml'}
 
-def public_entry_blueprint(web_root,origin):
+def public_entry_blueprint(web_root,origin,*,core_login=False):
     root=Path(web_root)
     original=(root/'index.html').read_text(encoding='utf-8')
     # Use the pinned product's actual mode cards and header mark, not another UI.
@@ -36,6 +36,15 @@ def public_entry_blueprint(web_root,origin):
 <div class="guest-email-note">Public signup and email registration are coming soon. Beta sign-in is currently invite-only.</div>
 <p class="guest-small">Your files stay private. No files are uploaded until you sign in.</p>
 </div></dialog></body></html>'''
+    if core_login:
+        html=html.replace('/urano/v1/google/start','/auth/login',1)
+        html=html.replace('</head>','<script defer src="/urano/v1/public/assets/core-projects.js"></script></head>',1)
+        html=html.replace('</main>', '''<section class="screen" id="coreProjectPanel" hidden>
+<h2>My projects</h2><p class="hint">Plan: <span id="corePlan"></span></p>
+<p class="hint">Local integration preview: project management is connected; editing and rendering are not yet connected.</p>
+<form id="coreProjectForm"><label for="coreProjectName">Project name</label>
+<input id="coreProjectName" maxlength="120" required><button id="coreCreate" class="btn primary" type="submit">Create project</button></form>
+<ul id="coreProjectList"></ul><p id="coreStatus" role="status"></p></section></main>''',1)
     bp=Blueprint('jm_public_entry',__name__,url_prefix=PREFIX)
     @bp.before_request
     def expected_host():
@@ -47,12 +56,14 @@ def public_entry_blueprint(web_root,origin):
         r.headers['Referrer-Policy']='no-referrer'
         r.headers['X-Frame-Options']='DENY'
         r.headers['Content-Security-Policy']="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+        if core_login:r.headers['Content-Security-Policy']+="; connect-src 'self'"
         return r
     @bp.get('/')
     def entry():return safe(html,'text/html')
     @bp.get('/assets/<name>')
     def asset(name):
         if name in ASSETS:return safe((root/name).read_bytes(),ASSETS[name])
+        if core_login and name=='core-projects.js':return safe(Path(__file__).with_name('modular_core_projects.js').read_bytes(),'application/javascript')
         if name in ('guest.css','guest.js'):
             return safe(Path(__file__).with_name('public_entry_'+name).read_bytes(),'text/css' if name.endswith('.css') else 'application/javascript')
         abort(404)

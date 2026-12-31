@@ -12,18 +12,18 @@ from urano.commercial_owner_ledger import QuotaError
 PREFIX='/urano/v1/native/commercial-ui'
 ASSETS={'plan-cards.js','pilot.css','owner-commercial.js'}
 
-def commercial_portal_blueprint(sessions,origin,*,ledger,billing=None,plan_resolver=None,enforcement=False):
+def commercial_portal_blueprint(sessions,origin,*,ledger,billing=None,plan_resolver=None,enforcement=False,session_cookie=SESSION_COOKIE):
     bp=Blueprint('commercial_owner_ui',__name__,url_prefix=PREFIX)
     root=Path(__file__).resolve().parents[1]/'tools'/'commercial-pilot'
     @bp.before_request
     def verified():
         if request.host_url.rstrip('/')!=origin or request.headers.get('Origin') not in (None,origin):
             return jsonify(error='Trusted HTTPS origin required'),403
-        if sessions.verify(request.cookies.get(SESSION_COOKIE)) is None:
+        if sessions.verify(request.cookies.get(session_cookie)) is None:
             return jsonify(error='Authentication required'),401
     @bp.get('/account')
     def account():
-        session=sessions.verify(request.cookies.get(SESSION_COOKIE))
+        session=sessions.verify(request.cookies.get(session_cookie))
         if session is None:return jsonify(error='Authentication required'),401
         try:plan=plan_resolver(session.owner_id) if plan_resolver else ledger.optional_plan(session.owner_id)
         except (QuotaError,ValueError):plan=None

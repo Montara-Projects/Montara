@@ -1,0 +1,140 @@
+"""Isolated integration seam: existing JM guest/commercial UI + Core authority.
+
+Local acceptance only. No legacy owner gateway, no second session store,
+no product renders, no billing writes, no public deployment.
+"""
+from dataclasses import dataclass
+from http.client import HTTPConnection, HTTPException
+from pathlib import Path
+from urllib.parse import urlsplit
+import re
+
+from flask import Flask, Response, abort, jsonify, redirect, request
+from montara_core.api.authenticated import SESSION
+from montara_core.application.identity import AuthError
+from urano.commercial_portal import commercial_portal_blueprint
+from urano.commercial_catalog import PLANS
+from urano.public_entry import public_entry_blueprint
+
+
+@dataclass(frozen=True)
+class OwnerView:
+    owner_id: str
+
+
+class CoreSessionView:
+    """Adapt an already verified Core session to JM's read-only UI contract."""
+    def __init__(self, auth):
+        self._auth = auth
+
+    def verify(self, token):
+        try:
+            return OwnerView(self._auth.session(token).account)
+        except AuthError:
+            return None
+
+
+def build_local_preview(web_root, origin, *, auth, core_server, plan_resolver):
+    """Compose the source-pinned Core HTTP boundary and real JM guest UI.
+
+    The Core server must have been created with the same auth and origin.
+    This is a deliberately limited acceptance adapter, not an Internet proxy.
+    Only the existing Core login/me/project routes are forwarded.
+    """
+    parsed = urlsplit(origin)
+    if (parsed.scheme != "https" or parsed.hostname not in
+            {"montara.test", "localhost", "127.0.0.1"} or parsed.path
+            or parsed.query or parsed.fragment or parsed.username or parsed.password):
+        raise ValueError("isolated HTTPS test origin required")
+    if core_server.server_address[0] != "127.0.0.1":
+        raise ValueError("Core must be loopback")
+    if not callable(plan_resolver):
+        raise ValueError("server-side plan lookup required")
+    def verified_plan(actor):
+        plan = plan_resolver(actor)
+        if plan is not None and plan not in PLANS:
+            raise RuntimeError('invalid plan')
+        return plan
+    app = Flask(__name__)
+    app.config["MAX_CONTENT_LENGTH"] = 131072
+    app.register_blueprint(public_entry_blueprint(Path(web_root), origin,
+                                                  core_login=True))
+    app.register_blueprint(commercial_portal_blueprint(
+        CoreSessionView(auth), origin, ledger=None, plan_resolver=verified_plan,
+        enforcement=False, session_cookie=SESSION))
+
+    @app.before_request
+    def check_origin():
+        if request.host_url.rstrip("/") != origin:
+            abort(403)
+        if len(request.cookies.getlist(SESSION)) > 1:
+            abort(400)
+        if request.method == "POST" and request.headers.get("Origin") != origin:
+            abort(403)
+
+    @app.after_request
+    def no_cache(response):
+        response.headers['Cache-Control'] = 'no-store'
+        response.headers['X-Content-Type-Options'] = 'nosniff'
+        return response
+
+    @app.get("/")
+    def home():
+        return redirect("/urano/v1/public/")
+
+    @app.route("/auth/<operation>", methods=["GET", "POST"])
+    @app.route("/api/<operation>", methods=["GET", "POST"])
+    @app.route("/api/projects/<project_id>", methods=["GET"])
+    def core_boundary(operation=None, project_id=None):
+        path = request.path
+        allowed = {
+            ("/auth/login", "GET"), ("/auth/callback", "GET"),
+            ("/auth/logout", "POST"), ("/api/me", "GET"),
+            ("/api/projects", "GET"), ("/api/projects", "POST"),
+        }
+        if ((path, request.method) not in allowed and
+                not (request.method == "GET" and project_id and
+                     re.fullmatch(r"[0-9a-f-]{36}", project_id))):
+            abort(404)
+        if request.query_string and path != "/auth/callback":
+            abort(400)
+        try:
+            query = request.query_string.decode("ascii")
+        except UnicodeDecodeError:
+            abort(400)
+        if len(query) > 8192 or any(ord(c) < 33 for c in query):
+            abort(400)
+        target = path + ("?" + query if query else "")
+        headers = {"Host": parsed.netloc}
+        for name in ("Cookie", "Origin", "Content-Type"):
+            value = request.headers.get(name)
+            if value is not None:
+                headers[name] = value
+        # Never forward arbitrary identity, forwarding, or provider headers.
+        body = request.get_data() if request.method == "POST" else None
+        conn = HTTPConnection("127.0.0.1", core_server.server_port, timeout=10)
+        try:
+            conn.request(request.method, target, body=body, headers=headers)
+            upstream = conn.getresponse()
+            payload = upstream.read(2 * 1024 * 1024 + 1)
+            if len(payload) > 2 * 1024 * 1024:
+                return jsonify(error="response_too_large"), 502
+            result = Response(payload, status=upstream.status)
+            for name, value in upstream.getheaders():
+                if name.lower() == "location" and path == "/auth/callback" and value == "/api/me":
+                    value = "/urano/v1/public/"
+                elif name.lower() == "location" and path == "/auth/logout" and value == "/auth/login":
+                    value = "/urano/v1/public/"
+                if name.lower() in {"set-cookie", "location"}:
+                    result.headers.add(name, value)
+                elif name.lower() in {"content-type", "cache-control", "x-content-type-options",
+                    "referrer-policy", "x-frame-options", "content-security-policy",
+                    "x-montara-session-context"}:
+                    result.headers[name] = value
+            return result
+        except (OSError, ValueError, HTTPException):
+            return jsonify(error="core_unavailable"), 503
+        finally:
+            conn.close()
+
+    return app
