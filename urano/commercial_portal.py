@@ -35,6 +35,7 @@ def commercial_portal_blueprint(sessions,origin,*,ledger,billing=None,plan_resol
             except Exception:return jsonify(error='Billing temporarily unavailable'),503
         return jsonify(catalogue_version=VERSION,mode='beta-preview',enforcement=bool(enforcement and plan),
             checkout_enabled=billing is not None,checkout_mode='sandbox' if billing else None,
+            prices_exclude_tax=bool(billing and getattr(billing.provider,'automatic_tax',False)),
             plan=current,private_plan=bool(plan and PLANS[plan].invite_only),
             plans=[PLANS[p].public() for p in PAID],trial=PLANS['free'].public(),subscription=state)
     @bp.get('/assets/<name>')

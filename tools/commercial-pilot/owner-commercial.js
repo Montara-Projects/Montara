@@ -13,6 +13,7 @@ window.montaraCommercialOpen=async function(checkout,portal){
  const current=a.plan?.name||(a.private_plan?'Private beta access':'Current beta access');
  dlg.querySelector('.pilot-offer-reason').textContent=current+' · '+(a.checkout_enabled?'Stripe test checkout. No real charges.':'Plans preview. Billing is not yet available.');
  note.textContent=a.enforcement?'Plan limits are applied to your beta account.':'The existing beta access remains unchanged while server limits are validated.';
+ if(a.prices_exclude_tax){const tax=document.createElement('p');tax.className='pilot-checkout-note';tax.textContent='Prices exclude applicable taxes.';dlg.querySelector('.pilot-offer-reason').after(tax);}
  if(a.subscription?.managed && typeof portal==='function'){
   const manage=document.createElement('button');manage.type='button';manage.className='btn secondary';manage.textContent='Manage subscription';
   manage.onclick=async()=>{try{await portal();}catch(e){note.textContent=e.message||'Billing portal unavailable.';}};
