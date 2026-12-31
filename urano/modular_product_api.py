@@ -138,6 +138,11 @@ def product_blueprint(auth,store,*,billing=None,origin=None):
         if set(body)!={"generation"} or type(body["generation"]) is not int:raise InvalidValue("invalid cancel")
         return jsonify(asdict(store.cancel(actor.account,job,body["generation"],None)))
 
+    @bp.get("/jobs/<job>/review")
+    def review(job):
+        actor=session()
+        return jsonify(store.product_review(actor.account,job))
+
     @bp.get("/jobs/<job>/download")
     def download(job):
         actor=session()

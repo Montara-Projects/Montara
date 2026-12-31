@@ -53,13 +53,20 @@ def public_entry_blueprint(web_root,origin,*,core_login=False,product_enabled=Fa
         html=html.replace('<ul id="coreProjectList"></ul>','''<ul id="coreProjectList"></ul>
 <div id="coreRenderPanel" hidden><h3>Selected project: <span id="coreSelectedProject"></span></h3>
 <ul id="coreSourceList"></ul>
+<details id="coreMixControls" hidden><summary>Mixer faders</summary><div id="coreFaders"></div></details>
+<details id="coreCaptionControls"><summary>Captions</summary>
+<label>Text <textarea id="coreCaptionText" maxlength="300"></textarea></label>
+<label>From (s) <input id="coreCaptionStart" type="number" min="0" value="0" step=".1"></label>
+<label>To (s) <input id="coreCaptionEnd" type="number" min="0" value="3" step=".1"></label></details>
 <label>Audio start (seconds) <input id="coreStart" type="number" min="0" value="0" step=".001"></label>
 <label>Duration (seconds) <input id="coreDuration" type="number" min="1" max="1800" value="30"></label>
 <label>Format <select id="coreAspect"><option value="9:16">Vertical</option><option value="16:9">Horizontal</option></select></label>
 <label>Export <select id="coreQuality"><option value="400">400p</option><option value="1080">1080p</option><option value="2160">4K</option></select></label>
 <button id="coreRender" class="btn primary" type="button">Render</button>
 <a id="coreDownload" class="btn ghost" hidden>Download</a>
-<p id="coreJobStatus" role="status"></p></div>''',1)
+<p id="coreJobStatus" role="status"></p>
+<details id="coreFrames" hidden><summary>Frames</summary>
+<div id="coreFrameList"></div><button id="coreRenderEdits" class="btn primary" type="button">Render edits</button></details></div>''',1)
     bp=Blueprint('jm_public_entry',__name__,url_prefix=PREFIX)
     @bp.before_request
     def expected_host():

@@ -139,6 +139,11 @@ def test_browser_real_product_render(tmp_path):
             page.locator("#coreDuration").fill("10" if mode=="mixer" else "20")
             page.locator("#coreStart").fill("2" if mode=="push" else "0")
             page.locator("#coreQuality").select_option("1080")
+            if mode=="mixer":
+                expect(page.locator("#coreMixControls")).to_be_visible()
+                page.locator("#coreMixControls summary").click()
+                page.locator("#coreFaders input[data-role=fader]").first.fill("-6")
+                page.locator("#coreFaders input[data-role=mute]").last.check()
             page.locator("#coreRender").click()
             expect(page.locator("#coreDownload")).to_be_visible(timeout=180000)
             assert rendered and not errors,errors
@@ -147,8 +152,17 @@ def test_browser_real_product_render(tmp_path):
             artifact=store.product_artifact(owner,rendered[0].id)
             assert hashlib.sha256(path.read_bytes()).digest()==hashlib.sha256(artifact.read_bytes()).digest()
             kind,_,ms,v,a=probe(path)
-            if mode=="mixer":assert kind=="audio" and a and not v and abs(ms-10000)<=250
+            if mode=="mixer":
+                assert kind=="audio" and a and not v and abs(ms-10000)<=250
+                import json
+                receipt=json.loads(next((tmp_path/"workers").rglob("mixer-edit.json")).read_text())
+                assert list(receipt["faders"].values())==[-6,0] or list(receipt["faders"].values())==[-6]
+                assert True in receipt["mutes"].values()
             else:assert kind=="video" and a and (v[0]["width"],v[0]["height"])==((1080,1920) if mode=="push" else (1920,1080)) and ms==20000
+            if mode=="push":
+                expect(page.locator("#coreFrames")).to_be_visible()
+                page.locator("#coreFrames summary").click()
+                expect(page.locator("#coreFrameList fieldset").first).to_be_visible()
             page.screenshot(path=str(tmp_path/"browser-real-result.png"),full_page=True)
             print("REAL_BROWSER_"+mode.upper(),ms,[(x["width"],x["height"]) for x in v],flush=True)
             context.close();browser.close()

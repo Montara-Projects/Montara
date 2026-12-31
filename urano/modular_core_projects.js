@@ -2,7 +2,7 @@
 (() => {
  const q=s=>document.querySelector(s);
  const panel=q('#coreProjectPanel'), list=q('#coreProjectList'), notice=q('#coreStatus');
- let context=null, project=null, activeJob=null;
+ let context=null, project=null, activeJob=null, baseReview=null, features=new Set();
  const product=document.body.dataset.coreProduct==='true';
  const productPath=()=>'/api/product/projects/'+encodeURIComponent(project.id);
  async function productFetch(path,options={}){
@@ -12,16 +12,23 @@
  }
  async function sources(){
   const rows=await productFetch(productPath()+'/sources');
-  const list=q('#coreSourceList');list.replaceChildren();
+  const list=q('#coreSourceList');list.replaceChildren();q('#coreFaders').replaceChildren();
   for(const [index,row] of rows.entries()){
    const item=document.createElement('li'),label=document.createElement('label'),input=document.createElement('input');
    input.type='checkbox';input.checked=true;input.dataset.id=row.id;input.dataset.kind=row.kind;
    label.append(input,document.createTextNode(' '+row.kind+' '+(index+1)+' · '+(row.size/1000000).toFixed(2)+' MB'));
    item.append(label);list.append(item);
+   if(row.kind==='audio'){
+    const group=document.createElement('div');group.dataset.source=row.id;
+    const gain=document.createElement('input');gain.type='range';gain.min=-60;gain.max=12;gain.step=.5;gain.value=0;gain.dataset.role='fader';
+    const mute=document.createElement('input');mute.type='checkbox';mute.dataset.role='mute';
+    const level=document.createElement('span');level.textContent='0 dB';gain.oninput=()=>level.textContent=gain.value+' dB';
+    group.append('Audio '+(index+1)+' ',gain,level,' Mute ',mute);q('#coreFaders').append(group);
+   }
   }
  }
  async function selectProject(selected){
-  project=selected;q('#coreSelectedProject').textContent=project.name;
+  if(activeJob)return; baseReview=null;q('#coreFrames').hidden=true;q('#coreDownload').hidden=true;project=selected;q('#coreSelectedProject').textContent=project.name;
   q('#coreRenderPanel').hidden=false;await sources();
  }
  async function upload(files,expected){
@@ -44,17 +51,52 @@
   input.accept=drop.dataset.drop==='audio'?'audio/*,.m4a':'video/*,image/*';
   input.onchange=()=>upload([...input.files],drop.dataset.drop);input.click();
  }
- async function render(){
+ function showFrames(data){
+  baseReview=data;const box=q('#coreFrameList');box.replaceChildren();q('#coreFrames').hidden=false;
+  for(const shot of data.review.shots){
+   const row=document.createElement('fieldset');row.dataset.index=shot.index;
+   const title=document.createElement('legend');const source=[...q('#coreSourceList').querySelectorAll('input[data-id]')].find(i=>i.dataset.id===shot.source);title.textContent=(source?.dataset.kind==='photo'?'Photo':'Frame')+' '+(shot.index+1)+' · '+(shot.duration_ms/1000).toFixed(2)+' s';row.append(title);
+   function ctl(label,name,type,opts={}){
+    const l=document.createElement('label'),i=document.createElement('input');i.type=type;i.dataset.control=name;Object.assign(i,opts);l.append(label+' ',i);row.append(l);return i;
+   }
+   ctl('Swap','swap','checkbox',{disabled:!features.has('swap')});
+   const move=document.createElement('select');move.dataset.control='movement';for(const [v,t] of [['','Keep movement'],['true','Movement on'],['false','Movement off']]){const o=document.createElement('option');o.value=v;o.textContent=t;move.append(o);}move.disabled=!features.has('camera_motion_edit');row.append(move);
+   ctl('Change framing','framing','checkbox',{disabled:!features.has('manual_zoom')});
+   for(const [k,min,max,value] of [['zoom',1,3,1],['x',0,1,.5],['y',0,1,.5]])ctl(k,k,'number',{min,max,value,step:.05,disabled:!features.has('manual_zoom')});
+   box.append(row);
+  }
+ }
+ async function render(revision=false){
   if(!project||activeJob)return;
   const kind=({'Push':'push','Stage':'stage','Mix a song':'mixer'})[q('#modeLabel').textContent];
   const status=q('#coreJobStatus'),button=q('#coreRender');
   if(!kind){status.textContent='Select Push, Stage or Mix a song.';return;}
   const selected=[...q('#coreSourceList').querySelectorAll('input:checked')];
-  const recipe={visuals:selected.filter(i=>i.dataset.kind!=='audio').map(i=>i.dataset.id),
+  let recipe={visuals:selected.filter(i=>i.dataset.kind!=='audio').map(i=>i.dataset.id),
    audio:selected.filter(i=>i.dataset.kind==='audio').map(i=>i.dataset.id),
    duration_ms:Math.round(Number(q('#coreDuration').value)*1000),start_ms:Math.round(Number(q('#coreStart').value)*1000),
    aspect:kind==='stage'?'16:9':q('#coreAspect').value,quality:Number(q('#coreQuality').value)};
-  button.disabled=true;q('#coreDownload').hidden=true;
+  if(!revision){baseReview=null;q('#coreFrames').hidden=true;}
+  if(revision){
+   if(!baseReview||baseReview.kind!==kind)return;
+   recipe={...baseReview.recipe};const shots=[];
+   for(const row of q('#coreFrameList').children){
+    const c=k=>row.querySelector('[data-control="'+k+'"]');const shot={index:Number(row.dataset.index)};
+    if(c('swap').checked)shot.swap=true;
+    if(c('movement').value)shot.movement=c('movement').value==='true';
+    if(c('framing').checked)shot.framing={zoom:Number(c('zoom').value),x:Number(c('x').value),y:Number(c('y').value)};
+    if(Object.keys(shot).length>1)shots.push(shot);
+   }
+   if(shots.length)recipe.edit={review:{job:baseReview.job,sha256:baseReview.sha256},shots};
+  }
+  if(kind==='mixer'){
+   const mix=[...q('#coreFaders').children].filter(g=>recipe.audio.includes(g.dataset.source)).map(g=>({source:g.dataset.source,fader_db:Number(g.querySelector('[data-role=fader]').value),mute:g.querySelector('[data-role=mute]').checked})).filter(t=>t.fader_db||t.mute);
+   if(mix.length)recipe.edit={mix};
+  }else if(q('#coreCaptionText').value.trim()){
+   recipe.edit={...recipe.edit,captions:{style:'clean_bottom',cues:[{start_ms:Math.round(Number(q('#coreCaptionStart').value)*1000),end_ms:Math.round(Number(q('#coreCaptionEnd').value)*1000),lines:[q('#coreCaptionText').value.trim()]}]}};
+  }
+  if(revision&&!recipe.edit){status.textContent='Choose an edit first.';return;}
+  activeJob='submitting';button.disabled=true;q('#coreRenderEdits').disabled=true;q('#coreDownload').hidden=true;
   try{
    const job=await productFetch(productPath()+'/jobs',{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({key:crypto.randomUUID(),kind,recipe,session_context:context})});
@@ -62,14 +104,19 @@
    for(;;){
     const current=await productFetch(path);
     status.textContent=({queued:'Your project is queuing…',running:'Rendering…',succeeded:'Your project is ready.',failed:'Render failed.',cancelled:'Render cancelled.'})[current.state]||current.state;
-    if(current.state==='succeeded'){q('#coreDownload').href=path+'/download';q('#coreDownload').hidden=false;break;}
+    if(current.state==='succeeded'){q('#coreDownload').href=path+'/download';q('#coreDownload').hidden=false;if(kind!=='mixer'&&!recipe.edit){try{showFrames(await productFetch(path+'/review'));}catch(_){q('#coreFrames').hidden=true;}}break;}
     if(['failed','cancelled'].includes(current.state))break;
     await new Promise(resolve=>setTimeout(resolve,1500));
    }
   }catch(e){status.textContent=e.message;}
-  finally{activeJob=null;button.disabled=false;}
+  finally{activeJob=null;button.disabled=false;q('#coreRenderEdits').disabled=false;}
  }
- if(product)q('#coreRender').addEventListener('click',render);
+ if(product){
+  q('#coreRender').addEventListener('click',()=>render(false));
+  q('#coreRenderEdits').addEventListener('click',()=>render(true));
+  const updateMode=()=>{const mix=q('#modeLabel').textContent==='Mix a song';q('#coreMixControls').hidden=!mix;q('#coreCaptionControls').hidden=mix||!features.has('captions');};
+  new MutationObserver(updateMode).observe(q('#modeLabel'),{childList:true,subtree:true,characterData:true});updateMode();
+ }
  async function loadProjects(){
   const res=await fetch('/api/projects',{credentials:'same-origin',cache:'no-store'});
   if(!res.ok)throw Error('Cannot read projects');
@@ -103,7 +150,7 @@
   if(account.ok){
    const data=await account.json();
    q('#corePlan').textContent=data.plan?data.plan.name:(data.private_plan?'Private plan':'No assigned plan');
-   if(product&&data.plan){const options=[...q('#coreQuality').options];for(const option of options)option.disabled=Number(option.value)>data.plan.max_output_short_edge;q('#coreQuality').value=String(data.plan.max_output_short_edge);}
+   if(product&&data.plan){features=new Set(data.plan.features||[]);q('#coreCaptionControls').hidden=!features.has('captions');const options=[...q('#coreQuality').options];for(const option of options)option.disabled=Number(option.value)>data.plan.max_output_short_edge;q('#coreQuality').value=String(data.plan.max_output_short_edge);}
   }else q('#corePlan').textContent='Plan unavailable';
   await loadProjects();
  }

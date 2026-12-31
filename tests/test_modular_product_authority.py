@@ -98,3 +98,30 @@ def test_atomic_upload_quota_and_interrupted_retry(tmp_path):
     assert new.attempt.generation==old.attempt.generation+1
     with pytest.raises(TransitionError):store.interrupt_product(old.attempt)
     store.fail_product(new)
+
+
+def test_advanced_review_entitlements_and_revision(tmp_path):
+    from montara_core.domain.projects import InvalidValue
+    store,now,account=setup(tmp_path)
+    owner,project,ids=account("pro")
+    free,fp,fi=account("free")
+    recipe=payload(ids,1080)
+    base=store.submit_product(owner,project,"base","push",recipe)
+    claim=store.claim_product()
+    store.output_path(claim).write_bytes(b"test-only")
+    review={"shots":[dict(index=0,source=ids[0],clip_ms=0,start_ms=0,duration_ms=30000)]}
+    store.finish_product(claim,duration_ms=30000,review=review)
+    ref=store.product_review(owner,base.id)
+    assert ref["review"]==review
+    with pytest.raises(JobNotFound):store.product_review(free,base.id)
+    change={"review":{"job":base.id,"sha256":ref["sha256"]},"shots":[{"index":0,"framing":{"zoom":1.2,"x":.5,"y":.5},"movement":False}]}
+    with pytest.raises(TransitionError):
+        store.submit_product(owner,project,"bad-ref","push",{**recipe,"edit":{**change,"review":{"job":base.id,"sha256":"0"*64}}})
+    with pytest.raises(InvalidValue):
+        store.submit_product(owner,project,"bad-shot","push",{**recipe,"edit":{**change,"shots":[{"index":10,"swap":True}]}})
+    with pytest.raises(TransitionError):
+        store.submit_product(free,fp,"caption","push",{**payload(fi),"edit":{"captions":{"style":"clean_bottom","cues":[{"start_ms":0,"end_ms":500,"lines":["QA"]}]}}})
+    edit=store.submit_product(owner,project,"edit","push",{**recipe,"edit":change})
+    next_claim=store.claim_product()
+    assert next_claim.attempt.job_id==edit.id and next_claim.document["review_base"]==review
+    store.fail_product(next_claim)

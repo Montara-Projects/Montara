@@ -21,7 +21,7 @@ def main():
         parts.append(("product/"+name,root,pin))
     manifest={"kind":"isolated product lab source; NOT production installer",
               "pins":{name:revision for name,_,revision in parts},
-              "core_schema":13,"runtime_certification":"local only",
+              "core_schema":14,"runtime_certification":"local only",
               "excluded":["runtime data","original media","secrets","live migration"]}
     with a.out.open("xb") as raw,gzip.GzipFile(filename="",fileobj=raw,mtime=0,compresslevel=6) as compressed:
         with tarfile.open(fileobj=compressed,mode="w|",format=tarfile.PAX_FORMAT) as out:

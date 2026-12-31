@@ -35,6 +35,14 @@ def commercial_policy(plan,kind,recipe,counts):
             raise TransitionError("stage duration exceeds plan")
         if not within_production_quota(plan,kind,push_used=counts.get("push",0),stage_used=counts.get("stage",0)):
             raise TransitionError("production allowance reached")
+    edit=recipe.get("edit",{})
+    required=set()
+    for shot in edit.get("shots",[]):
+        if "swap" in shot:required.add("swap")
+        if "framing" in shot:required.add("manual_zoom")
+        if "movement" in shot:required.add("camera_motion_edit")
+    if "captions" in edit:required.add("captions")
+    if not required<=p.features:raise TransitionError("editor feature exceeds plan")
     return POLICY[plan]
 
 
@@ -195,13 +203,71 @@ def exact_push_duration(path, target_ms, work):
         "-c:a","aac","-b:a","256k","-movflags","+faststart",str(out)],check=True,timeout=120)
     _,_,duration,video,audio=probe(out)
     if duration!=target_ms or not all(clock(x)==target_ms for x in (video[0],audio[0])):
-        raise RuntimeError("loop stream duration not exact")
+        # Caption burn can change the encoded frame reorder; stream copy then
+        # retains one frame past the cut. Trim decoded video only, preserving
+        # the same exact audio phrase, without moving the loop boundaries.
+        subprocess.run(["ffmpeg","-v","error","-nostdin","-y","-i",str(path),"-map","0:v:0","-map","0:a:0",
+            "-vf",f"trim=duration={target},setpts=PTS-STARTPTS","-c:v","libx264","-preset","veryfast","-crf","18",
+            "-af",f"atrim=duration={target},asetpts=PTS-STARTPTS","-c:a","aac","-b:a","256k",
+            "-movflags","+faststart",str(out)],check=True,timeout=180)
+        _,_,duration,video,audio=probe(out)
+        if duration!=target_ms or not all(clock(x)==target_ms for x in (video[0],audio[0])):
+            raise RuntimeError("loop stream duration not exact")
     os.replace(out,path)
+
+
+def snapshot_review(work,project_id,paths,sources):
+    project=Path(project_id).resolve(strict=True)
+    if not project.is_relative_to((work/"data").resolve()):raise RuntimeError("review outside worker")
+    mapping={str(Path(p).resolve()):src["id"] for p,src in zip(paths,sources)}
+    plan=json.loads((project/"artifacts"/"edit_plan.json").read_text())
+    shots=[]
+    for i,seg in enumerate(plan["segments"]):
+        source=mapping.get(str(Path(seg.get("source_path") or seg["clip_path"]).resolve()))
+        if not source:raise RuntimeError("review source mismatch")
+        shots.append(dict(index=i,source=source,clip_ms=round(seg["clip_start_sec"]*1000),
+            start_ms=round(seg["master_start_sec"]*1000),duration_ms=round(seg["duration_sec"]*1000)))
+    return {"shots":shots}
+
+
+def apply_shots(worker,work,project_id,paths,sources,base,edits):
+    current=snapshot_review(work,project_id,paths,sources)
+    if current!=base:raise RuntimeError("regenerated edit differs from selected review")
+    for change in edits:
+        i=change["index"]
+        if change.get("swap"):
+            result=worker.json("/api/v1/wizard/review/replace","POST",{"rejected":[i]})
+            if i not in result.get("replaced",[]):raise RuntimeError("no replacement for selected frame")
+            updated=snapshot_review(work,project_id,paths,sources)
+            if len(updated["shots"])!=len(current["shots"]) or any(a!=b for j,(a,b) in enumerate(zip(current["shots"],updated["shots"])) if j!=i):
+                raise RuntimeError("swap changed another frame")
+            if updated["shots"][i]==current["shots"][i]:raise RuntimeError("swap did not change frame")
+            if any(updated["shots"][i][k]!=current["shots"][i][k] for k in ("start_ms","duration_ms")):
+                raise RuntimeError("swap changed timeline")
+            current=updated
+        if "framing" in change or "movement" in change:
+            shot=worker.json(f"/api/v1/edit/shot?index={i}")
+            body=dict(project_id=shot["project_id"],revision=shot["revision"],index=i,choice=0,
+                movement=change.get("movement",shot["movement"]),edit_component="framing" if "framing" in change else "movement")
+            if "framing" in change:
+                if shot["choices"][0]["spherical"]:raise RuntimeError("spherical framing requires its native editor")
+                body["flat_framing"]=change["framing"]
+            worker.json("/api/v1/edit/shot","PATCH",body)
+            after=worker.json(f"/api/v1/edit/shot?index={i}")
+            if "framing" in change and any(abs(after["framing"][k]-v)>.001 for k,v in change["framing"].items()):
+                raise RuntimeError("framing receipt mismatch")
+            if "movement" in change and after["movement"]!=change["movement"]:
+                raise RuntimeError("movement receipt mismatch")
+            if snapshot_review(work,project_id,paths,sources)!=current:raise RuntimeError("framing changed timeline")
+            (work/f"edit-shot-{i}.json").write_text(json.dumps({k:after[k] for k in ("framing","movement")}))
+    return current
 
 
 def render_claim(store,claim,work_root):
     recipe=claim.document["request"];sources=claim.document["sources"]
     work=Path(work_root).resolve()/claim.attempt.id
+    final_review=None
+    edit=recipe.get("edit",{})
     try:
         with isolated_worker(work) as worker:
             paths=[]
@@ -220,7 +286,13 @@ def render_claim(store,claim,work_root):
                 key=mix["id"]
                 ready=worker.wait("/montara/mix/"+key,{"ready"})
                 if len(ready["plan"]["tracks"])!=len(paths):raise RuntimeError("Mixer omitted an input")
-                worker.json("/montara/mix/"+key+"/render","POST",{"faders":{},"mutes":{}})
+                names={Path(path).name:src["id"] for path,src in zip(paths,sources)}
+                if set(names)!={t["file"] for t in ready["plan"]["tracks"]}:raise RuntimeError("Mixer track identity mismatch")
+                by_id={v:k for k,v in names.items()}
+                faders={by_id[t["source"]]:t["fader_db"] for t in edit.get("mix",[])}
+                mutes={by_id[t["source"]]:t["mute"] for t in edit.get("mix",[])}
+                worker.json("/montara/mix/"+key+"/render","POST",{"faders":faders,"mutes":mutes})
+                (work/"mixer-edit.json").write_text(json.dumps({"faders":faders,"mutes":mutes}))
                 worker.wait("/montara/mix/"+key,{"done"})
                 raw=worker.request("/montara/mix/"+key+"/result")
             else:
@@ -240,9 +312,17 @@ def render_claim(store,claim,work_root):
                     # Read existing real editor plan before requesting export.
                     review=worker.json("/api/v1/wizard/review?render=0")
                     (work/"review.json").write_text(json.dumps(review,indent=2))
+                    final_review=snapshot_review(work,draft["project_id"],visuals,sources[:n])
+                    if "shots" in edit:
+                        final_review=apply_shots(worker,work,draft["project_id"],visuals,sources[:n],claim.document["review_base"],edit["shots"])
                     worker.json("/api/v1/wizard/review/render","POST",{})
                     worker.wait("/api/v1/wizard/status",{"done","completed"},limit=480)
-                raw=worker.request("/api/v1/wizard/result")
+                if "shots" in edit and final_review is None:raise RuntimeError("native review not available")
+                if "captions" in edit:
+                    c=edit["captions"]
+                    worker.json("/api/v1/captions/burn","POST",{"style":c["style"],"cues":[{"lines":v["lines"],"start":v["start_ms"]/1000,"end":v["end_ms"]/1000} for v in c["cues"]]})
+                    raw=worker.request("/api/v1/captions/result")
+                else:raw=worker.request("/api/v1/wizard/result")
             output=store.output_path(claim)
             temporary=work/("render.mp3" if claim.kind=="mixer" else "render.mp4")
             temporary.write_bytes(raw)
@@ -264,7 +344,7 @@ def render_claim(store,claim,work_root):
             _,_,duration,_,_=probe(output)
             subprocess.run(["ffmpeg","-v","error","-xerror","-nostdin","-i",str(output),"-f","null","-"],check=True,timeout=180)
         # Settlement only after all worker subprocesses have stopped.
-        return store.finish_product(claim,duration_ms=duration)
+        return store.finish_product(claim,duration_ms=duration,review=final_review)
     except WorkerScopeUnverified:
         # Keep the Core lease active; no second render until reconciled.
         raise
