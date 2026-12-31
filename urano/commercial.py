@@ -1,7 +1,9 @@
-"""Isolated Stripe sandbox integration. No render or project authorization."""
+"""Isolated Stripe sandbox integration and verified billing entitlement adapter."""
 from __future__ import annotations
 
 import sqlite3
+import json
+import time
 import uuid
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -14,7 +16,9 @@ PREFIX = "/urano/v1/commercial"
 EVENTS = {"checkout.session.completed", "checkout.session.expired",
           "checkout.session.async_payment_succeeded", "checkout.session.async_payment_failed",
           "customer.subscription.created", "customer.subscription.updated",
-          "customer.subscription.deleted", "invoice.paid", "invoice.payment_failed"}
+          "customer.subscription.deleted", "invoice.paid", "invoice.payment_failed",
+          "charge.dispute.created", "charge.refunded", "radar.early_fraud_warning.created"}
+RISK_EVENTS = {"charge.dispute.created", "charge.refunded", "radar.early_fraud_warning.created"}
 
 
 class Conflict(ValueError):
@@ -30,13 +34,15 @@ def secure_url(value, host):
 
 class StripeSandbox:
     """Official SDK; isolated test credentials only. No card data handled here."""
-    def __init__(self, key, webhook_secret):
+    def __init__(self, key, webhook_secret, *, automatic_tax=False):
         if not key.startswith(("sk_test_", "rk_test_")) or not webhook_secret.startswith("whsec_"):
             raise ValueError("Stripe sandbox credentials required")
         import stripe
         self.sdk = stripe
         self.client = stripe.StripeClient(key, max_network_retries=2)
         self.secret = webhook_secret
+        if type(automatic_tax) is not bool: raise ValueError("Invalid tax mode")
+        self.automatic_tax = automatic_tax
 
     def price(self, price):
         return self.client.v1.prices.retrieve(price)
@@ -52,10 +58,14 @@ class StripeSandbox:
     def checkout(self, customer, price, origin, key):
         return self.client.v1.checkout.sessions.create({
             "mode": "subscription", "customer": customer,
+            "integration_identifier": "montara-jm-fkqzrcvt",
             "line_items": [{"price": price, "quantity": 1}],
-            "success_url": origin + PREFIX + "/account?checkout=returned",
-            "cancel_url": origin + PREFIX + "/account",
+            "success_url": origin + "/urano/v1/native/?checkout=returned",
+            "cancel_url": origin + "/urano/v1/native/",
             "allow_promotion_codes": False,
+            **({"automatic_tax": {"enabled": True},
+                "customer_update": {"address": "auto"},
+                "billing_address_collection": "required"} if self.automatic_tax else {}),
         }, options={"idempotency_key": key})
 
     def checkout_status(self, session):
@@ -63,7 +73,10 @@ class StripeSandbox:
 
     def portal(self, customer, origin):
         return self.client.v1.billing_portal.sessions.create(
-            {"customer": customer, "return_url": origin + PREFIX + "/account"})
+            {"customer": customer, "return_url": origin + "/urano/v1/native/"})
+
+    def charge(self, charge_id):
+        return self.client.v1.charges.retrieve(charge_id)
 
     def event(self, body, signature):
         try:
@@ -83,7 +96,8 @@ class Billing:
                 or price.get("active") is not True or price.get("currency") != "eur"
                 or price.get("unit_amount") != PUBLIC[plan][1]
                 or (price.get("recurring") or {}).get("interval") != "month"
-                or (price.get("recurring") or {}).get("interval_count") != 1):
+                or (price.get("recurring") or {}).get("interval_count") != 1
+                or (getattr(provider,"automatic_tax",False) and price.get("tax_behavior") != "exclusive")):
                 raise ValueError("Configured price does not match the approved sandbox catalogue")
         with self.db() as db:
             db.executescript("""
@@ -91,6 +105,10 @@ class Billing:
                     customer TEXT UNIQUE, attempt TEXT, plan TEXT, checkout TEXT,
                     customer_key TEXT NOT NULL);
                 CREATE TABLE IF NOT EXISTS event(id TEXT PRIMARY KEY);
+                CREATE TABLE IF NOT EXISTS verified_state(customer TEXT PRIMARY KEY,
+                    snapshot TEXT NOT NULL, checked REAL NOT NULL);
+                CREATE TABLE IF NOT EXISTS risk_hold(customer TEXT PRIMARY KEY, event TEXT NOT NULL);
+
             """)
 
     def db(self):
@@ -117,13 +135,42 @@ class Billing:
         paid = (s.get("livemode") is False and s.get("customer") == customer
                 and s.get("status") == "active" and plan is not None
                 and hasattr(invoice, "get") and invoice.get("status") == "paid"
-                and invoice.get("amount_paid", 0) >= PUBLIC[plan][1])
+                and invoice.get("currency") == "eur"
+                and (invoice.get("amount_paid", 0) >= PUBLIC[plan][1]
+                     or (invoice.get("billing_reason") == "subscription_update"
+                         and type(invoice.get("amount_paid")) is int
+                         and invoice["amount_paid"] >= 0)))
         return {"subscription":s.get("status"),"paid":bool(paid),"plan":plan}, True
+
+    def _refresh(self, db, customer):
+        state = self._state(customer)[0]
+        if db.execute("SELECT 1 FROM risk_hold WHERE customer=?", (customer,)).fetchone():
+            state = {"subscription": "review", "paid": False, "plan": None}
+        db.execute("INSERT INTO verified_state VALUES (?,?,?) ON CONFLICT(customer) DO UPDATE SET snapshot=excluded.snapshot,checked=excluded.checked",
+                   (customer, json.dumps(state), time.time()))
+        return state
 
     def status(self, owner):
         with self.db() as db:
+            db.execute("BEGIN IMMEDIATE")
             row = self._row(db, owner)
-        return self._state(row[0] if row else None)[0]
+            if not row or not row[0]:
+                return {"subscription":"none","paid":False,"plan":None,"managed":False}
+            return {**self._refresh(db, row[0]), "managed":True}
+
+    def managed_plan(self, owner):
+        """Only linked sandbox customers. Never grant access from browser data.
+        Webhooks refresh immediately; absent delivery falls back to Stripe after
+        a bounded cache interval. Unlinked legacy accounts remain unchanged.
+        """
+        with self.db() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = self._row(db, owner)
+            if not row or not row[0]:
+                return None
+            cached = db.execute("SELECT snapshot,checked FROM verified_state WHERE customer=?", (row[0],)).fetchone()
+            state = json.loads(cached[0]) if cached and 0<=time.time()-cached[1]<=60 else self._refresh(db,row[0])
+            return state["plan"] if state.get("paid") and state.get("plan") in PUBLIC else "free"
 
     def checkout(self, owner, plan, origin):
         if plan not in self.prices:
@@ -193,18 +240,32 @@ class Billing:
             raise ValueError("Non-test event rejected")
         if event.get("type") not in EVENTS:
             return
-        # No entitlements are cached from webhook payloads: status pulls Stripe's
-        # current subscription. Delivery order cannot resurrect canceled access.
+        # Never grant from event payloads; read the provider's current state
+        # under the same database lock. A stale event cannot resurrect access.
         obj = event["data"]["object"]
         customer = obj.get("customer")
+        if event["type"] in RISK_EVENTS:
+            charge_id = obj.get("id") if event["type"] == "charge.refunded" else obj.get("charge")
+            if not isinstance(charge_id,str) or not charge_id.startswith("ch_"):
+                raise ValueError("Invalid risk event charge")
+            charge = self.provider.charge(charge_id)
+            if charge.get("livemode") is not False or charge.get("id") != charge_id:
+                raise ValueError("Invalid risk charge")
+            customer = charge.get("customer")
         with self.db() as db:
             db.execute("BEGIN IMMEDIATE")
             if not db.execute("SELECT 1 FROM account WHERE customer=?", (customer,)).fetchone():
                 return
-            db.execute("INSERT OR IGNORE INTO event VALUES (?)", (event["id"],))
+            if db.execute("SELECT 1 FROM event WHERE id=?", (event["id"],)).fetchone():
+                return
+            if event["type"] in RISK_EVENTS:
+                # Conservative sandbox review; never delete an owner's media.
+                db.execute("INSERT OR IGNORE INTO risk_hold VALUES (?,?)",(customer,event["id"]))
+            self._refresh(db, customer)
             if event["type"] == "checkout.session.expired":
                 db.execute("UPDATE account SET attempt=NULL,plan=NULL,checkout=NULL WHERE customer=? AND checkout=?",
                            (customer, obj.get("id")))
+            db.execute("INSERT INTO event VALUES (?)", (event["id"],))
 
 
 def commercial_blueprint(sessions, origin, billing):

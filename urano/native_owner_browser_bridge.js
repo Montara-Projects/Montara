@@ -588,6 +588,15 @@
           const url=new URL(doc.url);
           if(url.origin!=='https://checkout.stripe.com')throw new Error('Unexpected checkout destination');
           location.assign(url.href);
+        }, async () => {
+          const response=await originalFetch('/urano/v1/commercial/portal',{
+            method:'POST',headers:{'Content-Type':'application/json','X-Urano-CSRF':await token()},body:'{}'
+          });
+          const doc=await response.json();
+          if(!response.ok)throw new Error(doc.error||'Billing portal unavailable');
+          const url=new URL(doc.url);
+          if(url.origin!=='https://billing.stripe.com')throw new Error('Unexpected billing destination');
+          location.assign(url.href);
         });
       }));
     }

@@ -109,7 +109,7 @@ def test_checkout_status_and_owner(sandbox):
     assert post(d,dh,"/portal").status_code==400
     f.subs["cus_a"]=[dict(id="sub_a",livemode=False,customer="cus_a",status="active",
                          items=dict(data=[dict(price=dict(id="price_starter"),quantity=1)]),
-                         latest_invoice=dict(status="paid",amount_paid=1499))]
+                         latest_invoice=dict(status="paid",amount_paid=1499,currency="eur"))]
     assert get(a,"/account").json["paid"] is True
     assert post(a,h,"/checkout",{"plan":"pro"}).status_code==409
     assert post(a,h,"/portal").json["url"].endswith("cus_a")
@@ -157,3 +157,94 @@ def test_bad_catalog(tmp_path):
     f.price=lambda p: {"id":p,"livemode":True}
     with pytest.raises(ValueError):
         Billing(tmp_path/"test.sqlite3",f,PRICES)
+
+
+def test_managed_plan_follows_verified_events_and_risk_hold(sandbox):
+    f,b,client=sandbox
+    a,h=client("a")
+    assert b.managed_plan("a") is None
+    assert post(a,h,"/checkout",{"plan":"starter"}).status_code==200
+    assert b.managed_plan("a")=="free"
+    sub=dict(id="sub_a",livemode=False,customer="cus_a",status="active",
+             items=dict(data=[dict(price=dict(id="price_starter"),quantity=1)]),
+             latest_invoice=dict(status="paid",amount_paid=1499,currency="eur"))
+    f.subs["cus_a"]=[sub]
+    def event(n,name,obj):
+        f.event_value=dict(id="evt_"+str(n),livemode=False,type=name,data={"object":obj})
+        assert post(a,{"Stripe-Signature":"valid"},"/webhook",{}).status_code==200
+    event(1,"invoice.paid",{"customer":"cus_a"})
+    assert b.managed_plan("a")=="starter"
+    sub["items"]["data"][0]["price"]["id"]="price_plus"
+    sub["latest_invoice"].update(amount_paid=1500,billing_reason="subscription_update")
+    event(2,"customer.subscription.updated",{"customer":"cus_a"})
+    assert b.managed_plan("a")=="plus"
+    sub["status"]="past_due"
+    event(3,"invoice.payment_failed",{"customer":"cus_a"})
+    assert b.managed_plan("a")=="free"
+    sub["status"]="active"
+    sub["latest_invoice"].update(amount_paid=2999,billing_reason="subscription_cycle")
+    event(4,"invoice.paid",{"customer":"cus_a"})
+    assert b.managed_plan("a")=="plus"
+    sub["status"]="canceled"
+    event(5,"customer.subscription.deleted",{"customer":"cus_a"})
+    # Late payment notification cannot restore a canceled subscription.
+    event(6,"invoice.paid",{"customer":"cus_a"})
+    assert b.managed_plan("a")=="free"
+    sub["status"]="active"
+    event(7,"customer.subscription.updated",{"customer":"cus_a"})
+    f.charge=lambda cid:dict(id=cid,customer="cus_a",livemode=False)
+    event(8,"charge.refunded",{"id":"ch_a"})
+    event(9,"invoice.paid",{"customer":"cus_a"})
+    assert b.managed_plan("a")=="free"
+    assert b.status("a")["subscription"]=="review"
+    assert b.managed_plan("other") is None
+
+
+def test_authenticated_billing_controls_gateway_quota(tmp_path):
+    import uuid
+    from urano.commercial_owner_ledger import OwnerLedger
+    from urano.native_owner_workspace_registry import NativeOwnerWorkspaceRegistry
+    from urano.project_catalog import ProjectCatalog
+    f=Fake();b=Billing(tmp_path/"billing.sqlite3",f,PRICES)
+    ledger=OwnerLedger(tmp_path/"commercial.sqlite3")
+    owner=str(uuid.uuid4());manual=str(uuid.uuid4())
+    ledger.assign(manual,"developer")
+    calls=[]
+    def media(*args):
+        calls.append(args[-2]);return dict(ok=True,quota_bytes=60_000_000_000)
+    def connect(*args):
+        raise OSError("fixture worker intentionally unavailable")
+    app=create_native_owner_api(tmp_path,settings=OIDCSettings(
+        client_id="test",client_secret="test",redirect_uri=ORIGIN+"/urano/v1/google/callback",
+        allowed_emails=frozenset({"qa@example.test"})),
+        chema_web_root=Path(__file__).resolve().parents[1]/"web",
+        commercial_billing=b,commercial_ledger=ledger,commercial_limits=True,
+        media_worker=media,connect_worker=connect)
+    registry=NativeOwnerWorkspaceRegistry(ProjectCatalog(tmp_path/"projects.sqlite3"))
+    registry.reserve_new(owner)
+    issued=SessionStore(tmp_path/"sessions.sqlite3").issue(owner)
+    c=app.test_client();c.set_cookie(SESSION_COOKIE,issued.token,domain="montara.test")
+    h={"Origin":ORIGIN,"X-Urano-CSRF":issued.csrf,"X-Montara-Engine-Generation":"1"}
+    assert post(c,h,"/checkout",{"plan":"starter"}).status_code==200
+    account="/urano/v1/native/commercial-ui/account"
+    assert c.get(account,base_url=ORIGIN).json["plan"]["id"]=="free"
+    customer="cus_"+owner
+    f.subs[customer]=[dict(id="sub_test",livemode=False,customer=customer,status="active",
+        items=dict(data=[dict(price=dict(id="price_starter"),quantity=1)]),
+        latest_invoice=dict(status="paid",amount_paid=1499,currency="eur"))]
+    def event(n):
+        f.event_value=dict(id="evt_"+str(n),livemode=False,type="invoice.paid",data={"object":{"customer":customer}})
+        assert post(c,{"Stripe-Signature":"valid"},"/webhook",{}).status_code==200
+    event(1)
+    assert c.get(account,base_url=ORIGIN).json["plan"]["id"]=="starter"
+    def upload():
+        return c.post("/urano/v1/native/rpc/montara/uploads",base_url=ORIGIN,headers=h,
+          json={"name":"audio.m4a","size":20,"fingerprint":"a"*64})
+    assert upload().status_code==413 # 60 GB exceeds Starter's 50 GB
+    assert calls==["quota-admission"]
+    f.subs[customer][0]["items"]["data"][0]["price"]["id"]="price_plus"
+    f.subs[customer][0]["latest_invoice"]["amount_paid"]=2999
+    event(2)
+    assert c.get(account,base_url=ORIGIN).json["plan"]["id"]=="plus"
+    assert upload().status_code!=413 # 60 GB permitted; fixture worker itself deliberately unavailable
+    assert ledger.plan(manual)=="developer"

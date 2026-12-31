@@ -66,12 +66,21 @@ def create_native_owner_api(private_dir: Path, *, settings: OIDCSettings,
         bridge["private_media_root"]=private_media_root
     if connect_worker is not None:
         bridge["connect_worker"]=connect_worker
+    def resolved_commercial_plan(owner):
+        # Explicit operator grants (including private Developer/testers) remain
+        # authoritative; linked Stripe customers use verified sandbox status.
+        manual=commercial_ledger.optional_plan(owner)
+        if manual is not None:return manual
+        try:
+            return commercial_billing.managed_plan(owner) if commercial_billing is not None else None
+        except Exception as exc:
+            raise RuntimeError("Verified billing state unavailable") from exc
     if commercial_limits:
         if commercial_ledger is None or media_worker is None:raise ValueError("Commercial limits require Owner ledger and private media broker")
         lock_root=root/"commercial-locks"
         lock_root.mkdir(mode=0o700,exist_ok=True)
         if lock_root.is_symlink():raise ValueError("Invalid quota lock root")
-        bridge.update(commercial_plan_resolver=commercial_ledger.optional_plan,commercial_lock_root=lock_root)
+        bridge.update(commercial_plan_resolver=resolved_commercial_plan,commercial_lock_root=lock_root)
     app.register_blueprint(native_owner_gateway_blueprint(
         sessions,registry,https_origin=origin,
         private_preview_limit_mib=private_preview_limit_mib,**bridge))
@@ -87,7 +96,7 @@ def create_native_owner_api(private_dir: Path, *, settings: OIDCSettings,
 
     if commercial_ledger is not None:
         from urano.commercial_portal import commercial_portal_blueprint
-        app.register_blueprint(commercial_portal_blueprint(sessions,origin,ledger=commercial_ledger,billing=commercial_billing))
+        app.register_blueprint(commercial_portal_blueprint(sessions,origin,ledger=commercial_ledger,billing=commercial_billing,plan_resolver=resolved_commercial_plan,enforcement=commercial_limits))
 
     @app.post("/urano/v1/session/refresh")
     def refresh_csrf():

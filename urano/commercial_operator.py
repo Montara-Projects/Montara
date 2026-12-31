@@ -25,7 +25,7 @@ def operator_commercial(root,instance,env):
             raise ValueError('Stripe config must be root-owned, private and read-only to portal')
         if not 0<st.st_size<16384:raise ValueError('Invalid Stripe config file')
         doc=json.loads(path.read_text())
-        if set(doc)!={'key','webhook_secret','prices'}:raise ValueError('Invalid Stripe config schema')
+        if set(doc)-{'key','webhook_secret','prices','automatic_tax'} or not {'key','webhook_secret','prices'}<=set(doc):raise ValueError('Invalid Stripe config schema')
         result['commercial_billing']=Billing(Path(root)/'commercial-billing-sandbox.sqlite3',
-                                              StripeSandbox(doc['key'],doc['webhook_secret']),doc['prices'])
+                                              StripeSandbox(doc['key'],doc['webhook_secret'],automatic_tax=doc.get('automatic_tax',False)),doc['prices'])
     return result
