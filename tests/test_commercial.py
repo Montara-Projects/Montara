@@ -301,3 +301,18 @@ def test_main_staged_key_private_and_sandbox_only(tmp_path):
     path.unlink()
     save(path,{"key":"sk_live_fixture"})
     with pytest.raises(ValueError,match="restricted"):load_stripe_key(path)
+
+
+def test_main_checkout_preserves_eur_no_adaptive_pricing():
+    from types import SimpleNamespace as NS
+    import stripe
+    calls=[]
+    def create(params,**kw):
+        calls.append(params)
+        return stripe.StripeObject.construct_from({"id":"cs_test_fixture"},"rk_test_fixture")
+    sdk=StripeSandbox("rk_test_fixture","whsec_fixture",automatic_tax=True,return_path="/urano/v1/public/",integration_identifier="montara-core-qwvkmhps")
+    sdk.client=NS(v1=NS(checkout=NS(sessions=NS(create=create))))
+    sdk.checkout("cus_fixture","price_fixture",ORIGIN,"key")
+    assert calls[0]["adaptive_pricing"]=={"enabled":False}
+    assert calls[0]["automatic_tax"]=={"enabled":True}
+    assert "payment_method_types" not in calls[0]

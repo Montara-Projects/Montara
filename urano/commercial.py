@@ -70,6 +70,7 @@ class StripeSandbox:
             "success_url": origin + getattr(self,"return_path","/urano/v1/native/") + "?checkout=returned",
             "cancel_url": origin + getattr(self,"return_path","/urano/v1/native/"),
             "allow_promotion_codes": False,
+            **({"adaptive_pricing":{"enabled":False}} if getattr(self,"integration_identifier",None)=="montara-core-qwvkmhps" else {}),
             **({"automatic_tax": {"enabled": True},
                 "customer_update": {"address": "auto"},
                 "billing_address_collection": "required"} if self.automatic_tax else {}),
