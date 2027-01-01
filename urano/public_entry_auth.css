@@ -1,0 +1,65 @@
+#public-email-auth {
+    margin-top: 18px;
+    text-align: left;
+}
+
+#public-email-auth form {
+    display: grid;
+    gap: 10px;
+}
+
+#public-email-auth [hidden] {
+    display: none !important;
+}
+
+#public-email-auth label {
+    display: grid;
+    gap: 5px;
+    font-size: 13px;
+}
+
+#public-email-auth input {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #777;
+    border-radius: 8px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+}
+
+#public-email-auth button {
+    padding: 10px 14px;
+    border-radius: 8px;
+    cursor: pointer;
+    font: inherit;
+}
+
+#public-email-auth button:disabled {
+    opacity: .5;
+    cursor: wait;
+}
+
+#public-email-auth .auth-navigation {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 12px 0;
+}
+
+#email-auth-status {
+    min-height: 20px;
+    font-size: 13px;
+}
+
+#guestAuth {
+    max-height: 90vh;
+    overflow-y: auto;
+}
+
+#public-email-auth input:focus-visible,
+#public-email-auth button:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+}

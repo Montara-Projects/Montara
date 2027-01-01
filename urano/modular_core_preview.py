@@ -34,7 +34,7 @@ class CoreSessionView:
             return None
 
 
-def build_local_preview(web_root, origin, *, auth, core_server, plan_resolver, product_store=None,product_billing=None):
+def build_local_preview(web_root, origin, *, auth, core_server, plan_resolver, product_store=None,product_billing=None,email_auth=False):
     """Compose the source-pinned Core HTTP boundary and real JM guest UI.
 
     The Core server must have been created with the same auth and origin.
@@ -60,7 +60,7 @@ def build_local_preview(web_root, origin, *, auth, core_server, plan_resolver, p
     app = Flask(__name__)
     app.config["MAX_CONTENT_LENGTH"] = 131072
     app.register_blueprint(public_entry_blueprint(Path(web_root), origin,
-                                                  core_login=True,product_enabled=product_store is not None))
+                                                  core_login=True,product_enabled=product_store is not None, email_auth=email_auth))
     app.register_blueprint(commercial_portal_blueprint(
         CoreSessionView(auth), origin, ledger=None, billing=product_billing, plan_resolver=verified_plan,
         enforcement=product_store is not None, session_cookie=SESSION))
@@ -88,6 +88,15 @@ def build_local_preview(web_root, origin, *, auth, core_server, plan_resolver, p
     def home():
         return redirect("/urano/v1/public/")
 
+    if email_auth:
+        @app.get("/verify-email")
+        @app.get("/reset-password")
+        def public_auth_link():
+            if request.query_string:
+                abort(400)
+
+            return app.view_functions["jm_public_entry.entry"]()
+
     @app.route("/auth/<operation>", methods=["GET", "POST"])
     @app.route("/api/<operation>", methods=["GET", "POST"])
     @app.route("/api/projects/<project_id>", methods=["GET"])
@@ -96,6 +105,12 @@ def build_local_preview(web_root, origin, *, auth, core_server, plan_resolver, p
         allowed = {
             ("/auth/login", "GET"), ("/auth/callback", "GET"),
             ("/auth/logout", "POST"), ("/api/me", "GET"),
+            ("/auth/register", "POST"),
+            ("/auth/email-login", "POST"),
+            ("/auth/verify-email", "POST"),
+            ("/auth/request-reset", "POST"),
+            ("/auth/reset-password", "POST"),
+
             ("/api/projects", "GET"), ("/api/projects", "POST"),
         }
         if ((path, request.method) not in allowed and

@@ -1,0 +1,88 @@
+<section id="public-email-auth" aria-label="Email authentication">
+
+    <form id="email-login-form">
+        <h3>Sign in with email</h3>
+
+        <label for="auth-email">Email</label>
+        <input id="auth-email" name="email"
+               type="email" autocomplete="email"
+               maxlength="254" required>
+
+        <label for="auth-password">Password</label>
+        <input id="auth-password" name="password"
+               type="password"
+               autocomplete="current-password"
+               maxlength="1024" required>
+
+        <button type="submit">Sign in</button>
+    </form>
+
+    <div class="auth-navigation">
+        <button type="button" data-auth-view="register">
+            Create account
+        </button>
+
+        <button type="button" data-auth-view="request-reset">
+            Forgot password?
+        </button>
+    </div>
+
+    <form id="email-register-form" hidden>
+        <h3>Create your Montara account</h3>
+
+        <label>Email
+            <input name="email" type="email"
+                   autocomplete="email"
+                   maxlength="254" required>
+        </label>
+
+        <p>We will send you a link to verify your email
+           and choose your password.</p>
+
+        <button type="submit">Send verification email</button>
+    </form>
+
+    <form id="email-request-reset-form" hidden>
+        <h3>Recover your password</h3>
+
+        <label>Email
+            <input name="email" type="email"
+                   autocomplete="email"
+                   maxlength="254" required>
+        </label>
+
+        <button type="submit">Send recovery link</button>
+    </form>
+
+    <form id="email-verify-form" hidden>
+        <h3>Activate your account</h3>
+
+        <label>Choose your password
+            <input name="password" type="password"
+                   autocomplete="new-password"
+                   minlength="12" maxlength="1024" required>
+        </label>
+
+        <button type="submit">Activate account</button>
+    </form>
+
+    <form id="email-reset-form" hidden>
+        <h3>Choose a new password</h3>
+
+        <label>New password
+            <input name="password" type="password"
+                   autocomplete="new-password"
+                   minlength="12" maxlength="1024" required>
+        </label>
+
+        <button type="submit">Update password</button>
+    </form>
+
+    <p id="email-auth-status" role="status"
+       aria-live="polite"></p>
+
+    <button type="button" data-auth-view="login">
+        Back to sign in
+    </button>
+
+</section>

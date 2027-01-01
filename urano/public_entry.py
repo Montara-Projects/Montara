@@ -5,7 +5,7 @@ from flask import Blueprint, Response, abort, request
 PREFIX='/urano/v1/public'
 ASSETS={'montara.css':'text/css','mark.svg':'image/svg+xml'}
 
-def public_entry_blueprint(web_root,origin,*,core_login=False,product_enabled=False):
+def public_entry_blueprint(web_root,origin,*,core_login=False,product_enabled=False,email_auth=False):
     root=Path(web_root)
     original=(root/'index.html').read_text(encoding='utf-8')
     # Use the pinned product's actual mode cards and header mark, not another UI.
@@ -72,6 +72,41 @@ def public_entry_blueprint(web_root,origin,*,core_login=False,product_enabled=Fa
 <p id="coreJobStatus" role="status"></p>
 <section id="coreFrames" class="screen" hidden><h2>Pick the frames</h2>
 <div id="coreFrameList" class="grid"></div><div class="actions sticky"><button id="coreRenderEdits" class="btn primary" type="button">Render video</button></div></section></div>''',1)
+    if email_auth:
+        if not core_login:
+            raise ValueError("Core login required for email authentication")
+
+        auth_html = Path(__file__).with_name(
+            "public_entry_auth.html"
+        ).read_text(encoding="utf-8")
+
+        notice = "Public signup and email registration are coming soon. Beta sign-in is currently invite-only."
+
+        marker = (
+            '<div class="guest-email-note">'
+            + notice
+            + '</div>'
+        )
+
+        if html.count(marker) != 1:
+            raise ValueError(
+                "public email marker missing or duplicated"
+            )
+
+        html = html.replace(marker, auth_html, 1)
+
+        html = html.replace(
+            "</head>",
+            '<link rel="stylesheet" href="/urano/v1/public/assets/auth.css"></head>',
+            1,
+        )
+
+        html = html.replace(
+            "</body>",
+            '<script defer src="/urano/v1/public/assets/auth.js"></script></body>',
+            1,
+        )
+
     bp=Blueprint('jm_public_entry',__name__,url_prefix=PREFIX)
     @bp.before_request
     def expected_host():
@@ -90,6 +125,14 @@ def public_entry_blueprint(web_root,origin,*,core_login=False,product_enabled=Fa
     def entry():return safe(html,'text/html')
     @bp.get('/assets/<name>')
     def asset(name):
+        if email_auth and name in ("auth.js", "auth.css"):
+            return safe(
+                Path(__file__).with_name(
+                    "public_entry_" + name
+                ).read_bytes(),
+                "text/css" if name.endswith(".css")
+                else "application/javascript",
+            )
         if name in ASSETS:return safe((root/name).read_bytes(),ASSETS[name])
         if core_login and name=='core-projects.js':return safe(Path(__file__).with_name('modular_core_projects.js').read_bytes(),'application/javascript')
         if product_enabled and name in ('pilot.css','plan-cards.js','owner-commercial.js'):
