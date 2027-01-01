@@ -274,3 +274,30 @@ def test_sdk17_normalizes_nested_api_objects(monkeypatch):
     assert sdk.checkout_status("cs_test_example").get("id")=="cs_test_example"
     assert sdk.portal("cus_example",ORIGIN).get("url").startswith("https://billing.stripe.com/")
     assert sdk.charge("ch_example").get("id")=="ch_example"
+
+
+def test_main_portal_explicit_configuration():
+    from types import SimpleNamespace as NS
+    from urano.modular_product_billing import MAIN_SANDBOX_PORTAL
+    import stripe
+    calls=[]
+    def create(params):
+        calls.append(params)
+        return stripe.StripeObject.construct_from({"url":"https://billing.stripe.com/example"},"rk_test_fixture")
+    sdk=StripeSandbox("rk_test_fixture","whsec_fixture",return_path="/urano/v1/public/",integration_identifier="montara-core-qwvkmhps",portal_configuration=MAIN_SANDBOX_PORTAL)
+    sdk.client=NS(v1=NS(billing_portal=NS(sessions=NS(create=create))))
+    sdk.portal("cus_fixture",ORIGIN)
+    assert calls==[{"customer":"cus_fixture","return_url":ORIGIN+"/urano/v1/public/","configuration":MAIN_SANDBOX_PORTAL}]
+
+
+def test_main_staged_key_private_and_sandbox_only(tmp_path):
+    from tools.provision_main_sandbox import load_stripe_key,save
+    path=tmp_path/"stripe-key.json"
+    save(path,{"key":"rk_test_fixture"})
+    assert load_stripe_key(path)=="rk_test_fixture"
+    with pytest.raises(FileExistsError):save(path,{"key":"rk_test_other"})
+    path.chmod(0o644)
+    with pytest.raises(ValueError,match="private"):load_stripe_key(path)
+    path.unlink()
+    save(path,{"key":"sk_live_fixture"})
+    with pytest.raises(ValueError,match="restricted"):load_stripe_key(path)

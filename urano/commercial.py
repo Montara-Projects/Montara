@@ -34,7 +34,7 @@ def secure_url(value, host):
 
 class StripeSandbox:
     """Official SDK; isolated test credentials only. No card data handled here."""
-    def __init__(self, key, webhook_secret, *, automatic_tax=False, return_path='/urano/v1/native/', integration_identifier="montara-jm-fkqzrcvt"):
+    def __init__(self, key, webhook_secret, *, automatic_tax=False, return_path='/urano/v1/native/', integration_identifier="montara-jm-fkqzrcvt", portal_configuration=None):
         if not key.startswith(("sk_test_", "rk_test_")) or not webhook_secret.startswith("whsec_"):
             raise ValueError("Stripe sandbox credentials required")
         import stripe
@@ -47,6 +47,9 @@ class StripeSandbox:
         self.return_path=return_path
         if integration_identifier not in ("montara-jm-fkqzrcvt","montara-core-qwvkmhps"):raise ValueError("Invalid integration identifier")
         self.integration_identifier=integration_identifier
+        if portal_configuration is not None and (not isinstance(portal_configuration,str) or not portal_configuration.startswith("bpc_")):
+            raise ValueError("Invalid billing portal configuration")
+        self.portal_configuration=portal_configuration
 
     def price(self, price):
         return self.client.v1.prices.retrieve(price).to_dict()
@@ -77,7 +80,8 @@ class StripeSandbox:
 
     def portal(self, customer, origin):
         return self.client.v1.billing_portal.sessions.create(
-            {"customer": customer, "return_url": origin + getattr(self,"return_path","/urano/v1/native/")}).to_dict()
+            {"customer": customer, "return_url": origin + getattr(self,"return_path","/urano/v1/native/"),
+             **({"configuration":self.portal_configuration} if self.portal_configuration else {})}).to_dict()
 
     def charge(self, charge_id):
         return self.client.v1.charges.retrieve(charge_id).to_dict()

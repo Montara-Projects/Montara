@@ -96,12 +96,19 @@ def test_authenticated_real_media_import(tmp_path):
         server.shutdown();server.server_close();thread.join(5)
 
 def test_core_billing_sandbox_lifecycle(tmp_path):
-    import time
+    import time, hashlib, hmac, json
+    import pytest
+    from montara_core.domain.jobs import TransitionError, JobState
     from test_commercial import Fake,PRICES
-    from urano.commercial import Billing
+    from urano.commercial import Billing, StripeSandbox
     store,now,account=setup(tmp_path)
     owner,project,ids=account("free")
-    fake=Fake();billing=Billing(tmp_path/"billing.sqlite",fake,PRICES)
+    fake=Fake()
+    # Real Stripe SDK signature verification against a generated fixture secret.
+    # Provider state is mocked; this is not a delivered Sandbox webhook.
+    sdk=StripeSandbox("rk_test_unit_fixture","whsec_unit_fixture")
+    fake.event=sdk.event
+    billing=Billing(tmp_path/"billing.sqlite",fake,PRICES)
     provider=FixtureProvider();auth=AuthenticationService(store,provider)
     services=CoreServices(ProjectService(store),JobService(store),None,None,store)
     server=create_authenticated_server(0,ORIGIN,services,auth)
@@ -122,17 +129,53 @@ def test_core_billing_sandbox_lifecycle(tmp_path):
             latest_invoice=dict(status="paid",amount_paid=1499,currency="eur"))
         fake.subs[customer]=[sub]
         def event(n,kind,obj,signature="valid"):
-            fake.event_value=dict(id="evt_"+str(n),livemode=False,type=kind,data={"object":obj})
-            return a.post(prefix+"/webhook",base_url=ORIGIN,data=b"{}",content_type="application/json",headers={"Stripe-Signature":signature})
+            body=json.dumps(dict(id="evt_"+str(n),object="event",livemode=False,type=kind,data={"object":obj})).encode()
+            timestamp=int(time.time())
+            sig=hmac.new(sdk.secret.encode(),str(timestamp).encode()+b"."+body,hashlib.sha256).hexdigest()
+            header=f"t={timestamp},v1={sig}" if signature=="valid" else f"t={timestamp},v1={'0'*64}"
+            return a.post(prefix+"/webhook",base_url=ORIGIN,data=body,content_type="application/json",headers={"Stripe-Signature":header})
         assert event(1,"invoice.paid",{"customer":customer},"bad").status_code==400
+        assert store.product_plan(owner)=="free"
+        # A signed event is retryable if Core temporarily cannot commit.
+        original_apply=store.set_product_entitlement
+        def unavailable(*args):raise ValueError("simulated Core unavailable")
+        store.set_product_entitlement=unavailable
+        try:assert event(1,"invoice.paid",{"customer":customer}).status_code==503
+        finally:store.set_product_entitlement=original_apply
         assert store.product_plan(owner)=="free"
         assert event(1,"invoice.paid",{"customer":customer}).status_code==200
         assert store.product_plan(owner)=="starter"
         assert get(a,ACCOUNT).json["plan"]["id"]=="starter"
         assert event(1,"invoice.paid",{"customer":customer}).status_code==200
         assert store.product_plan(owner)=="starter"
+        # Server admission uses the verified plan for both quotas and queue rank.
+        store.check_product_upload(owner,project,900_000_000)
+        with pytest.raises(TransitionError):store.check_product_upload(owner,project,1_000_000_001)
+        for n in range(4):
+            job=store.submit_product(owner,project,"starter-use-"+str(n),"push",payload(ids,1080))
+            now[0]+=120
+            claim=store.claim_product();assert claim.attempt.job_id==job.id and claim.plan=="starter"
+            store.output_path(claim).write_bytes(b"billing-fixture")
+            store.finish_product(claim,duration_ms=30000)
+        with pytest.raises(TransitionError):store.submit_product(owner,project,"starter-over","push",payload(ids,1080))
+        # Duplicate delivery does not reset the cycle or production allowance.
+        assert event(1,"invoice.paid",{"customer":customer}).status_code==200
+        with pytest.raises(TransitionError):store.submit_product(owner,project,"starter-duplicate","push",payload(ids,1080))
+        # A new verified billing period renews the allowance.
+        sub["items"]["data"][0]["current_period_start"]=start+50
+        sub["items"]["data"][0]["current_period_end"]=start+50+2592000
+        assert event(10,"invoice.paid",{"customer":customer}).status_code==200
+        queued=store.submit_product(owner,project,"renewal","push",payload(ids,1080))
         sub["status"]="past_due"
         assert event(2,"invoice.payment_failed",{"customer":customer}).status_code==200
+        assert store.product_plan(owner)=="free"
+        now[0]+=120
+        assert store.claim_product() is None
+        assert store.get(owner,queued.id).state==JobState.CANCELLED
+        with pytest.raises(TransitionError):store.check_product_upload(owner,project,900_000_000)
+        with pytest.raises(TransitionError):store.submit_product(owner,project,"unpaid","push",payload(ids,1080))
+        # Out-of-order paid delivery cannot resurrect an unpaid account.
+        assert event(1,"invoice.paid",{"customer":customer}).status_code==200
         assert store.product_plan(owner)=="free"
         sub["status"]="active";sub["items"]["data"][0]["price"]["id"]="price_plus"
         sub["latest_invoice"]["amount_paid"]=2999

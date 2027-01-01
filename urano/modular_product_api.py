@@ -55,10 +55,19 @@ def product_blueprint(auth,store,*,billing=None,origin=None):
 
         @bp.post("/billing/webhook")
         def webhook():
+            if request.content_length is not None and request.content_length>1024*1024:
+                return jsonify(error="event_too_large"),413
+            raw=request.stream.read(1024*1024+1)
+            if len(raw)>1024*1024:return jsonify(error="event_too_large"),413
             try:
-                owner=billing.webhook(request.get_data(),request.headers.get("Stripe-Signature",""))
-                if owner:billing.reconcile_core(owner,store)
+                owner=billing.webhook(raw,request.headers.get("Stripe-Signature",""))
             except ValueError:return jsonify(error="invalid_event"),400
+            except Exception:return jsonify(error="billing_unavailable"),503
+            # Valid provider events are not acknowledged until Core accepts the
+            # entitlement. On failure Stripe can retry; the persisted event ID
+            # still returns the linked owner and reconciles current state.
+            try:
+                if owner:billing.reconcile_core(owner,store)
             except Exception:return jsonify(error="billing_unavailable"),503
             return jsonify(received=True)
 
