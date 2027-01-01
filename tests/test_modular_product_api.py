@@ -45,6 +45,8 @@ def test_authenticated_product_api(tmp_path):
         assert get(a,path).get_json()["state"]=="queued"
         assert get(b,path).status_code==404
         assert get(a,path+"/download").status_code==409
+        assert get(a,path+"/play").status_code==409
+        assert get(b,path+"/play").status_code==404
         assert post(a,path+"/cancel",dict(generation=0,session_context=me["session_context"])).status_code==200
         assert get(a,path).get_json()["state"]=="cancelled"
     finally:

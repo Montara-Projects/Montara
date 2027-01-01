@@ -148,6 +148,14 @@ def product_blueprint(auth,store,*,billing=None,origin=None):
         actor=session()
         return send_file(store.product_thumbnail(actor.account,job,index),mimetype="image/jpeg",conditional=True)
 
+    @bp.get("/jobs/<job>/play")
+    def play(job):
+        actor=session()
+        path=store.product_artifact(actor.account,job)
+        mime={".mp4":"video/mp4",".mp3":"audio/mpeg"}.get(path.suffix)
+        if mime is None:raise StorageError("unsupported result")
+        return send_file(path,mimetype=mime,as_attachment=False,conditional=True)
+
     @bp.get("/jobs/<job>/download")
     def download(job):
         actor=session()

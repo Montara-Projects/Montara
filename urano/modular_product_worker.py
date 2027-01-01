@@ -296,7 +296,10 @@ def clone_native_review(work,original,receipt):
     shutil.copytree(original/"data",work/"data",copy_function=shutil.copy2)
     # The project belongs to the old isolated attempt. Rebase its private
     # absolute references to the new attempt; never rewrite the approved copy.
-    old=str(original/"data");new=str(work/"data")
+    old=manifest.get("data_origin",str(original/"data"))
+    if not isinstance(old,str) or not Path(old).is_absolute() or Path(old).name!="data" or Path(old).parent.name!=original.name:
+        raise RuntimeError("invalid prepared data origin")
+    new=str(work/"data")
     for path in (work/"data").rglob("*.json"):
         text=path.read_text()
         if old in text:
@@ -388,7 +391,7 @@ def render_claim(store,claim,work_root):
                             thumbs.append(dict(index=index,sha256=hashlib.sha256(data).hexdigest()))
                         final_review["thumbnails"]=thumbs
                         data=work/"data"
-                        (work/"native-review.json").write_text(json.dumps(dict(project=str(Path(draft["project_id"]).relative_to(data)),paths=[str(Path(x).relative_to(data)) for x in paths])))
+                        (work/"native-review.json").write_text(json.dumps(dict(project=str(Path(draft["project_id"]).relative_to(data)),paths=[str(Path(x).relative_to(data)) for x in paths],data_origin=str(data))))
                         raise ReviewPrepared(final_review)
                     if "review" in edit:
                         final_review=apply_shots(worker,work,draft["project_id"],visuals,sources[:n],claim.document["review_base"],edit.get("shots",[]))

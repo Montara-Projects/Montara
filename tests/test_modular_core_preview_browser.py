@@ -158,9 +158,36 @@ def test_browser_real_product_render(tmp_path):
                     second.locator("[data-control=framing]").check()
                     second.locator("[data-control=zoom]").fill("1.15")
                     second.locator("[data-control=movement]").select_option("false")
+                    if os.getenv("MONTARA_BROWSER_CAPTIONS")=="1":
+                        page.locator("#coreCaptionControls summary").click()
+                        page.locator("#coreCaptionStyle").select_option("bold_pop")
+                        page.locator("#coreCaptionAdd").click()
+                        first=page.locator("#coreCaptionCues fieldset").nth(0)
+                        first.locator("[data-role=text]").fill("Montara QA one")
+                        first.locator("[data-role=start]").fill("1")
+                        first.locator("[data-role=end]").fill("3")
+                        page.locator("#coreCaptionAdd").click()
+                        second_cue=page.locator("#coreCaptionCues fieldset").nth(1)
+                        second_cue.locator("[data-role=text]").fill("Montara QA two")
+                        second_cue.locator("[data-role=start]").fill("7")
+                        second_cue.locator("[data-role=end]").fill("9")
+                        page.screenshot(path=str(tmp_path/"caption-editor.png"),full_page=True)
+
                 page.locator("#coreRenderEdits").click()
             expect(page.locator("#coreDownload")).to_be_visible(timeout=180000)
             assert rendered and not errors,errors
+            player=page.locator("#coreResultAudio" if mode=="mixer" else "#coreResultVideo")
+            expect(player).to_be_visible()
+            page.wait_for_function("(id)=>document.querySelector(id).readyState>=1",arg="#coreResultAudio" if mode=="mixer" else "#coreResultVideo",timeout=30000)
+            assert abs(player.evaluate("(p)=>p.duration")-(10 if mode=="mixer" else 20))<.3
+            if mode=="push" and os.getenv("MONTARA_BROWSER_CAPTIONS")=="1":
+                ass=next((tmp_path/"workers").rglob("captions.ass")).read_text()
+                assert "Montara QA one" in ass and "Montara QA two" in ass
+                player.evaluate("(p)=>{p.currentTime=2}")
+                page.wait_for_function("()=>!document.querySelector('#coreResultVideo').seeking")
+                page.screenshot(path=str(tmp_path/"caption-final-preview.png"),full_page=True)
+                response=context.request.get(origin+player.get_attribute("src"),headers={"Range":"bytes=0-63"})
+                assert response.status==206 and len(response.body())==64
             with page.expect_download() as info:page.locator("#coreDownload").click()
             download=info.value;path=tmp_path/("browser-download.mp3" if mode=="mixer" else "browser-download.mp4");download.save_as(path)
             artifact=store.product_artifact(owner,rendered[-1].id)

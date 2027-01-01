@@ -57,15 +57,18 @@ def public_entry_blueprint(web_root,origin,*,core_login=False,product_enabled=Fa
 <ul id="coreSourceList"></ul>
 <details id="coreMixControls" hidden><summary>Mixer faders</summary><div id="coreFaders"></div></details>
 <details id="coreCaptionControls"><summary>Captions</summary>
-<label>Text <textarea id="coreCaptionText" maxlength="300"></textarea></label>
-<label>From (s) <input id="coreCaptionStart" type="number" min="0" value="0" step=".1"></label>
-<label>To (s) <input id="coreCaptionEnd" type="number" min="0" value="3" step=".1"></label></details>
+<label>Style <select id="coreCaptionStyle"><option value="clean_bottom">Clean bottom</option><option value="bold_pop">Bold pop</option><option value="hard_shadow">Hard shadow</option><option value="neon_glow">Neon glow</option><option value="lyric_serif">Lyric serif</option></select></label>
+<div id="coreCaptionCues"></div>
+<button id="coreCaptionAdd" class="btn ghost small" type="button">Add caption</button>
+<p class="hint">Times are relative to the selected edit. Watch the rendered video to check the actual captions.</p></details>
 <label>Audio start (seconds) <input id="coreStart" type="number" min="0" value="0" step=".001"></label>
 <label>Duration (seconds) <input id="coreDuration" type="number" min="1" max="1800" value="30"></label>
 <label>Format <select id="coreAspect"><option value="9:16">Vertical</option><option value="16:9">Horizontal</option></select></label>
 <label>Export <select id="coreQuality"><option value="400">400p</option><option value="1080">1080p</option><option value="2160">4K</option></select></label>
 <button id="coreRender" class="btn primary" type="button">Continue</button>
 <a id="coreDownload" class="btn ghost" hidden>Download</a>
+<video id="coreResultVideo" controls playsinline preload="metadata" hidden style="max-width:100%;max-height:65vh"></video>
+<audio id="coreResultAudio" controls preload="metadata" hidden></audio>
 <p id="coreJobStatus" role="status"></p>
 <section id="coreFrames" class="screen" hidden><h2>Pick the frames</h2>
 <div id="coreFrameList" class="grid"></div><div class="actions sticky"><button id="coreRenderEdits" class="btn primary" type="button">Render video</button></div></section></div>''',1)
@@ -81,6 +84,7 @@ def public_entry_blueprint(web_root,origin,*,core_login=False,product_enabled=Fa
         r.headers['X-Frame-Options']='DENY'
         r.headers['Content-Security-Policy']="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
         if core_login:r.headers['Content-Security-Policy']+="; connect-src 'self'"
+        if product_enabled:r.headers['Content-Security-Policy']+="; media-src 'self'"
         return r
     @bp.get('/')
     def entry():return safe(html,'text/html')
