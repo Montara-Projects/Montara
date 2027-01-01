@@ -35,6 +35,19 @@ class CoreSessionView:
 
 
 def build_local_preview(web_root, origin, *, auth, core_server, plan_resolver, product_store=None,product_billing=None,email_auth=False):
+    return _build_web(
+        web_root, origin,
+        auth=auth,
+        core_server=core_server,
+        plan_resolver=plan_resolver,
+        product_store=product_store,
+        product_billing=product_billing,
+        email_auth=email_auth,
+        production=False,
+    )
+
+
+def _build_web(web_root, origin, *, auth, core_server, plan_resolver, product_store=None,product_billing=None,email_auth=False,production=False):
     """Compose the source-pinned Core HTTP boundary and real JM guest UI.
 
     The Core server must have been created with the same auth and origin.
@@ -42,8 +55,16 @@ def build_local_preview(web_root, origin, *, auth, core_server, plan_resolver, p
     Only the existing Core login/me/project routes are forwarded.
     """
     parsed = urlsplit(origin)
+    allowed_hosts = (
+        {"montara.media"} if production
+        else {"montara.test", "localhost", "127.0.0.1"}
+    )
+
+    if production and origin != "https://montara.media":
+        raise ValueError("dedicated MAIN origin required")
+
     if (parsed.scheme != "https" or parsed.hostname not in
-            {"montara.test", "localhost", "127.0.0.1"} or parsed.path
+            allowed_hosts or parsed.path
             or parsed.query or parsed.fragment or parsed.username or parsed.password):
         raise ValueError("isolated HTTPS test origin required")
     if core_server.server_address[0] != "127.0.0.1":

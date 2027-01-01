@@ -155,7 +155,15 @@ def isolated_worker(work):
     work.mkdir(mode=0o700,parents=True,exist_ok=True)
     home=work/"home";home.mkdir();data=work/"data";data.mkdir(exist_ok=True)
     log=work/"worker.log"
-    env=dict(os.environ,HOME=str(home),ZUCKER_DATA_ROOT=str(data),
+    allowed_env = {
+        key: value
+        for key, value in os.environ.items()
+        if key in {
+            "PATH", "LANG", "LC_ALL", "LC_CTYPE",
+            "SYSTEMROOT", "WINDIR",
+        }
+    }
+    env=dict(allowed_env,HOME=str(home),ZUCKER_DATA_ROOT=str(data),
         NUMBA_CACHE_DIR=str(work/"numba"),MPLCONFIGDIR=str(work/"mpl"),
         PYTHONDONTWRITEBYTECODE="1",OMP_NUM_THREADS="2",OPENBLAS_NUM_THREADS="2")
     for name in list(env):
