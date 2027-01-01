@@ -14,6 +14,32 @@ def save(path,data):
     fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
     with os.fdopen(fd,"w") as f:json.dump(data,f);f.write("\n")
 
+def verify_r2_transport(client,root):
+    data=b"Montara MAIN restricted S3 transport verification"
+    owner,project=str(uuid4()),str(uuid4())
+    digest=sha256(data).hexdigest()
+    key=CoreR2Storage.key("source",owner,project,project+"/credential-probe",digest)
+    with tempfile.TemporaryDirectory(dir=root) as d:
+        d=Path(d); f=d/"sample"; f.write_bytes(data)
+        storage=CoreR2Storage(client,ACCOUNT,BUCKET,d/"journals").storage
+        journal=d/"upload.json"
+        try:
+            storage.put_file(key,f,journal)
+            storage.verify_remote_file(key,sha256=digest,size=len(data))
+            storage.download_file(key,d/"restored",sha256=digest,size=len(data))
+            if (d/"restored").read_bytes()!=data:raise ValueError("R2 readback")
+        except Exception:
+            # Abort only this random test upload if there is a durable journal.
+            if journal.exists():
+                try:
+                    if not json.loads(journal.read_text()).get("complete"):
+                        storage.abort_upload(key,journal)
+                except Exception:pass
+                try:storage.delete(key)
+                except Exception:pass
+            raise
+        else:storage.delete(key)
+
 def main():
     p=argparse.ArgumentParser()
     p.add_argument("--private-dir",type=Path,required=True)
@@ -31,17 +57,7 @@ def main():
             secret=getpass.getpass("MAIN bucket S3 Secret Access Key: ").strip()
             if not access or not secret:raise ValueError("empty input")
             client=build_private_r2_s3_client(account_id=ACCOUNT,access_key_id=access,secret_access_key=secret,jurisdiction="eu")
-            data=b"Montara MAIN restricted S3 transport verification"
-            key="qa/credential-"+uuid4().hex
-            with tempfile.TemporaryDirectory(dir=root) as d:
-                f=Path(d)/"sample";f.write_bytes(data)
-                backend=CoreR2Storage(client,ACCOUNT,BUCKET,Path(d)/"journals")
-                try:
-                    backend.storage.put_file(key,f,Path(d)/"upload.json")
-                    backend.storage.verify_remote_file(key,sha256=sha256(data).hexdigest(),size=len(data))
-                    backend.storage.download_file(key,Path(d)/"restored",sha256=sha256(data).hexdigest(),size=len(data))
-                    if (Path(d)/"restored").read_bytes()!=data:raise ValueError("R2 readback")
-                finally:client.delete_object(Bucket=BUCKET,Key=key)
+            verify_r2_transport(client,root)
             save(target,dict(account=ACCOUNT,access=access,secret=secret,bucket=BUCKET))
             print("MAIN S3 multipart + verified download: PASS")
         else:

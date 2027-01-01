@@ -89,3 +89,25 @@ def test_native_snapshot_is_cloned_not_replanned(tmp_path):
     assert native_snapshot_digest(original)==receipt
     source.write_bytes(b"changed")
     with pytest.raises(RuntimeError,match="changed"):clone_native_review(tmp_path/"invalid",original,receipt)
+
+
+def test_provision_probe_uses_native_key_and_removes_only_probe(tmp_path):
+    from tools.provision_main_sandbox import verify_r2_transport
+    class ProbeS3(S3):
+        def complete_multipart_upload(self,**kw):
+            super().complete_multipart_upload(**kw)
+            del self.uploads[kw["UploadId"]]
+        def delete_object(self,**kw):
+            self.objects.pop(kw["Key"],None)
+        def abort_multipart_upload(self,**kw):
+            del self.uploads[kw["UploadId"]]
+    client=ProbeS3()
+    client.objects["unrelated"]=(b"preserve",{})
+    verify_r2_transport(client,tmp_path)
+    assert client.objects=={"unrelated":(b"preserve",{})}
+    assert not client.uploads
+    client.fail=True
+    with pytest.raises(ConnectionError,match="test disconnect"):
+        verify_r2_transport(client,tmp_path)
+    assert not client.uploads
+    assert client.objects=={"unrelated":(b"preserve",{})}
