@@ -49,7 +49,7 @@ def sqlite_copy(src,dst):
 
 def reviews(dbpath):
     with sqlite3.connect(dbpath.as_uri()+"?mode=ro",uri=True) as db:
-        if db.execute("PRAGMA user_version").fetchone()!=(15,):raise ValueError("MAIN product schema 15 required")
+        if db.execute("PRAGMA user_version").fetchone()not in ((15,),(16,)):raise ValueError("MAIN product schema 15 or 16 required")
         if db.execute("SELECT 1 FROM jobs WHERE state='running' LIMIT 1").fetchone():raise ValueError("reconcile running attempts before checkpoint")
         rows=db.execute("""SELECT a.id,v.document FROM product_reviews v JOIN jobs j ON j.id=v.job_id
                            JOIN attempts a ON a.job_id=j.id AND a.generation=j.generation

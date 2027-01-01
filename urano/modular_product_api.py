@@ -120,6 +120,56 @@ def product_blueprint(auth,store,*,billing=None,origin=None):
                 raise InvalidValue("unsupported media") from e
         return jsonify(next(x for x in store.list_product_sources(actor.account,project) if x["id"]==source)),201
 
+    from urano.modular_product_ingress import Ingress, CHUNK
+    ingress=Ingress(store)
+
+    @bp.get("/projects/<project>/uploads")
+    def active_upload(project):
+        actor=session()
+        return jsonify(store.active_product_ingress(actor.account,project))
+
+    @bp.post("/projects/<project>/uploads")
+    def begin_upload(project):
+        actor,body=session(mutation=True)
+        if set(body)!={"id","size","commitment"}:raise InvalidValue("invalid upload")
+        refresh(actor.account)
+        return jsonify(ingress.begin(actor.account,project,body["id"],body["size"],body["commitment"])),201
+
+    @bp.get("/projects/<project>/uploads/<upload>")
+    def upload_status(project,upload):
+        actor=session()
+        return jsonify(ingress.status(actor.account,project,upload))
+
+    @bp.post("/projects/<project>/uploads/<upload>/chunk")
+    def upload_chunk(project,upload):
+        actor=session()
+        if request.headers.get("X-Montara-Session-Context")!=actor.context:raise AuthError("session changed")
+        if request.mimetype!="application/octet-stream":raise InvalidValue("binary chunk required")
+        size=request.content_length
+        if size is None or not 0<size<=CHUNK:return jsonify(error="chunk_too_large"),413
+        # Core rechecks the current quota on each chunk. Billing is refreshed
+        # at begin/finalize; signed webhooks update Core during the transfer.
+        store.product_ingress(actor.account,project,upload,admit=True)
+        request.max_content_length=CHUNK
+        offset=int(request.headers.get("X-Montara-Upload-Offset","-1"))
+        data=request.stream.read(size)
+        if len(data)!=size:raise InvalidValue("truncated chunk")
+        return jsonify(ingress.append(actor.account,project,upload,offset,data,request.headers.get("X-Montara-Chunk-SHA256")))
+
+    @bp.post("/projects/<project>/uploads/<upload>/complete")
+    def complete_upload(project,upload):
+        actor,body=session(mutation=True)
+        if body:raise InvalidValue("invalid upload completion")
+        refresh(actor.account)
+        return jsonify(ingress.finish(actor.account,project,upload)),201
+
+    @bp.post("/projects/<project>/uploads/<upload>/abort")
+    def abort_upload(project,upload):
+        actor,body=session(mutation=True)
+        if body:raise InvalidValue("invalid upload cancellation")
+        ingress.abort(actor.account,project,upload)
+        return jsonify(cancelled=True)
+
     @bp.post("/jobs/<job>/retry")
     def retry(job):
         actor,body=session(mutation=True)

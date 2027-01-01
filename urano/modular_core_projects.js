@@ -65,18 +65,78 @@
   if(activeJob)return; baseReview=null;q('#coreFrames').hidden=true;clearResult();q('#coreCaptionCues').replaceChildren();q('#coreCaptionStyle').value='clean_bottom';project=selected;q('#coreSelectedProject').textContent=project.name;
   q('#coreRenderPanel').hidden=false;await sources();
  }
+ const chunkBytes=8*1024*1024;
+ const hex=buffer=>Array.from(new Uint8Array(buffer),x=>x.toString(16).padStart(2,'0')).join('');
+ async function fileCommitment(file){
+  const blocks=new Uint8Array(Math.ceil(file.size/chunkBytes)*32);
+  for(let offset=0;offset<file.size;offset+=chunkBytes){
+   const hash=await crypto.subtle.digest('SHA-256',await file.slice(offset,offset+chunkBytes).arrayBuffer());
+   blocks.set(new Uint8Array(hash),offset/chunkBytes*32);
+  }
+  return hex(await crypto.subtle.digest('SHA-256',blocks));
+ }
+ function jsonPost(body,ctx){return {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,session_context:ctx})};}
+ function abortControl(destination,id,ctx,message,key){
+  notice.textContent=message+' ';
+  const button=document.createElement('button');button.type='button';button.className='btn ghost small';button.textContent='Cancel unfinished upload';
+  button.onclick=async()=>{
+   button.disabled=true;
+   try{await productFetch(destination+'/uploads/'+id+'/abort',jsonPost({},ctx));if(key)try{localStorage.removeItem(key);}catch(_){} notice.textContent='Upload cancelled. Select a file to start again.';}
+   catch(e){notice.textContent=e.message;}
+  };
+  notice.append(button);
+ }
+ async function largeUpload(file,destination,ctx){
+  const base=destination+'/uploads';
+  notice.textContent='Checking '+file.name+'…';
+  const commitment=await fileCommitment(file);
+  const key='montara-upload:'+destination+':'+commitment;
+  const previous=await productFetch(base);
+  let id=previous?.id;
+  if(previous&&(previous.size!==file.size||previous.commitment!==commitment)){
+   abortControl(destination,id,ctx,'Another upload is unfinished. Select its original file to resume.','montara-upload:'+destination+':'+previous.commitment);
+   return null;
+  }
+  if(!id)try{id=localStorage.getItem(key);}catch(_){}
+  if(!id)id=crypto.randomUUID();
+  try{localStorage.setItem(key,id);}catch(_){}
+  let state=await productFetch(base,jsonPost({id,size:file.size,commitment},ctx));
+  const route=base+'/'+id;
+  try{
+   for(let offset=state.offset;offset<file.size;){
+    if(!Number.isSafeInteger(offset)||offset<0||offset%chunkBytes)throw Error('Invalid upload position.');
+    const part=file.slice(offset,offset+chunkBytes);
+    const digest=hex(await crypto.subtle.digest('SHA-256',await part.arrayBuffer()));
+    notice.textContent='Uploading '+file.name+' · '+Math.floor(offset/file.size*100)+'%';
+    const next=await productFetch(route+'/chunk',{method:'POST',headers:{'Content-Type':'application/octet-stream','X-Montara-Session-Context':ctx,'X-Montara-Upload-Offset':String(offset),'X-Montara-Chunk-SHA256':digest},body:part});
+    if(next.offset!==offset+part.size)throw Error('Upload position changed. Select the same file to resume.');
+    offset=next.offset;
+   }
+   notice.textContent='Verifying and saving '+file.name+'…';
+   const receipt=await productFetch(route+'/complete',jsonPost({},ctx));
+   try{localStorage.removeItem(key);}catch(_){}
+   return receipt;
+  }catch(e){
+   abortControl(destination,id,ctx,e.message+' Select the same file to resume.',key);
+   return null;
+  }
+ }
+ let importing=false;
  async function upload(files,expected){
   if(!project){notice.textContent='Create or select a project first.';panel.scrollIntoView({block:'nearest'});return;}
-  if(!files.length)return;
-  const destination=productPath();
+  if(!files.length||importing)return;
+  importing=true;
+  const destination=productPath(),ctx=context;
   try{
    for(const file of files){
     notice.textContent='Importing '+file.name+'…';
-    const row=await productFetch(destination+'/sources',{method:'POST',headers:{'Content-Type':'application/octet-stream','X-Montara-Session-Context':context},body:file});
+    const row=file.size>64*1024*1024?await largeUpload(file,destination,ctx):
+     await productFetch(destination+'/sources',{method:'POST',headers:{'Content-Type':'application/octet-stream','X-Montara-Session-Context':ctx},body:file});
+    if(!row)return;
     if((expected==='audio')!==(row.kind==='audio'))notice.textContent='File recognized as '+row.kind+'.';
    }
    if(productPath()===destination)await sources();notice.textContent='Files imported.';
-  }catch(e){notice.textContent=e.message;}
+  }catch(e){notice.textContent=e.message;}finally{importing=false;}
  }
  function chooseFiles(event,drop){
   if(event.type==='drop'){upload([...event.dataTransfer.files],drop.dataset.drop);return;}

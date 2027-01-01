@@ -112,12 +112,12 @@ class Worker:
     def __init__(self,base):
         self.base=base
         self.opener=build_opener(ProxyHandler({}))
-    def request(self,path,method="GET",body=None,raw=None,headers=None):
+    def request(self,path,method="GET",body=None,raw=None,headers=None,timeout=60):
         h=dict(headers or {})
         if body is not None:
             raw=json.dumps(body).encode();h["Content-Type"]="application/json"
         try:
-            with self.opener.open(Request(self.base+path,data=raw,headers=h,method=method),timeout=60) as response:
+            with self.opener.open(Request(self.base+path,data=raw,headers=h,method=method),timeout=timeout) as response:
                 result=response.read(128*1024*1024+1)
                 if len(result)>128*1024*1024:raise RuntimeError("bounded worker response exceeded")
                 return result
@@ -135,8 +135,12 @@ class Worker:
             time.sleep(.25)
         raise TimeoutError(f"worker timeout at {path}: {result}")
     def upload(self,path,name):
-        doc=self.json("/api/v1/wizard/upload","POST",raw=path.read_bytes(),headers={
-            "Content-Type":"application/octet-stream","X-Zucker-Filename":name})
+        # The already-authorized Core file is streamed to the isolated engine,
+        # never materialized as an unbounded Python bytes object.
+        with path.open("rb") as stream:
+            doc=self.json("/api/v1/wizard/upload","POST",raw=stream,headers={
+                "Content-Type":"application/octet-stream","X-Zucker-Filename":name,
+                "Content-Length":str(path.stat().st_size)},timeout=300)
         records=[r for k in ("photos","videos","master","songs") for r in doc.get(k,[]) if isinstance(r,dict) and r.get("path")]
         if len(records)!=1:raise RuntimeError("worker media registration failed")
         return records[0]["path"]
