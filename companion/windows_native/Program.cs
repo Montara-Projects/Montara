@@ -37,7 +37,8 @@ internal sealed class CompanionTray : ApplicationContext
     private static string BetaUrl {
         get {
             var value=BuildValue("MontaraWebsiteUrl");
-            return value is "https://montara-main.memoriainvalida001.workers.dev/" or
+            return value is "https://montara.media/" or
+                "https://montara-main.memoriainvalida001.workers.dev/" or
                 "https://montara-lab-jm.memoriainvalida001.workers.dev/" or
                 "https://montara-lab-fer.memoriainvalida001.workers.dev/" or
                 "https://montara-owner-h4.memoriainvalida001.workers.dev/"
