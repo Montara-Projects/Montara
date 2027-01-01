@@ -52,8 +52,19 @@ def storage_policy(plan,size,project_bytes,account_bytes):
     return within_cloud_upload(plan,file_bytes=size,project_bytes=project_bytes,account_bytes=account_bytes)
 
 
-def probe(path):
-    data=json.loads(subprocess.check_output(["ffprobe","-v","error","-show_format","-show_streams","-of","json",str(path)],timeout=30))
+def probe(path, *, workspace=None):
+    from urano.worker_media_execution import run_media
+
+    result = run_media(
+        ["ffprobe", "-v", "error",
+         "-show_format", "-show_streams",
+         "-of", "json", str(path)],
+        workspace=workspace,
+        timeout=30,
+        capture=True,
+    )
+
+    data = json.loads(result.stdout)
     streams=data.get("streams",[])
     videos=[s for s in streams if s.get("codec_type")=="video" and not s.get("disposition",{}).get("attached_pic")]
     audio=[s for s in streams if s.get("codec_type")=="audio"]
@@ -83,6 +94,7 @@ def probe(path):
 
 def import_local_source(store,source_root,owner,project,original):
     """Explicit local file input only. Copy, probe bytes, register under Core."""
+    from urano.worker_ingress_probe import inspect_media
     source_root=Path(source_root).resolve(strict=True)
     # Verify project and identity before copying bytes.
     if store.find_project(owner,project) is None:raise ValueError("project not available")
@@ -90,14 +102,14 @@ def import_local_source(store,source_root,owner,project,original):
     if not original.is_file() or original.stat().st_size>64*1024*1024:
         raise ValueError("lab input exceeds bounded local copy")
     store.check_product_upload(owner,project,original.stat().st_size)
-    kind,suffix,duration,*_=probe(original)
+    kind,suffix,duration,*_=inspect_media(original)
     source=str(uuid4());folder=source_root/project/source
     folder.mkdir(mode=0o700,parents=True)
     name="source."+suffix;target=folder/name
     shutil.copyfile(original,target)
     try:
         # Probe the actual new copy too; source remains unchanged.
-        if probe(target)[:3]!=(kind,suffix,duration):raise ValueError("source changed during copy")
+        if inspect_media(target)[:3]!=(kind,suffix,duration):raise ValueError("source changed during copy")
         return store.register_product_source(owner,project,source,name,kind,duration)
     except ProductStoragePending:
         raise
@@ -109,13 +121,16 @@ def import_local_source(store,source_root,owner,project,original):
 
 
 class Worker:
-    def __init__(self,base):
+    def __init__(self,base,*,socket_path=None):
         self.base=base
+        self.socket_path=socket_path
         self.opener=build_opener(ProxyHandler({}))
     def request(self,path,method="GET",body=None,raw=None,headers=None,timeout=60):
         h=dict(headers or {})
         if body is not None:
             raw=json.dumps(body).encode();h["Content-Type"]="application/json"
+        if self.socket_path is not None:
+            return self._unix_request(path,method,raw,h,timeout)
         try:
             with self.opener.open(Request(self.base+path,data=raw,headers=h,method=method),timeout=timeout) as response:
                 result=response.read(128*1024*1024+1)
@@ -123,6 +138,26 @@ class Worker:
                 return result
         except HTTPError as e:
             raise RuntimeError(f"worker {method} {path}: {e.code} {e.read(1500).decode(errors='replace')}") from None
+    def _unix_request(self,path,method,raw,headers,timeout):
+        from urano.worker_unix_http import UnixHTTPConnection
+        if not path.startswith("/") or path.startswith("//"):
+            raise ValueError("invalid worker request path")
+        conn=UnixHTTPConnection(self.socket_path,timeout=timeout)
+        try:
+            conn.request(method,path,body=raw,headers=headers)
+            with conn.getresponse() as response:
+                if not 200 <= response.status < 300:
+                    detail=response.read(1500).decode(errors="replace")
+                    raise RuntimeError(
+                        f"worker {method} {path}: {response.status} {detail}"
+                    )
+                result=response.read(128*1024*1024+1)
+                if len(result)>128*1024*1024:
+                    raise RuntimeError("bounded worker response exceeded")
+                return result
+        finally:
+            conn.close()
+
     def json(self,path,method="GET",body=None,**kwargs):
         return json.loads(self.request(path,method,body,**kwargs))
     def wait(self,path,ready,limit=300):
@@ -141,8 +176,18 @@ class Worker:
             doc=self.json("/api/v1/wizard/upload","POST",raw=stream,headers={
                 "Content-Type":"application/octet-stream","X-Zucker-Filename":name,
                 "Content-Length":str(path.stat().st_size)},timeout=300)
-        records=[r for k in ("photos","videos","master","songs") for r in doc.get(k,[]) if isinstance(r,dict) and r.get("path")]
-        if len(records)!=1:raise RuntimeError("worker media registration failed")
+        records = [
+            r
+            for k in ("photos", "videos", "master", "songs")
+            for r in doc.get(k, [])
+            if isinstance(r, dict)
+            and isinstance(r.get("path"), str)
+            and Path(r["path"]).name == name
+        ]
+
+        if len(records) != 1:
+            raise RuntimeError("worker media registration failed")
+
         return records[0]["path"]
 
 
@@ -168,19 +213,42 @@ def isolated_worker(work):
         PYTHONDONTWRITEBYTECODE="1",OMP_NUM_THREADS="2",OPENBLAS_NUM_THREADS="2")
     for name in list(env):
         if name.startswith(("MONTARA_CORE_","STRIPE_","AWS_","CLOUDFLARE_")) or name=="MONTARA_SESSION_TOKEN":env.pop(name,None)
+    production = os.environ.get("MONTARA_MAIN_PRODUCTION") == "1"
+    if ROOT.resolve() == Path("/opt/montara-main/runtime/product").resolve():
+        production = True
+    socket_path = work / "engine.sock"
+    if production:
+        import platform
+        if platform.system() != "Linux":
+            raise RuntimeError("MAIN requires Linux sandbox")
+        launcher = Path("/opt/montara-main/runtime/production/scripts/launch_sandbox_worker.py")
+        if not launcher.is_file():
+            raise RuntimeError("Mandatory sandbox launcher missing")
+        if socket_path.exists() or socket_path.is_symlink():
+            raise RuntimeError("Unexpected worker socket")
+        command = [sys.executable, str(launcher), str(work.resolve())]
+    else:
+        command = [sys.executable, str(ROOT/"app.py"), "--host", "127.0.0.1", "--port", "0", "--data", str(data), "--no-samples"]
     with log.open("wb") as fd:
-        proc=subprocess.Popen([sys.executable,str(ROOT/"app.py"),"--host","127.0.0.1","--port","0","--data",str(data),"--no-samples"],
-            cwd=ROOT,env=env,stdout=fd,stderr=subprocess.STDOUT,start_new_session=True)
+        proc = subprocess.Popen(command, cwd=ROOT, env=env, stdout=fd, stderr=subprocess.STDOUT, start_new_session=True)
         try:
-            for _ in range(160):
-                if proc.poll() is not None:raise RuntimeError("isolated worker failed to start")
-                match=re.search(r"Running on http://127\.0\.0\.1:(\d+)",log.read_text(errors="replace"))
-                if match:
-                    peer=Worker("http://127.0.0.1:"+match[1])
-                    peer.request("/")
-                    break
+            for _ in range(480 if production else 160):
+                if proc.poll() is not None:
+                    raise RuntimeError("isolated worker failed to start")
+                if production:
+                    if socket_path.is_socket():
+                        peer = Worker("http://localhost", socket_path=socket_path)
+                        peer.request("/")
+                        break
+                else:
+                    match = re.search(r"Running on http://127\.0\.0\.1:(\d+)", log.read_text(errors="replace"))
+                    if match:
+                        peer = Worker("http://127.0.0.1:" + match[1])
+                        peer.request("/")
+                        break
                 time.sleep(.25)
-            else:raise RuntimeError("isolated worker startup timeout")
+            else:
+                raise RuntimeError("isolated worker startup timeout")
             yield peer
         finally:
             # Always stop the entire isolated worker group before releasing Core.
@@ -207,8 +275,10 @@ def exact_push_duration(path, target_ms, work):
     """Remove a mux-only excess frame without recutting the selected music.
     Whole-second recipes fit the Engine's 30fps grid. Verify both stream clocks.
     """
+    from urano.worker_media_execution import run_media
+
     if target_ms%1000:return
-    _,_,duration,video,audio=probe(path)
+    _,_,duration,video,audio=probe(path, workspace=work)
     def clock(stream):
         return round(float(stream["duration"])*1000)
     if not video or not audio:raise RuntimeError("missing loop streams")
@@ -217,19 +287,19 @@ def exact_push_duration(path, target_ms, work):
         raise RuntimeError("unexpected loop stream duration")
     target=f"{target_ms/1000:.3f}"
     out=work/"exact-loop.mp4"
-    subprocess.run(["ffmpeg","-v","error","-nostdin","-y","-i",str(path),"-t",target,
+    run_media(["ffmpeg","-v","error","-nostdin","-y","-i",str(path),"-t",target,
         "-map","0:v:0","-map","0:a:0","-c:v","copy","-af",f"atrim=duration={target},asetpts=PTS-STARTPTS",
-        "-c:a","aac","-b:a","256k","-movflags","+faststart",str(out)],check=True,timeout=120)
-    _,_,duration,video,audio=probe(out)
+        "-c:a","aac","-b:a","256k","-movflags","+faststart",str(out)],workspace=work,timeout=120)
+    _,_,duration,video,audio=probe(out, workspace=work)
     if duration!=target_ms or not all(clock(x)==target_ms for x in (video[0],audio[0])):
         # Caption burn can change the encoded frame reorder; stream copy then
         # retains one frame past the cut. Trim decoded video only, preserving
         # the same exact audio phrase, without moving the loop boundaries.
-        subprocess.run(["ffmpeg","-v","error","-nostdin","-y","-i",str(path),"-map","0:v:0","-map","0:a:0",
+        run_media(["ffmpeg","-v","error","-nostdin","-y","-i",str(path),"-map","0:v:0","-map","0:a:0",
             "-vf",f"trim=duration={target},setpts=PTS-STARTPTS","-c:v","libx264","-preset","veryfast","-crf","18",
             "-af",f"atrim=duration={target},asetpts=PTS-STARTPTS","-c:a","aac","-b:a","256k",
-            "-movflags","+faststart",str(out)],check=True,timeout=180)
-        _,_,duration,video,audio=probe(out)
+            "-movflags","+faststart",str(out)],workspace=work,timeout=180)
+        _,_,duration,video,audio=probe(out, workspace=work)
         if duration!=target_ms or not all(clock(x)==target_ms for x in (video[0],audio[0])):
             raise RuntimeError("loop stream duration not exact")
     os.replace(out,path)
@@ -325,6 +395,10 @@ def clone_native_review(work,original,receipt):
     return str(project),paths
 
 def render_claim(store,claim,work_root):
+    from urano.worker_media_execution import (
+        run_media, production_required
+    )
+    from urano.worker_media_transfer import stage_source, deliver_output
     recipe=claim.document["request"];sources=claim.document["sources"]
     work=Path(work_root).resolve()/claim.attempt.id
     final_review=None
@@ -339,16 +413,27 @@ def render_claim(store,claim,work_root):
                 store.locate_source(claim,src)
                 with Path(path).open("rb") as f:
                     if hashlib.file_digest(f,"sha256").hexdigest()!=src["sha256"]:raise RuntimeError("prepared source changed")
-        with isolated_worker(work) as worker:
-            paths=[]
-            for i,src in enumerate(sources if not reopened else []):
+        from urano.worker_dispatch import dispatch_worker, independent_enabled
+        direct_mixer=claim.kind=="mixer" and independent_enabled(claim)
+        with dispatch_worker(store, claim, work) as worker:
+            if direct_mixer:
+                from urano.independent_mixer_tracks import prepared_tracks
+                paths=prepared_tracks(worker,claim)
+            else:
+                paths=[]
+            pending_sources=[] if direct_mixer or reopened else sources
+            for i,src in enumerate(pending_sources):
                 path=store.locate_source(claim,src)
                 name=f"input-{i+1}"+path.suffix
                 if claim.kind=="mixer":
                     # Explicit selected window, PCM transport for existing Mixer.
+                    if production_required():
+                        path = stage_source(
+                            path, work, name, src["sha256"]
+                        )
                     pcm=work/f"track-{i+1}.wav"
-                    subprocess.run(["ffmpeg","-v","error","-nostdin","-y","-ss",str(recipe["start_ms"]/1000),"-i",str(path),
-                        "-t",str(recipe["duration_ms"]/1000),"-map","0:a:0","-ar","48000","-c:a","pcm_s16le",str(pcm)],check=True,timeout=120)
+                    run_media(["ffmpeg","-v","error","-nostdin","-y","-ss",str(recipe["start_ms"]/1000),"-i",str(path),
+                        "-t",str(recipe["duration_ms"]/1000),"-map","0:a:0","-ar","48000","-c:a","pcm_s16le",str(pcm)],workspace=work,timeout=120)
                     path=pcm;name=pcm.name
                 paths.append(worker.upload(path,name))
             if claim.kind=="mixer":
@@ -415,10 +500,15 @@ def render_claim(store,claim,work_root):
                     worker.json("/api/v1/captions/burn","POST",{"style":c["style"],"cues":[{"lines":v["lines"],"start":v["start_ms"]/1000,"end":v["end_ms"]/1000} for v in c["cues"]]})
                     raw=worker.request("/api/v1/captions/result")
                 else:raw=worker.request("/api/v1/wizard/result")
-            output=store.output_path(claim)
+            final_output = store.output_path(claim)
+            output = work / (
+                "validated.mp3"
+                if claim.kind == "mixer"
+                else "validated.mp4"
+            )
             temporary=work/("render.mp3" if claim.kind=="mixer" else "render.mp4")
             temporary.write_bytes(raw)
-            kind,_,duration,video,audio=probe(temporary)
+            kind,_,duration,video,audio=probe(temporary, workspace=work)
             if claim.kind=="mixer":
                 if kind!="audio" or not audio:raise RuntimeError("Mixer output is not audio")
                 shutil.copyfile(temporary,output)
@@ -429,13 +519,20 @@ def render_claim(store,claim,work_root):
                 if min(w,h)<recipe["quality"]:raise RuntimeError("native render below requested resolution")
                 if min(w,h)>recipe["quality"]:
                     q=recipe["quality"];scale=f"scale={q}:-2" if w<h else f"scale=-2:{q}"
-                    subprocess.run(["ffmpeg","-v","error","-nostdin","-y","-i",str(temporary),"-vf",scale,
-                        "-c:v","libx264","-preset","veryfast","-c:a","copy",str(output)],check=True,timeout=240)
+                    run_media(["ffmpeg","-v","error","-nostdin","-y","-i",str(temporary),"-vf",scale,
+                        "-c:v","libx264","-preset","veryfast","-c:a","copy",str(output)],workspace=work,timeout=240)
                 else:shutil.copyfile(temporary,output)
             if claim.kind=="push":exact_push_duration(output,recipe["duration_ms"],work)
-            _,_,duration,_,_=probe(output)
-            subprocess.run(["ffmpeg","-v","error","-xerror","-nostdin","-i",str(output),"-f","null","-"],check=True,timeout=180)
         # Settlement only after all worker subprocesses have stopped.
+        if output.is_symlink() or not output.is_file():
+            raise RuntimeError("Invalid worker output")
+
+        if not output.resolve().is_relative_to(work.resolve()):
+            raise RuntimeError("Output outside worker")
+
+        _,_,duration,_,_=probe(output, workspace=work)
+        run_media(["ffmpeg","-v","error","-xerror","-nostdin","-i",str(output),"-f","null","-"],workspace=work,timeout=180)
+        deliver_output(output, final_output, work)
         return store.finish_product(claim,duration_ms=duration,review=final_review)
     except ReviewPrepared as completed:
         # Context manager stopped the native worker before settling the review.

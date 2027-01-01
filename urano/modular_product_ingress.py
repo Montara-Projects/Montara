@@ -12,7 +12,7 @@ import subprocess
 from montara_core.domain.projects import validate_id, InvalidValue
 from montara_core.domain.jobs import TransitionError
 from montara_core.application.ports import StorageError
-from urano.modular_product_worker import probe
+from urano.worker_ingress_probe import inspect_media
 
 CHUNK = 8 * 1024**2
 RESERVE_FREE = 512 * 1024**2
@@ -96,9 +96,11 @@ class Ingress:
             with os.fdopen(budget,"rb+") as guard:
                 fcntl.flock(guard,fcntl.LOCK_EX)
                 if shutil.disk_usage(path.parent).free < len(data)+RESERVE_FREE:raise StorageError("ingress disk budget exhausted")
-                fd=os.open(path,os.O_CREAT|os.O_WRONLY|os.O_APPEND|os.O_NOFOLLOW,0o600)
-                with os.fdopen(fd,"ab") as stream:
-                    stream.write(data);stream.flush();os.fsync(stream.fileno())
+                from urano.production_storage_guard import storage_write_guard
+                with storage_write_guard(len(data)):
+                    fd=os.open(path,os.O_CREAT|os.O_WRONLY|os.O_APPEND|os.O_NOFOLLOW,0o600)
+                    with os.fdopen(fd,"ab") as stream:
+                        stream.write(data);stream.flush();os.fsync(stream.fileno())
             return {**row,"offset":current+len(data)}
 
     def finish(self,owner,project,upload):
@@ -112,7 +114,7 @@ class Ingress:
             if not current.is_file() or current.stat().st_size!=row["size"]:
                 raise TransitionError("upload incomplete")
             if _commitment(current)!=row["commitment"]:raise InvalidValue("whole upload digest mismatch")
-            try:kind,suffix,duration,*_=probe(current)
+            try:kind,suffix,duration,*_=inspect_media(current)
             except (subprocess.CalledProcessError,subprocess.TimeoutExpired) as exc:raise InvalidValue("unsupported media") from exc
             if target is None:
                 folder=self.store.source_root/project/upload

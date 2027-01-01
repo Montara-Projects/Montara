@@ -32,7 +32,9 @@ class CoreR2Storage:
         self.storage.verify_remote_file(key,sha256=sha256,size=size)
 
     def restore(self,role,owner,project,locator,path,*,sha256,size):
-        self.storage.download_file(self.key(role,owner,project,locator,sha256),path,sha256=sha256,size=size)
+        from urano.production_storage_guard import storage_write_guard
+        with storage_write_guard(size):
+            self.storage.download_file(self.key(role,owner,project,locator,sha256),path,sha256=sha256,size=size)
 
 
 def remote_from_env(root):

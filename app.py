@@ -452,15 +452,39 @@ def create_montara_app(data_root: Path = DEFAULT_DATA, samples: bool = True):
     def _mix_public(job: dict) -> dict:
         return {key: job.get(key) for key in ("id", "status", "error", "plan", "master_path", "reference", "analysis_cache_hit", "source_hash_ms", "analysis_ms")}
 
+    @app.get("/internal/worker/mixer-tracks")
+    def internal_worker_mixer_tracks():
+        if os.environ.get("MONTARA_WORKER_PREPARED_MIXER")!="1":
+            return jsonify(error="Unavailable"),404
+        receipt=data_root.parent/"prepared-tracks.json"
+        if receipt.is_symlink() or not receipt.is_file() or receipt.stat().st_size>32768:
+            return jsonify(error="Invalid worker receipt"),409
+        try:
+            import json
+            from mixer_adapter.source_access import resolve_mix_sources
+            tracks=json.loads(receipt.read_text())
+            paths=resolve_mix_sources(tracks,data_root,FIXTURES,remote=True)
+            return jsonify(tracks=[str(p) for p in paths])
+        except (ValueError,OSError,TypeError):
+            return jsonify(error="Invalid prepared tracks"),409
+
     @app.post("/montara/mix")
     def montara_mix_start():
         """Start the auto-mix for a list of registered audio tracks (paths)."""
         from mixer_adapter.source_access import resolve_mix_sources
         try:
+            requested = (request.get_json(silent=True) or {}).get("tracks")
+            prepared = os.environ.get("MONTARA_WORKER_PREPARED_MIXER") == "1"
+            if prepared:
+                import json as worker_json
+                receipt = data_root.parent / "prepared-tracks.json"
+                if receipt.is_symlink() or not receipt.is_file() or receipt.stat().st_size > 32768:
+                    raise ValueError("Invalid worker receipt")
+                if requested != worker_json.loads(receipt.read_text()):
+                    raise ValueError("Unauthorized Mixer tracks")
             files = resolve_mix_sources(
-                (request.get_json(silent=True) or {}).get("tracks"),
-                data_root, FIXTURES,
-                remote=bool(os.environ.get("MONTARA_SESSION_TOKEN")),
+                requested, data_root, FIXTURES,
+                remote=prepared or bool(os.environ.get("MONTARA_SESSION_TOKEN")),
             )
         except ValueError as exc:
             return jsonify({"error": {"message": str(exc)}}), 400

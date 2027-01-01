@@ -34,7 +34,7 @@ def test_ingress_quota_reopen_and_cancel(tmp_path,monkeypatch):
     store=SQLiteProductStore(tmp_path/"core.db",source_root=tmp_path/"sources",artifact_root=tmp_path/"outputs",policy=commercial_policy,storage_policy=lambda plan,size,p,a:a+size<=15+len(data))
     i=Ingress(store);assert i.status(owner,project,upload)["offset"]==CHUNK
     i.append(owner,project,upload,CHUNK,b"tail",sha256(b"tail").hexdigest())
-    monkeypatch.setattr("urano.modular_product_ingress.probe",lambda p:("video","mp4",20000,[],[]))
+    monkeypatch.setattr("urano.modular_product_ingress.inspect_media",lambda p:("video","mp4",20000,[],[]))
     result=i.finish(owner,project,upload)
     assert result["size"]==len(data) and result["id"]==upload
     assert i.finish(owner,project,upload)==result
@@ -54,7 +54,7 @@ def test_remote_retry_does_not_double_reserve(tmp_path,monkeypatch):
     store.add_project(Project(project,owner,"retry"));store.set_product_entitlement(owner,"pro","month")
     body=b"data";commitment=sha256(sha256(body).digest()).hexdigest();upload=str(uuid4());i=Ingress(store)
     i.begin(owner,project,upload,4,commitment);i.append(owner,project,upload,0,body,sha256(body).hexdigest())
-    monkeypatch.setattr("urano.modular_product_ingress.probe",lambda p:("audio","m4a",20000,[],[]))
+    monkeypatch.setattr("urano.modular_product_ingress.inspect_media",lambda p:("audio","m4a",20000,[],[]))
     client.fail=True
     with pytest.raises(ProductStoragePending):i.finish(owner,project,upload)
     assert i.status(owner,project,upload)["state"]=="finalizing"

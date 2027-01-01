@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """One local product worker supervisor, explicit isolated root only."""
 import argparse
+import os
+import sys
 import fcntl
 import signal
 import time
@@ -40,6 +42,17 @@ def main():
                     print(claim.attempt.job_id,type(exc).__name__,flush=True)
                     if store.running_attempt() is not None:
                         raise SystemExit("worker state unresolved; refusing new claim")
+            if claim and os.environ.get("MONTARA_AUTO_CLEANUP")=="1":
+                from urano.worker_dispatch import independent_enabled
+                if independent_enabled(claim):
+                    sys.path.insert(0, "/opt/montara-main/runtime/production/scripts")
+                    from worker_finalize_storage import finalize_storage
+                    try:
+                        finalize_storage(claim.attempt.id)
+                    except Exception as exc:
+                        print("Storage retained", claim.attempt.id,
+                              type(exc).__name__, flush=True)
+                        raise SystemExit("Cleanup unresolved")
             if args.once:break
             if not claim:time.sleep(.5)
 if __name__=="__main__":main()

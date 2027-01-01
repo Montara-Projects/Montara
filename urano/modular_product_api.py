@@ -81,6 +81,9 @@ def product_blueprint(auth,store,*,billing=None,origin=None):
     def missing(_):return jsonify(error="not_found"),404
     @bp.errorhandler(TransitionError)
     def conflict(_):return jsonify(error="product_admission_denied"),409
+    from urano.production_storage_guard import InsufficientStorage
+    @bp.errorhandler(InsufficientStorage)
+    def insufficient_storage(_):return jsonify(error="insufficient_storage"),507
     @bp.errorhandler(StorageError)
     def storage(_):return jsonify(error="storage_unavailable"),503
 
