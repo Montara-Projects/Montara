@@ -305,29 +305,45 @@ def exact_push_duration(path, target_ms, work):
     os.replace(out,path)
 
 
-def snapshot_review(work,project_id,paths,sources):
-    project=Path(project_id).resolve(strict=True)
-    if not project.is_relative_to((work/"data").resolve()):raise RuntimeError("review outside worker")
-    mapping={str(Path(p).resolve()):src["id"] for p,src in zip(paths,sources)}
-    plan=json.loads((project/"artifacts"/"edit_plan.json").read_text())
+def snapshot_review(work,project_id,paths,sources,*,editor_worker=None):
+    from urano.independent_editor import load_editor_plan
+    if editor_worker is None:
+        project=Path(project_id).resolve(strict=True)
+        if not project.is_relative_to((work/"data").resolve()):
+            raise RuntimeError("review outside worker")
+        normalize=lambda p:str(Path(p).resolve())
+    else:
+        from pathlib import PurePosixPath
+        project=PurePosixPath(project_id)
+        if not project.is_absolute() or ".." in project.parts:
+            raise RuntimeError("Invalid remote project")
+        def normalize(p):
+            path=PurePosixPath(p)
+            if not path.is_absolute() or ".." in path.parts:
+                raise RuntimeError("Invalid remote source")
+            return str(path)
+    if len(paths)!=len(sources):
+        raise RuntimeError("Source count mismatch")
+    mapping={normalize(p):src["id"] for p,src in zip(paths,sources)}
+    plan=load_editor_plan(work,project,worker=editor_worker)
     shots=[]
     for i,seg in enumerate(plan["segments"]):
-        source=mapping.get(str(Path(seg.get("source_path") or seg["clip_path"]).resolve()))
+        source=mapping.get(normalize(seg.get("source_path") or seg["clip_path"]))
         if not source:raise RuntimeError("review source mismatch")
         shots.append(dict(index=i,source=source,clip_ms=round(seg["clip_start_sec"]*1000),
             start_ms=round(seg["master_start_sec"]*1000),duration_ms=round(seg["duration_sec"]*1000)))
     return {"shots":shots}
 
 
-def apply_shots(worker,work,project_id,paths,sources,base,edits):
-    current=snapshot_review(work,project_id,paths,sources)
+def apply_shots(worker,work,project_id,paths,sources,base,edits,*,editor_worker=None):
+    current=snapshot_review(work,project_id,paths,sources,editor_worker=editor_worker)
     if current!=base:raise RuntimeError("regenerated edit differs from selected review")
     for change in edits:
         i=change["index"]
         if change.get("swap"):
             result=worker.json("/api/v1/wizard/review/replace","POST",{"rejected":[i]})
             if i not in result.get("replaced",[]):raise RuntimeError("no replacement for selected frame")
-            updated=snapshot_review(work,project_id,paths,sources)
+            updated=snapshot_review(work,project_id,paths,sources,editor_worker=editor_worker)
             if len(updated["shots"])!=len(current["shots"]) or any(a!=b for j,(a,b) in enumerate(zip(current["shots"],updated["shots"])) if j!=i):
                 raise RuntimeError("swap changed another frame")
             if updated["shots"][i]==current["shots"][i]:raise RuntimeError("swap did not change frame")
@@ -347,7 +363,7 @@ def apply_shots(worker,work,project_id,paths,sources,base,edits):
                 raise RuntimeError("framing receipt mismatch")
             if "movement" in change and after["movement"]!=change["movement"]:
                 raise RuntimeError("movement receipt mismatch")
-            if snapshot_review(work,project_id,paths,sources)!=current:raise RuntimeError("framing changed timeline")
+            if snapshot_review(work,project_id,paths,sources,editor_worker=editor_worker)!=current:raise RuntimeError("framing changed timeline")
             (work/f"edit-shot-{i}.json").write_text(json.dumps({k:after[k] for k in ("framing","movement")}))
     return current
 
@@ -404,9 +420,10 @@ def render_claim(store,claim,work_root):
     final_review=None
     edit=recipe.get("edit",{})
     try:
+        from urano.worker_dispatch import independent_enabled
         native=claim.document.get("native_snapshot")
         reopened=None
-        if native:
+        if native and not independent_enabled(claim):
             # Only Core resolves the owner-bound review and its successful attempt.
             reopened=clone_native_review(work,Path(work_root).resolve()/native["attempt"],native["sha256"])
             for src,path in zip(sources,reopened[1],strict=True):
@@ -416,6 +433,31 @@ def render_claim(store,claim,work_root):
         from urano.worker_dispatch import dispatch_worker, independent_enabled
         direct_mixer=claim.kind=="mixer" and independent_enabled(claim)
         with dispatch_worker(store, claim, work) as worker:
+            editor_worker = (
+                worker if claim.kind in ("stage", "push")
+                and independent_enabled(claim) else None
+            )
+            if native and editor_worker is not None:
+                restored = worker.json(
+                    "/internal/worker/restored-native"
+                )
+                if len(restored["paths"]) != len(sources):
+                    raise RuntimeError("Restored source mismatch")
+
+                expected = []
+
+                for src in sources:
+                    store.locate_source(claim, src)
+                    expected.append(src["sha256"])
+
+                if restored.get("hashes") != expected:
+                    raise RuntimeError("Restored source integrity failure")
+
+                reopened = (
+                    restored["project"],
+                    restored["paths"]
+                )
+
             if direct_mixer:
                 from urano.independent_mixer_tracks import prepared_tracks
                 paths=prepared_tracks(worker,claim)
@@ -474,7 +516,7 @@ def render_claim(store,claim,work_root):
                     # Read existing real editor plan before requesting export.
                     review=worker.json("/api/v1/wizard/review?render=0")
                     (work/"review.json").write_text(json.dumps(review,indent=2))
-                    final_review=snapshot_review(work,draft["project_id"],visuals,sources[:n])
+                    final_review=snapshot_review(work,draft["project_id"],visuals,sources[:n],editor_worker=editor_worker)
                     if recipe.get("prepare"):
                         thumbs=[]
                         for item in review["items"][:128]:
@@ -488,10 +530,15 @@ def render_claim(store,claim,work_root):
                             thumbs.append(dict(index=index,sha256=hashlib.sha256(data).hexdigest()))
                         final_review["thumbnails"]=thumbs
                         data=work/"data"
+                        if editor_worker is not None:
+                            from pathlib import PurePosixPath
+                            data=PurePosixPath(
+                                "/opt/montara-main/worker-state/jobs"
+                            )/claim.attempt.id/"data"
                         (work/"native-review.json").write_text(json.dumps(dict(project=str(Path(draft["project_id"]).relative_to(data)),paths=[str(Path(x).relative_to(data)) for x in paths],data_origin=str(data))))
                         raise ReviewPrepared(final_review)
                     if "review" in edit:
-                        final_review=apply_shots(worker,work,draft["project_id"],visuals,sources[:n],claim.document["review_base"],edit.get("shots",[]))
+                        final_review=apply_shots(worker,work,draft["project_id"],visuals,sources[:n],claim.document["review_base"],edit.get("shots",[]),editor_worker=editor_worker)
                     worker.json("/api/v1/wizard/review/render","POST",{})
                     worker.wait("/api/v1/wizard/status",{"done","completed"},limit=480)
                 if (recipe.get("prepare") or "review" in edit) and final_review is None:raise RuntimeError("native review not available")
@@ -537,6 +584,10 @@ def render_claim(store,claim,work_root):
     except ReviewPrepared as completed:
         # Context manager stopped the native worker before settling the review.
         try:
+            if independent_enabled(claim):
+                from native_snapshot_controller import transfer_snapshot
+                transfer_snapshot(claim.attempt.id)
+
             completed.review["native_snapshot"]=native_snapshot_digest(work)
             return store.finish_preparation(claim,completed.review)
         except BaseException:

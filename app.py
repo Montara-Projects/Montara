@@ -452,6 +452,86 @@ def create_montara_app(data_root: Path = DEFAULT_DATA, samples: bool = True):
     def _mix_public(job: dict) -> dict:
         return {key: job.get(key) for key in ("id", "status", "error", "plan", "master_path", "reference", "analysis_cache_hit", "source_hash_ms", "analysis_ms")}
 
+
+    @app.get("/internal/worker/restored-native")
+    def internal_worker_restored_native():
+        if os.environ.get("MONTARA_WORKER_NATIVE_EDITOR") != "1":
+            return jsonify(error="Unavailable"), 404
+
+        try:
+            import json
+            from pathlib import Path
+
+            receipt = data_root.parent / "restored-native.json"
+
+            if receipt.is_symlink() or not receipt.is_file():
+                return jsonify(error="Missing project"), 404
+
+            if receipt.stat().st_size > 262144:
+                raise ValueError("Invalid receipt")
+
+            document = json.loads(receipt.read_text())
+
+            if type(document) is not dict:
+                raise ValueError("Invalid document")
+
+            if set(document) != {"project", "paths"}:
+                raise ValueError("Invalid fields")
+
+            if type(document["paths"]) is not list:
+                raise ValueError("Invalid paths")
+
+            root = data_root.resolve(strict=True)
+            project = Path(document["project"])
+
+            if not project.resolve(strict=True).is_relative_to(root):
+                raise ValueError("Invalid project")
+
+            if not project.is_dir():
+                raise ValueError("Missing project")
+
+            for value in document["paths"]:
+                path = Path(value)
+                if not path.resolve(strict=True).is_relative_to(root):
+                    raise ValueError("Invalid media")
+                if not path.is_file():
+                    raise ValueError("Missing media")
+
+            import hashlib
+
+            hashes = []
+
+            for value in document["paths"]:
+                with Path(value).open("rb") as source:
+                    hashes.append(
+                        hashlib.file_digest(
+                            source, "sha256"
+                        ).hexdigest()
+                    )
+
+            document["hashes"] = hashes
+
+            return jsonify(document)
+
+        except (OSError, ValueError, RuntimeError, TypeError):
+            return jsonify(error="Invalid restored project"), 409
+
+    @app.post("/internal/worker/editor-plan")
+    def internal_worker_editor_plan():
+        if os.environ.get("MONTARA_WORKER_NATIVE_EDITOR") != "1":
+            return jsonify(error="Unavailable"), 404
+        payload = request.get_json(silent=True)
+        if not isinstance(payload, dict) or set(payload) != {"project"}:
+            return jsonify(error="Invalid request"), 400
+        project = payload["project"]
+        if not isinstance(project, str) or len(project) > 4096:
+            return jsonify(error="Invalid project"), 400
+        try:
+            from urano.native_editor_plan import read_editor_plan
+            return jsonify(read_editor_plan(data_root.parent, project))
+        except (OSError, ValueError, RuntimeError, TypeError):
+            return jsonify(error="Invalid editor plan"), 409
+
     @app.get("/internal/worker/mixer-tracks")
     def internal_worker_mixer_tracks():
         if os.environ.get("MONTARA_WORKER_PREPARED_MIXER")!="1":

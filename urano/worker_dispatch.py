@@ -15,8 +15,8 @@ def dispatch_worker(store,claim,work):
         with isolated_worker(work) as worker:
             yield worker
         return
-    if claim.kind != "mixer":
-        raise RuntimeError("Independent native editor handoff not yet certified")
+    if claim.kind not in ("mixer", "stage", "push"):
+        raise RuntimeError("Unsupported independent worker kind")
 
     from urano.independent_worker_request import publish_authorized_request
     from urano.independent_worker_adapter import independent_worker

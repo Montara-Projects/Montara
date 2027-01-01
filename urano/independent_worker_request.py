@@ -25,4 +25,23 @@ def publish_authorized_request(store,claim):
     if manifest["kind"]=="mixer":
         from worker_storage_admission import production_ledger,reserve_mixer
         reserve_mixer(manifest,production_ledger())
-    return publish_request(REQUESTS,manifest,sources)
+    else:
+        from worker_storage_admission import production_ledger,reserve_native
+        reserve_native(manifest,production_ledger())
+    native = claim.document.get("native_snapshot")
+
+    if native is not None:
+        if claim.kind not in ("stage", "push"):
+            raise RuntimeError("Unexpected native snapshot")
+
+        native = {
+            "original": Path(
+                "/opt/montara-main/state/workers"
+            ) / native["attempt"],
+            "attempt": native["attempt"],
+            "sha256": native["sha256"]
+        }
+
+    return publish_request(
+        REQUESTS, manifest, sources, native=native
+    )
